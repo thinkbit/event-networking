@@ -1,0 +1,227 @@
+# Event Networking
+
+Multi-tenant networking app for events in the Philippines: organizers run events; attendees build a profile, get rule-based match recommendations, book 1:1 meetings at a table and time that never clash, chat once a meeting is accepted and exchange contacts by QR. See [SCOPE.md](SCOPE.md) for the product scope and [CLAUDE.md](CLAUDE.md) for code conventions.
+
+Stack: Next.js 16 (App Router) · TypeScript · Tailwind v4 · shadcn/ui · Supabase (schema `networking`) · Vitest · Vercel.
+
+This scaffold ships the app shell, sign-in, role-based navigation with placeholder pages ("Coming in NET-xx"), the full data foundation (tables, RLS, helper functions, RPCs), fake seed data and tested domain helpers. Modules NET-01..NET-08 build the screens on top of it.
+
+## Local setup (about 10 minutes)
+
+Requirements: Node 22 (`nvm use`), npm, access to the team Supabase project.
+
+```bash
+npm ci
+cp .env.example .env.local   # then fill in the values (see below)
+npm run dev                  # http://localhost:3000
+```
+
+`.env.local`:
+
+| Variable | Where to find it |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase → Project Settings → API → Project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase → Project Settings → API → `anon` public key |
+| `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` locally; the Vercel URL in production |
+
+Never commit `.env.local` or paste keys into chat, issues or code. Ask the organizer for access instead.
+
+## Scripts
+
+| Command | Does |
+|---|---|
+| `npm run dev` | Dev server |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | Generates Next route types, then `tsc --noEmit` |
+| `npm test` | Vitest unit tests (domain helpers, routes, navigation, input validation) |
+| `npm run build` / `npm start` | Production build / serve |
+| `bash supabase/tests/run.sh` | SQL/RLS tests against a throwaway local Postgres (see "Testing the database") |
+
+Run `npm run lint && npm run typecheck && npm test && npm run build` before every PR (CI runs the same).
+
+## Supabase setup (organizer, once per project)
+
+The team shares one Supabase project; this app uses the `networking` schema.
+
+1. **Apply the migrations** in `supabase/migrations/` in filename order: paste each file into Supabase → SQL Editor and run it, or use the CLI:
+   `npx supabase init` (creates `supabase/config.toml` only), `npx supabase link --project-ref <ref>`, `npx supabase db push`.
+   The data foundation enables the `btree_gist` extension (used by the "slots never overlap" constraint).
+2. **Expose the schema** (required, otherwise every query fails with "Invalid schema"): Project Settings → API (Data API) → **Exposed schemas** → add `networking` → Save (keep the other apps' schemas too).
+3. **Email code sign-in:** Authentication → Sign In / Providers → Email → enabled. Authentication → Emails → "Magic Link" template: make it show the code with `{{ .Token }}` (for example "Your sign-in code is {{ .Token }}"). The app signs in with the 6-digit code, not the link. Supabase's built-in mailer is rate-limited; for the event, configure custom SMTP in Supabase (not in this repo).
+4. **Google provider:** Authentication → Sign In / Providers → Google → enable, paste the Google OAuth Client ID and Secret (see below).
+5. **Redirect URLs:** Authentication → URL Configuration:
+   - Site URL: the production URL (e.g. `https://event-networking.vercel.app`)
+   - Additional Redirect URLs: `http://localhost:3000/auth/callback`, `https://<prod-domain>/auth/callback`, and for Vercel previews `https://*-<vercel-team>.vercel.app/**`
+6. **Become an organizer:** sign in once, then in the SQL Editor create an org owned by you:
+   ```sql
+   with org as (
+     insert into networking.organizations (slug, name) values ('my-org', 'My Sample Org') returning id
+   )
+   insert into networking.org_roles (org_id, profile_id, role)
+   select org.id, u.id, 'owner' from org, auth.users u where u.email = 'you@example.com';
+   ```
+   From the app, signed-in users can call `supabase.rpc("create_organization", { org_slug, org_name })` (NET-01 builds the UI).
+7. **Platform admin (optional, read-only across orgs):**
+   ```sql
+   insert into networking.user_roles (user_id, role)
+   select id, 'admin' from auth.users where email = 'you@example.com'
+   on conflict (user_id) do update set role = excluded.role;
+   ```
+8. **Seed data (local only):** `npx supabase db reset` applies the migrations and `supabase/seed.sql` on a local stack (`npx supabase start`). Never run the seed against the shared project: it creates fake `auth.users`.
+
+### Google Cloud OAuth client
+
+Google Cloud Console → APIs & Services → Credentials → Create OAuth client ID → *Web application*:
+- Authorized redirect URI: `https://<project-ref>.supabase.co/auth/v1/callback`
+- OAuth consent screen: User type **External** (attendees are not company staff), publishing status "In production" for the event, or add test users while it is in "Testing".
+
+Copy the Client ID and Secret into the Supabase Google provider settings, not into this repo.
+
+## How auth works
+
+- `/login` offers **"Email me a sign-in code"** (Supabase `signInWithOtp` → the user types the 6-digit code → `verifyOtp`) and **"Continue with Google"**. Any email domain may sign in: attendees are external people. Inputs are validated with zod (`src/lib/auth/login-input.ts`).
+- `/auth/callback` exchanges the Google OAuth code for a session.
+- Being signed in gives access to nothing by itself: data access is decided by RLS. An attendee sees an event only after `join_event(code)` links their attendee row.
+- `src/proxy.ts` refreshes the session on every request, redirects signed-out users to `/login`, returns a 403 page for `/admin/*` unless the user is a platform admin, and for `/organize/*` unless the user holds at least one org role. Layouts repeat the check (`requireRole("admin")`, `requireOrganizer()`).
+- Server helpers in `src/lib/auth/session.ts`: `getCurrentUser()` (with `role` and `isOrganizer`), `requireUser()`, `requireRole("admin")`, `requireOrganizer()`.
+- There are no public pages. If one is ever needed, it must read through a narrow SECURITY DEFINER RPC granted to `anon` and be added to `PUBLIC_ROUTES` in `src/lib/routes.ts`.
+
+## Navigation and pages
+
+Sidebar sections come from `src/config/navigation.ts`; each item names the module that builds it.
+
+| Section | Pages (module) |
+|---|---|
+| Networking (everyone) | `/` My events (NET-02), `/profile` (NET-02, NET-03), `/directory` (NET-02), `/recommendations` (NET-04), `/requests` (NET-06), `/agenda` (NET-06), `/availability` (NET-05), `/messages` (NET-07), `/contacts` (NET-07) |
+| Organize (any org role) | `/organize` dashboard (NET-08), `/organize/events` (NET-01), `/organize/attendees` (NET-01), `/organize/interests` (NET-03), `/organize/schedule` (NET-05), `/organize/matchmaking` (NET-04), `/organize/meetings` (NET-08), `/organize/reports` (NET-02) |
+| Platform (platform admin) | `/admin` organizations overview, read-only (NET-01) |
+
+Current event: a user can attend or manage several events. Pages agree on the cookie `nw_event` and `pickActiveEventId()` in `src/lib/active-event.ts` (validate against an RLS-filtered `events` query; never trust the cookie alone).
+
+## Data model
+
+All tables live in schema `networking` (migrations: `20261207000000_init_networking_schema.sql` for platform `user_roles`, `20261207010000_data_foundation.sql` for everything else). Types: `src/lib/supabase/types.ts`. **Every table has RLS enabled with explicit per-command policies; `anon` has no access to any table, view or function.**
+
+**Tenancy.** `organizations` own `events` (`events.org_id`). Every event-scoped table carries `event_id` and points at other event-scoped rows with a **composite FK** `(event_id, x_id) → t (event_id, id)`, so a row can never reference a row of another event, and therefore never one of another organization. Organizer access is per org (`org_roles`); attendee access is per event (their joined `attendees` row).
+
+| Table | Purpose |
+|---|---|
+| `organizations` | Tenant (event organizer): `slug`, `name`. Created with `create_organization()` |
+| `profiles` | One per auth user (`id = auth.users.id`), auto-created on sign-up: `display_name`, `email`. Account-level only |
+| `org_roles` | Org staff: `owner` (everything incl. owner roles), `admin` (org, staff, create/delete events), `staff` (run events). An org always keeps one owner |
+| `user_roles` | Platform admins (`admin`), read-only across orgs. Missing row = `user` |
+| `events` | `org_id`, `name`, `slug` (unique per org), `starts_on`/`ends_on`, `time_zone` (default `Asia/Manila`, validated), `venue`, `description`, `status` `draft`/`open`/`closed`, `join_code` (8 chars, unique, auto), `join_mode` `invite`/`open`, `settings` jsonb for later modules |
+| `attendee_groups` | Per event: e.g. Buyer, Seller, Sponsor, Speaker |
+| `group_rules` | Directional `from_group_id → to_group_id`: who may request meetings with whom. **No rules in an event = every pair allowed**; once a rule exists, only listed pairs, and attendees without a group cannot request or be requested |
+| `attendees` | A person in one event: `user_id` (null until joined), `email` (unique per event, lowercased), `name`, `company`, `job_title`, `bio`, `photo_path`, `links` (`[{label,url}]`, max 10), `group_id`, `visibility` `everyone`/`matches`/`hidden`, `status` `invited`/`joined`/`removed`, `badge_code` (secret in the badge QR) |
+| `tag_categories`, `tags` | Organizer-defined per event (e.g. Industry → Fintech) |
+| `attendee_tags` | `(attendee, tag, kind)` with kind `interest` / `offer` / `seek` |
+| `recommendation_actions` | `saved` / `skipped` per (attendee, other attendee). Private to the attendee |
+| `meeting_windows` | Per event day: `day`, `start_at`, `end_at`, `slot_minutes` (5–240), `breaks` (`[{start_at,end_at}]`). `day` must equal the local date of `start_at` in the event time zone and lie within the event dates |
+| `slots` | **Materialized** bookable slots, generated by `generate_slots(window_id)`. Exclusion constraint: slots of one event never overlap |
+| `locations` | Tables/rooms; capacity is one meeting per slot. `reserved_group_id` (e.g. sponsor booths), `active`, `sort_order` |
+| `availability_blocks` | Slots an attendee cannot meet in |
+| `meeting_requests` | `from_attendee_id → to_attendee_id` for a `slot_id`, `message` (≤ 500), `status` `pending`/`accepted`/`declined`/`cancelled`/`expired`. One pending request per (from, to, slot) |
+| `meetings` | `request_id` (null for organizer bookings), `slot_id`, `location_id`, `attendee_a`, `attendee_b`, `status` `scheduled`/`cancelled`/`held`/`no_show` |
+| `meeting_participants` | One row per (meeting, attendee), **written only by a trigger** on `meetings`; carries the per-attendee double-booking index |
+| `messages` | Chat between two attendees; `read_at` for unread counts. Private to the two attendees |
+| `contacts` | Owner's saved contacts, `note` private to the owner, `source` `qr`/`meeting` |
+| `meeting_feedback` | Per attendee per meeting: `useful`, `happened`, `note` |
+| `attendee_blocks` | Blocker ↔ blocked never see each other, cannot request, message or save each other. The blocked person cannot see the block |
+| `attendee_reports` | Reported profiles: `reason`, `details`, `status` `open`/`dismissed`/`actioned`, organizer review fields |
+| `outbox` | Simulated email queue (`org_id`, optional `event_id`). **Nothing ever sends real email** |
+| `audit_log` | Append-only actor/action/before/after log |
+
+View **`attendee_directory`**: the way attendees read *other* attendees (id, event_id, name, company, job_title, bio, photo_path, links, group_id, joined_at). It applies `can_see_attendee()` for the caller and never exposes `email`, `user_id` or `badge_code`. The `attendees` table itself is readable only by the attendee (own row), organizers and platform admins.
+
+### Helper functions (SECURITY DEFINER, `search_path = ''`)
+
+| Function | True when (always about the caller) |
+|---|---|
+| `is_admin()` | Platform admin |
+| `has_org_role(org, roles[])` | Caller holds one of `roles` in `org` |
+| `is_org_member(org)` | Caller holds any org role in `org` (attendees are not org members) |
+| `can_manage_event(event)` | Owner/admin/staff of the event's org |
+| `my_attendee_id(event)` | Returns the caller's **joined** attendee id (null if invited/removed/none) |
+| `is_event_attendee(event)` | Caller has joined the event |
+| `is_my_attendee(attendee)` | That attendee row is the caller's own joined row |
+| `can_see_attendee(attendee)` | Organizer of the event; self; or a joined attendee of the same event per visibility, unless a block exists either way. `everyone`: all; `matches`: attendees who match (group pair allowed either way AND a shared interest or an offer↔seek complement, the DB twin of `matchScore() > 0`) or who share a request/meeting; `hidden`: only those who share a request/meeting |
+| `can_request_meeting(from, to)` | `from` is the caller's row (or caller organizes the event), event `open`, both joined, no block, `group_rules` allow from→to, and `to` is visible to `from` |
+| `has_accepted_meeting(a, b)` / `can_message(sender, recipient)` | A non-cancelled meeting exists between them (and, for `can_message`, no block) |
+
+Internal helpers (`_group_pair_allowed`, `_is_blocked_between`, `_have_meeting_link`, `_is_match`, `_attendee_visible_to`) take arbitrary attendees and are **not** executable by clients.
+
+### RPCs (`supabase.rpc(...)`, signed-in users only)
+
+| Function | Does | Errors |
+|---|---|---|
+| `create_organization(org_slug, org_name)` | Creates an org; caller becomes owner. Returns org id | NW003 |
+| `join_event(code)` | Links or creates the caller's attendee row (case-insensitive code). Rule: event must be `open`; already linked → returns that row; else an **invited row whose email equals the caller's confirmed email** is linked; else if `join_mode = 'open'` a new joined row is created; else NW007. Returns attendee id | NW003, NW005, NW006, NW007 |
+| `generate_slots(window_id)` | Organizers: (re)generates a window's slots (same algorithm as `generateSlots()`); keeps slots that already have requests/meetings. Returns slot count | NW003, NW005, NW008 |
+| `accept_meeting_request(request_id)` | Recipient only: locks the request, checks event open, rules, blocks and both attendees free (no meeting, no availability block), assigns a free location (reserved-for-their-group first, then `sort_order`, name) and creates the meeting; expires other pending requests of either attendee in that slot; queues a `meeting.accepted` outbox email and an audit row. Returns meeting id | NW001–NW006 |
+| `attendee_busy_slots(attendee)` | Slot ids where a visible attendee is busy (meeting or blocked availability), without saying why. For "pick a free slot" | – |
+| `save_contact_by_badge(code, note?)` | Saves the attendee whose badge QR was scanned (same event, not blocked); upserts the note. Returns contact id | NW003, NW005 |
+
+### Error codes
+
+RPCs and triggers raise SQLSTATE codes; supabase-js puts them in `error.code`. Map them with `errorMessage(error)` from `@/lib/domain/errors`.
+
+| Code | Meaning |
+|---|---|
+| `NW001` | Slot taken: an attendee already has a scheduled meeting (or blocked availability) in that slot |
+| `NW002` | No free location in that slot (all eligible tables/rooms are booked) |
+| `NW003` | Not allowed (wrong person, group rule, block, attendee-only action) |
+| `NW004` | Invalid state (request no longer pending; accepted only via the RPC; attendees can only cancel meetings) |
+| `NW005` | Not found (join code, request, badge, window) |
+| `NW006` | Event not open |
+| `NW007` | Invite required (invite-only event, caller's email not invited) |
+| `NW008` | Slot layout conflicts with slots that already have bookings |
+
+Plain Postgres codes you will also see: `42501` (RLS/privilege or a guard trigger), `23505` (unique, e.g. a lost double-booking race), `23503` (composite FK, e.g. cross-event reference), `23P01` (overlapping slots), `23514` (check).
+
+### No double-booking: how the database guarantees it
+
+1. **Slots never overlap within an event**: `slots_no_overlap` exclusion constraint `(event_id =, tstzrange(starts_at, ends_at) &&)` (btree_gist). So "same slot" means "same time".
+2. **One scheduled meeting per location per slot**: unique partial index `meetings_location_slot_key (slot_id, location_id) where status = 'scheduled'`.
+3. **One scheduled meeting per attendee per slot**: a trigger writes both attendees to `meeting_participants`; unique partial index `meeting_participants_attendee_slot_key (slot_id, attendee_id) where status = 'scheduled'`. (A single index on `meetings` can't cover `attendee_a` and `attendee_b` together.)
+4. `accept_meeting_request()` checks first for clear errors, locks the request (`for update`) and candidate locations (`for update skip locked`), and if a concurrent transaction wins a race the unique index fires: a location clash retries the next location (then NW002), an attendee clash becomes NW001.
+
+Cancelling a meeting (status `cancelled`) frees both the slot and the location. Organizer bookings (`insert into meetings`) and moves hit the same indexes.
+
+### Who can do what (RLS)
+
+- **anon**: nothing (no grants on any table, view or function).
+- **Organizers** (`can_manage_event`): read/write their org's events and all event-scoped config, attendees (with emails), requests, meetings, feedback, reports, blocks; owner/admin manage `org_roles`, create/delete events, read `outbox`/`audit_log`. They **cannot** read messages, contacts or saved/skipped lists.
+- **Attendees**: read their event's config (groups, rules, tags, windows, slots, locations); read others only through `attendee_directory`; edit only their own profile columns (`name, company, job_title, bio, photo_path, links, visibility`; a trigger rejects the rest); manage their own tags, availability, saved/skipped, blocks, reports; see only requests/meetings/messages/contacts they are part of. Requests are inserted with RLS (`can_request_meeting`); recipients decline, senders cancel (trigger-enforced transitions); acceptance only via `accept_meeting_request()`. Meetings: participants may only cancel.
+- **Platform admin** (`is_admin`): read-only on org data; no access to private messages/contacts.
+- **Nobody crosses orgs**: every policy goes through the helpers above, and composite FKs stop cross-event references even for organizers.
+
+### Seed data (local only)
+
+`supabase/seed.sql` holds **fake** data only (fixed ids listed at the top): 2 orgs (`Sample Events PH`, `Other Sample Org`), 4 organizer/admin accounts, event 1 "Sample Business Expo 2026" (open, join code `EXPO2026`, invite-only) with 4 groups + rules, 2 tag categories with 10 tags, 12 attendees (`attendeeNN@example.ph`; 10 joined, 2 invited; one `matches`-only, one `hidden`, one block), 2 meeting windows (17 slots incl. a break), 5 locations (one sponsor booth), 5 requests (2 accepted through the real RPC → 2 meetings), 3 messages, a contact, saved/skipped, a report and outbox rows; event 2 "Sample Tech Summit 2027" (draft, other org) with 2 invites.
+
+## Testing the database
+
+`supabase/tests/rls_test.sql` proves the RLS and RPC rules (107 checks: anon denied, cross-org isolation, hidden/matches/blocked visibility, group rules, `accept_meeting_request` incl. NW001/NW002/NW003/NW004/NW006, raw double-booking constraints, message gating, contacts, `join_event`, function-written tables). It runs on plain Postgres 16 with `supabase/tests/support/auth_stub.sql` (roles `anon`/`authenticated`/`service_role`, `auth.users`, `auth.uid()` reading `request.jwt.claim.sub`). **Never run the stub on Supabase.**
+
+```bash
+# throwaway cluster (as a non-root user, e.g. postgres)
+initdb -D /var/tmp/pgnet/data -A trust -U postgres
+pg_ctl -D /var/tmp/pgnet/data -o "-p 55432 -k /var/tmp/pgnet -c listen_addresses=" -l /var/tmp/pgnet/pg.log start
+PGHOST=/var/tmp/pgnet PGPORT=55432 PGUSER=postgres bash supabase/tests/run.sh
+```
+
+Add a section to `rls_test.sql` for every new table or policy (`tests.login(uuid)`, `tests.ok(bool, text)`, `tests.throws(sql, sqlstate, text)`).
+
+## Domain helpers (`src/lib/domain`, pure, unit-tested)
+
+| File | Exports |
+|---|---|
+| `matching.ts` | `matchScore(a, b, rules, weights?)` → `{ score, reasons[] }` (shared interests, offer↔seek both ways, group-pair bonus; 0 when the group rules forbid both directions), `isGroupPairAllowed`, `canMeet`, `rankRecommendations`, `describeReason`, `DEFAULT_MATCH_WEIGHTS` |
+| `slots.ts` | `generateSlots(window)` (mirror of `generate_slots`), `overlaps`, `findConflicts`, `isBusy`, `zonedTimeToUtc(day, time, tz = "Asia/Manila")`, `localDay`, `formatLocalTime`, `formatSlotLabel` |
+| `profile.ts` | `profileCompleteness(profile)` → `{ percent, items, missing }` (8 equal items), `isProfileComplete` |
+| `errors.ts` | `NETWORKING_ERRORS`, `errorMessage(error)` |
+
+## Deploying (Vercel)
+
+Import the repo, set the three env variables above in Project Settings → Environment Variables (Production and Preview), and deploy. CI builds with placeholder values, so real keys exist only in Vercel.
