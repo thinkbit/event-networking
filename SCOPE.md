@@ -36,7 +36,7 @@ AI or machine-learning matching (matching is rule-based and explainable), video 
 ## Tech
 - Next.js (App Router) + TypeScript + Tailwind + shadcn/ui, deployed on Vercel
 - Supabase: schema `networking`, Auth (email code + Google), Storage for profile photos, RLS on every table
-- Multi-tenant like the Membership System: every organization's rows carry `org_id`; RLS and helper functions keep organizations apart. The data foundation, helper functions, `join_event` and `accept_meeting_request` RPCs are pre-built (see README "Data model").
+- Multi-tenant like the Membership System: events belong to an organization, and every event's rows are tied to that event (composite keys on `event_id`), so data can't cross events or organizations. RLS and helper functions enforce it; other attendees are read only through the `attendee_directory` view, which never exposes emails. The data foundation, helper functions, `join_event` and `accept_meeting_request` RPCs are pre-built (see README "Data model").
 - The database itself prevents double-booking: one meeting per attendee per slot, one meeting per table per slot.
 - **Fake seed data only. No real attendee or personal data (RA 10173).**
 
