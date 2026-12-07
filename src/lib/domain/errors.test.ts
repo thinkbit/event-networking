@@ -1,0 +1,27 @@
+import { describe, expect, it } from "vitest";
+
+import { errorMessage, isNetworkingErrorCode, NETWORKING_ERRORS } from "./errors";
+
+describe("errorMessage", () => {
+  it("maps every NW code to its message", () => {
+    for (const [code, message] of Object.entries(NETWORKING_ERRORS)) {
+      expect(errorMessage({ code })).toBe(message);
+    }
+  });
+
+  it("maps permission and unique violations to safe messages", () => {
+    expect(errorMessage({ code: "42501" })).toBe(NETWORKING_ERRORS.NW003);
+    expect(errorMessage({ code: "23505" })).toMatch(/just taken/);
+  });
+
+  it("falls back to a generic message without leaking details", () => {
+    expect(errorMessage({ code: "XX000" })).toBe("Something went wrong. Please try again.");
+    expect(errorMessage(null)).toBe("Something went wrong. Please try again.");
+  });
+
+  it("recognises only known codes", () => {
+    expect(isNetworkingErrorCode("NW001")).toBe(true);
+    expect(isNetworkingErrorCode("NW999")).toBe(false);
+    expect(isNetworkingErrorCode("toString")).toBe(false);
+  });
+});

@@ -1,0 +1,35 @@
+/**
+ * Business error codes raised by the networking RPCs and triggers (SQLSTATE NW001-NW008).
+ * supabase-js puts the SQLSTATE in `error.code`. Show `errorMessage(error)` to users; never show
+ * raw database messages.
+ */
+
+export const NETWORKING_ERRORS = {
+  NW001: "One of you already has a meeting (or is unavailable) in this time slot. Pick another slot.",
+  NW002: "All meeting tables are taken in this time slot. Pick another slot.",
+  NW003: "You are not allowed to do this.",
+  NW004: "This request was already answered, cancelled or expired.",
+  NW005: "We could not find that. Check the code or link and try again.",
+  NW006: "This event is not open right now.",
+  NW007: "This event is invite-only. Use the email address your invite was sent to.",
+  NW008: "These slots overlap slots that already have bookings.",
+} as const;
+
+export type NetworkingErrorCode = keyof typeof NETWORKING_ERRORS;
+
+const GENERIC = "Something went wrong. Please try again.";
+const PERMISSION = NETWORKING_ERRORS.NW003;
+
+export function isNetworkingErrorCode(code: unknown): code is NetworkingErrorCode {
+  return typeof code === "string" && Object.hasOwn(NETWORKING_ERRORS, code);
+}
+
+/** User-facing message for a Supabase/PostgREST error (or anything with a `code`). */
+export function errorMessage(error: { code?: string | null } | null | undefined): string {
+  const code = error?.code;
+  if (isNetworkingErrorCode(code)) return NETWORKING_ERRORS[code];
+  // 42501 = RLS / privilege violation, 23505 = unique violation (e.g. a double-booking race).
+  if (code === "42501") return PERMISSION;
+  if (code === "23505") return "That was just taken by someone else. Refresh and try again.";
+  return GENERIC;
+}
