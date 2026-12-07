@@ -1,0 +1,1364 @@
+/**
+ * Database types for the `networking` schema.
+ *
+ * Generated from the migrations in supabase/migrations/*.sql (applied to a local Postgres) and then
+ * hand-tuned: text columns with a CHECK constraint are typed as string unions below; `supabase gen
+ * types` would emit plain `string` for them. After every migration, update this file in the same PR.
+ * If you regenerate with
+ *
+ *   npx supabase gen types typescript --project-id <project-ref> --schema networking > src/lib/supabase/types.ts
+ *
+ * re-add the union types at the top, the Functions docs and the helper types at the bottom.
+ */
+
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+
+/** networking.user_roles.role: PLATFORM role (operators). Missing row = "user". */
+export type PlatformRole = "admin" | "user";
+/** networking.org_roles.role: staff of an organization. */
+export type OrgRole = "owner" | "admin" | "staff";
+export type EventStatus = "draft" | "open" | "closed";
+/** invite: only invited emails can join. open: anyone with the join code. */
+export type JoinMode = "invite" | "open";
+export type Visibility = "everyone" | "matches" | "hidden";
+export type AttendeeStatus = "invited" | "joined" | "removed";
+export type TagKind = "interest" | "offer" | "seek";
+export type RecommendationAction = "saved" | "skipped";
+export type MeetingRequestStatus = "pending" | "accepted" | "declined" | "cancelled" | "expired";
+export type MeetingStatus = "scheduled" | "cancelled" | "held" | "no_show";
+export type ContactSource = "qr" | "meeting";
+export type ReportReason = "spam" | "inappropriate" | "harassment" | "fake_profile" | "other";
+export type ReportStatus = "open" | "dismissed" | "actioned";
+export type OutboxStatus = "queued" | "sent" | "failed";
+
+/** attendees.links items. */
+export type AttendeeLink = { label: string; url: string };
+/** meeting_windows.breaks items (ISO timestamps with offset). */
+export type WindowBreak = { start_at: string; end_at: string };
+
+export type Database = {
+  networking: {
+    Tables: {
+      attendee_blocks: {
+        Row: {
+          event_id: string;
+          blocker_attendee_id: string;
+          blocked_attendee_id: string;
+          created_at: string;
+        };
+        Insert: {
+          event_id: string;
+          blocker_attendee_id: string;
+          blocked_attendee_id: string;
+          created_at?: string;
+        };
+        Update: {
+          event_id?: string;
+          blocker_attendee_id?: string;
+          blocked_attendee_id?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "attendee_blocks_blocked_fk";
+            columns: ["event_id", "blocked_attendee_id"];
+            isOneToOne: false;
+            referencedRelation: "attendees";
+            referencedColumns: ["event_id", "id"];
+          },
+          {
+            foreignKeyName: "attendee_blocks_blocker_fk";
+            columns: ["event_id", "blocker_attendee_id"];
+            isOneToOne: false;
+            referencedRelation: "attendees";
+            referencedColumns: ["event_id", "id"];
+          },
+          {
+            foreignKeyName: "attendee_blocks_event_id_fkey";
+            columns: ["event_id"];
+            isOneToOne: false;
+            referencedRelation: "events";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      attendee_groups: {
+        Row: {
+          id: string;
+          event_id: string;
+          name: string;
+          sort_order: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          event_id: string;
+          name: string;
+          sort_order?: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          event_id?: string;
+          name?: string;
+          sort_order?: number;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "attendee_groups_event_id_fkey";
+            columns: ["event_id"];
+            isOneToOne: false;
+            referencedRelation: "events";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      attendee_reports: {
+        Row: {
+          id: string;
+          event_id: string;
+          reporter_attendee_id: string;
+          reported_attendee_id: string;
+          reason: ReportReason;
+          details: string | null;
+          status: ReportStatus;
+          organizer_note: string | null;
+          reviewed_by: string | null;
+          reviewed_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          event_id: string;
+          reporter_attendee_id: string;
+          reported_attendee_id: string;
+          reason: ReportReason;
+          details?: string | null;
+          status?: ReportStatus;
+          organizer_note?: string | null;
+          reviewed_by?: string | null;
+          reviewed_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          event_id?: string;
+          reporter_attendee_id?: string;
+          reported_attendee_id?: string;
+          reason?: ReportReason;
+          details?: string | null;
+          status?: ReportStatus;
+          organizer_note?: string | null;
+          reviewed_by?: string | null;
+          reviewed_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "attendee_reports_event_id_fkey";
+            columns: ["event_id"];
+            isOneToOne: false;
+            referencedRelation: "events";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "attendee_reports_reported_fk";
+            columns: ["event_id", "reported_attendee_id"];
+            isOneToOne: false;
+            referencedRelation: "attendees";
+            referencedColumns: ["event_id", "id"];
+          },
+          {
+            foreignKeyName: "attendee_reports_reporter_fk";
+            columns: ["event_id", "reporter_attendee_id"];
+            isOneToOne: false;
+            referencedRelation: "attendees";
+            referencedColumns: ["event_id", "id"];
+          },
+          {
+            foreignKeyName: "attendee_reports_reviewed_by_fkey";
+            columns: ["reviewed_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      attendee_tags: {
+        Row: {
+          event_id: string;
+          attendee_id: string;
+          tag_id: string;
+          kind: TagKind;
+          created_at: string;
+        };
+        Insert: {
+          event_id: string;
+          attendee_id: string;
+          tag_id: string;
+          kind: TagKind;
+          created_at?: string;
+        };
+        Update: {
+          event_id?: string;
+          attendee_id?: string;
+          tag_id?: string;
+          kind?: TagKind;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "attendee_tags_attendee_fk";
+            columns: ["event_id", "attendee_id"];
+            isOneToOne: false;
+            referencedRelation: "attendees";
+            referencedColumns: ["event_id", "id"];
+          },
+          {
+            foreignKeyName: "attendee_tags_event_id_fkey";
+            columns: ["event_id"];
+            isOneToOne: false;
+            referencedRelation: "events";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "attendee_tags_tag_fk";
+            columns: ["event_id", "tag_id"];
+            isOneToOne: false;
+            referencedRelation: "tags";
+            referencedColumns: ["event_id", "id"];
+          },
+        ];
+      };
+      attendees: {
+        Row: {
+          id: string;
+          event_id: string;
+          user_id: string | null;
+          email: string;
+          name: string;
+          company: string | null;
+          job_title: string | null;
+          bio: string | null;
+          photo_path: string | null;
+          links: Json;
+          group_id: string | null;
+          visibility: Visibility;
+          status: AttendeeStatus;
+          badge_code: string;
+          joined_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          event_id: string;
+          user_id?: string | null;
+          email: string;
+          name: string;
+          company?: string | null;
+          job_title?: string | null;
+          bio?: string | null;
+          photo_path?: string | null;
+          links?: Json;
+          group_id?: string | null;
+          visibility?: Visibility;
+          status?: AttendeeStatus;
+          badge_code?: string;
+          joined_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          event_id?: string;
+          user_id?: string | null;
+          email?: string;
+          name?: string;
+          company?: string | null;
+          job_title?: string | null;
+          bio?: string | null;
+          photo_path?: string | null;
+          links?: Json;
+          group_id?: string | null;
+          visibility?: Visibility;
+          status?: AttendeeStatus;
+          badge_code?: string;
+          joined_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "attendees_event_id_fkey";
+            columns: ["event_id"];
+            isOneToOne: false;
+            referencedRelation: "events";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "attendees_group_fk";
+            columns: ["event_id", "group_id"];
+            isOneToOne: false;
+            referencedRelation: "attendee_groups";
+            referencedColumns: ["event_id", "id"];
+          },
+          {
+            foreignKeyName: "attendees_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      audit_log: {
+        Row: {
+          id: string;
+          org_id: string;
+          event_id: string | null;
+          actor_id: string | null;
+          action: string;
+          target_table: string | null;
+          target_id: string | null;
+          before: Json | null;
+          after: Json | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          org_id: string;
+          event_id?: string | null;
+          actor_id?: string | null;
+          action: string;
+          target_table?: string | null;
+          target_id?: string | null;
+          before?: Json | null;
+          after?: Json | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          org_id?: string;
+          event_id?: string | null;
+          actor_id?: string | null;
+          action?: string;
+          target_table?: string | null;
+          target_id?: string | null;
+          before?: Json | null;
+          after?: Json | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "audit_log_actor_id_fkey";
+            columns: ["actor_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "audit_log_event_fk";
+            columns: ["org_id", "event_id"];
+            isOneToOne: false;
+            referencedRelation: "events";
+            referencedColumns: ["org_id", "id"];
+          },
+          {
+            foreignKeyName: "audit_log_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      availability_blocks: {
+        Row: {
+          event_id: string;
+          attendee_id: string;
+          slot_id: string;
+          created_at: string;
+        };
+        Insert: {
+          event_id: string;
+          attendee_id: string;
+          slot_id: string;
+          created_at?: string;
+        };
+        Update: {
+          event_id?: string;
+          attendee_id?: string;
+          slot_id?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "availability_blocks_attendee_fk";
+            columns: ["event_id", "attendee_id"];
+            isOneToOne: false;
+            referencedRelation: "attendees";
+            referencedColumns: ["event_id", "id"];
+          },
+          {
+            foreignKeyName: "availability_blocks_event_id_fkey";
+            columns: ["event_id"];
+            isOneToOne: false;
+            referencedRelation: "events";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "availability_blocks_slot_fk";
+            columns: ["event_id", "slot_id"];
+            isOneToOne: false;
+            referencedRelation: "slots";
+            referencedColumns: ["event_id", "id"];
+          },
+        ];
+      };
+      contacts: {
+        Row: {
+          id: string;
+          event_id: string;
+          owner_attendee_id: string;
+          contact_attendee_id: string;
+          note: string | null;
+          source: ContactSource;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          event_id: string;
+          owner_attendee_id: string;
+          contact_attendee_id: string;
+          note?: string | null;
+          source: ContactSource;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          event_id?: string;
+          owner_attendee_id?: string;
+          contact_attendee_id?: string;
+          note?: string | null;
+          source?: ContactSource;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "contacts_contact_fk";
+            columns: ["event_id", "contact_attendee_id"];
+            isOneToOne: false;
+            referencedRelation: "attendees";
+            referencedColumns: ["event_id", "id"];
+          },
+          {
+            foreignKeyName: "contacts_event_id_fkey";
+            columns: ["event_id"];
+            isOneToOne: false;
+            referencedRelation: "events";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "contacts_owner_fk";
+            columns: ["event_id", "owner_attendee_id"];
+            isOneToOne: false;
+            referencedRelation: "attendees";
+            referencedColumns: ["event_id", "id"];
+          },
+        ];
+      };
+      events: {
+        Row: {
+          id: string;
+          org_id: string;
+          name: string;
+          slug: string;
+          starts_on: string;
+          ends_on: string;
+          time_zone: string;
+          venue: string | null;
+          description: string | null;
+          status: EventStatus;
+          join_code: string;
+          join_mode: JoinMode;
+          settings: Json;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          org_id: string;
+          name: string;
+          slug: string;
+          starts_on: string;
+          ends_on: string;
+          time_zone?: string;
+          venue?: string | null;
+          description?: string | null;
+          status?: EventStatus;
+          join_code?: string;
+          join_mode?: JoinMode;
+          settings?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          org_id?: string;
+          name?: string;
+          slug?: string;
+          starts_on?: string;
+          ends_on?: string;
+          time_zone?: string;
+          venue?: string | null;
+          description?: string | null;
+          status?: EventStatus;
+          join_code?: string;
+          join_mode?: JoinMode;
+          settings?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "events_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      group_rules: {
+        Row: {
+          id: string;
+          event_id: string;
+          from_group_id: string;
+          to_group_id: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          event_id: string;
+          from_group_id: string;
+          to_group_id: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          event_id?: string;
+          from_group_id?: string;
+          to_group_id?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "group_rules_event_id_fkey";
+            columns: ["event_id"];
+            isOneToOne: false;
+            referencedRelation: "events";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "group_rules_from_fk";
+            columns: ["event_id", "from_group_id"];
+            isOneToOne: false;
+            referencedRelation: "attendee_groups";
+            referencedColumns: ["event_id", "id"];
+          },
+          {
+            foreignKeyName: "group_rules_to_fk";
+            columns: ["event_id", "to_group_id"];
+            isOneToOne: false;
+            referencedRelation: "attendee_groups";
+            referencedColumns: ["event_id", "id"];
+          },
+        ];
+      };
+      locations: {
+        Row: {
+          id: string;
+          event_id: string;
+          name: string;
+          reserved_group_id: string | null;
+          active: boolean;
+          sort_order: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          event_id: string;
+          name: string;
+          reserved_group_id?: string | null;
+          active?: boolean;
+          sort_order?: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          event_id?: string;
+          name?: string;
+          reserved_group_id?: string | null;
+          active?: boolean;
+          sort_order?: number;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "locations_event_id_fkey";
+            columns: ["event_id"];
+            isOneToOne: false;
+            referencedRelation: "events";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "locations_reserved_group_fk";
+            columns: ["event_id", "reserved_group_id"];
+            isOneToOne: false;
+            referencedRelation: "attendee_groups";
+            referencedColumns: ["event_id", "id"];
+          },
+        ];
+      };
+      meeting_feedback: {
+        Row: {
+          id: string;
+          event_id: string;
+          meeting_id: string;
+          attendee_id: string;
+          useful: boolean | null;
+          happened: boolean | null;
+          note: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          event_id: string;
+          meeting_id: string;
+          attendee_id: string;
+          useful?: boolean | null;
+          happened?: boolean | null;
+          note?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          event_id?: string;
+          meeting_id?: string;
+          attendee_id?: string;
+          useful?: boolean | null;
+          happened?: boolean | null;
+          note?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "meeting_feedback_attendee_fk";
+            columns: ["event_id", "attendee_id"];
+            isOneToOne: false;
+            referencedRelation: "attendees";
+            referencedColumns: ["event_id", "id"];
+          },
+          {
+            foreignKeyName: "meeting_feedback_event_id_fkey";
+            columns: ["event_id"];
+            isOneToOne: false;
+            referencedRelation: "events";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "meeting_feedback_meeting_fk";
+            columns: ["event_id", "meeting_id"];
+            isOneToOne: false;
+            referencedRelation: "meetings";
+            referencedColumns: ["event_id", "id"];
+          },
+        ];
+      };
+      meeting_participants: {
+        Row: {
+          event_id: string;
+          meeting_id: string;
+          attendee_id: string;
+          slot_id: string;
+          status: MeetingStatus;
+        };
+        Insert: {
+          event_id: string;
+          meeting_id: string;
+          attendee_id: string;
+          slot_id: string;
+          status: MeetingStatus;
+        };
+        Update: {
+          event_id?: string;
+          meeting_id?: string;
+          attendee_id?: string;
+          slot_id?: string;
+          status?: MeetingStatus;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "meeting_participants_attendee_fk";
+            columns: ["event_id", "attendee_id"];
+            isOneToOne: false;
+            referencedRelation: "attendees";
+            referencedColumns: ["event_id", "id"];
+          },
+          {
+            foreignKeyName: "meeting_participants_event_id_fkey";
+            columns: ["event_id"];
+            isOneToOne: false;
+            referencedRelation: "events";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "meeting_participants_meeting_fk";
+            columns: ["event_id", "meeting_id"];
+            isOneToOne: false;
+            referencedRelation: "meetings";
+            referencedColumns: ["event_id", "id"];
+          },
+          {
+            foreignKeyName: "meeting_participants_slot_fk";
+            columns: ["event_id", "slot_id"];
+            isOneToOne: false;
+            referencedRelation: "slots";
+            referencedColumns: ["event_id", "id"];
+          },
+        ];
+      };
+      meeting_requests: {
+        Row: {
+          id: string;
+          event_id: string;
+          from_attendee_id: string;
+          to_attendee_id: string;
+          slot_id: string;
+          message: string | null;
+          status: MeetingRequestStatus;
+          responded_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          event_id: string;
+          from_attendee_id: string;
+          to_attendee_id: string;
+          slot_id: string;
+          message?: string | null;
+          status?: MeetingRequestStatus;
+          responded_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          event_id?: string;
+          from_attendee_id?: string;
+          to_attendee_id?: string;
+          slot_id?: string;
+          message?: string | null;
+          status?: MeetingRequestStatus;
+          responded_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "meeting_requests_event_id_fkey";
+            columns: ["event_id"];
+            isOneToOne: false;
+            referencedRelation: "events";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "meeting_requests_from_fk";
+            columns: ["event_id", "from_attendee_id"];
+            isOneToOne: false;
+            referencedRelation: "attendees";
+            referencedColumns: ["event_id", "id"];
+          },
+          {
+            foreignKeyName: "meeting_requests_slot_fk";
+            columns: ["event_id", "slot_id"];
+            isOneToOne: false;
+            referencedRelation: "slots";
+            referencedColumns: ["event_id", "id"];
+          },
+          {
+            foreignKeyName: "meeting_requests_to_fk";
+            columns: ["event_id", "to_attendee_id"];
+            isOneToOne: false;
+            referencedRelation: "attendees";
+            referencedColumns: ["event_id", "id"];
+          },
+        ];
+      };
+      meeting_windows: {
+        Row: {
+          id: string;
+          event_id: string;
+          day: string;
+          start_at: string;
+          end_at: string;
+          slot_minutes: number;
+          breaks: Json;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          event_id: string;
+          day: string;
+          start_at: string;
+          end_at: string;
+          slot_minutes?: number;
+          breaks?: Json;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          event_id?: string;
+          day?: string;
+          start_at?: string;
+          end_at?: string;
+          slot_minutes?: number;
+          breaks?: Json;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "meeting_windows_event_id_fkey";
+            columns: ["event_id"];
+            isOneToOne: false;
+            referencedRelation: "events";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      meetings: {
+        Row: {
+          id: string;
+          event_id: string;
+          request_id: string | null;
+          slot_id: string;
+          location_id: string;
+          attendee_a: string;
+          attendee_b: string;
+          status: MeetingStatus;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          event_id: string;
+          request_id?: string | null;
+          slot_id: string;
+          location_id: string;
+          attendee_a: string;
+          attendee_b: string;
+          status?: MeetingStatus;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          event_id?: string;
+          request_id?: string | null;
+          slot_id?: string;
+          location_id?: string;
+          attendee_a?: string;
+          attendee_b?: string;
+          status?: MeetingStatus;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "meetings_attendee_a_fk";
+            columns: ["event_id", "attendee_a"];
+            isOneToOne: false;
+            referencedRelation: "attendees";
+            referencedColumns: ["event_id", "id"];
+          },
+          {
+            foreignKeyName: "meetings_attendee_b_fk";
+            columns: ["event_id", "attendee_b"];
+            isOneToOne: false;
+            referencedRelation: "attendees";
+            referencedColumns: ["event_id", "id"];
+          },
+          {
+            foreignKeyName: "meetings_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "meetings_event_id_fkey";
+            columns: ["event_id"];
+            isOneToOne: false;
+            referencedRelation: "events";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "meetings_location_fk";
+            columns: ["event_id", "location_id"];
+            isOneToOne: false;
+            referencedRelation: "locations";
+            referencedColumns: ["event_id", "id"];
+          },
+          {
+            foreignKeyName: "meetings_request_fk";
+            columns: ["event_id", "request_id"];
+            isOneToOne: false;
+            referencedRelation: "meeting_requests";
+            referencedColumns: ["event_id", "id"];
+          },
+          {
+            foreignKeyName: "meetings_slot_fk";
+            columns: ["event_id", "slot_id"];
+            isOneToOne: false;
+            referencedRelation: "slots";
+            referencedColumns: ["event_id", "id"];
+          },
+        ];
+      };
+      messages: {
+        Row: {
+          id: string;
+          event_id: string;
+          sender_attendee_id: string;
+          recipient_attendee_id: string;
+          body: string;
+          read_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          event_id: string;
+          sender_attendee_id: string;
+          recipient_attendee_id: string;
+          body: string;
+          read_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          event_id?: string;
+          sender_attendee_id?: string;
+          recipient_attendee_id?: string;
+          body?: string;
+          read_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "messages_event_id_fkey";
+            columns: ["event_id"];
+            isOneToOne: false;
+            referencedRelation: "events";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "messages_recipient_fk";
+            columns: ["event_id", "recipient_attendee_id"];
+            isOneToOne: false;
+            referencedRelation: "attendees";
+            referencedColumns: ["event_id", "id"];
+          },
+          {
+            foreignKeyName: "messages_sender_fk";
+            columns: ["event_id", "sender_attendee_id"];
+            isOneToOne: false;
+            referencedRelation: "attendees";
+            referencedColumns: ["event_id", "id"];
+          },
+        ];
+      };
+      org_roles: {
+        Row: {
+          id: string;
+          org_id: string;
+          profile_id: string;
+          role: OrgRole;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          org_id: string;
+          profile_id: string;
+          role: OrgRole;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          org_id?: string;
+          profile_id?: string;
+          role?: OrgRole;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "org_roles_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "org_roles_profile_id_fkey";
+            columns: ["profile_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      organizations: {
+        Row: {
+          id: string;
+          slug: string;
+          name: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          slug: string;
+          name: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          slug?: string;
+          name?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      outbox: {
+        Row: {
+          id: string;
+          org_id: string;
+          event_id: string | null;
+          to_email: string;
+          template: string;
+          payload: Json;
+          status: OutboxStatus;
+          sent_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          org_id: string;
+          event_id?: string | null;
+          to_email: string;
+          template: string;
+          payload?: Json;
+          status?: OutboxStatus;
+          sent_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          org_id?: string;
+          event_id?: string | null;
+          to_email?: string;
+          template?: string;
+          payload?: Json;
+          status?: OutboxStatus;
+          sent_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "outbox_event_fk";
+            columns: ["org_id", "event_id"];
+            isOneToOne: false;
+            referencedRelation: "events";
+            referencedColumns: ["org_id", "id"];
+          },
+          {
+            foreignKeyName: "outbox_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      profiles: {
+        Row: {
+          id: string;
+          display_name: string | null;
+          email: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id: string;
+          display_name?: string | null;
+          email?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          display_name?: string | null;
+          email?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      recommendation_actions: {
+        Row: {
+          event_id: string;
+          attendee_id: string;
+          other_attendee_id: string;
+          action: RecommendationAction;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          event_id: string;
+          attendee_id: string;
+          other_attendee_id: string;
+          action: RecommendationAction;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          event_id?: string;
+          attendee_id?: string;
+          other_attendee_id?: string;
+          action?: RecommendationAction;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "recommendation_actions_attendee_fk";
+            columns: ["event_id", "attendee_id"];
+            isOneToOne: false;
+            referencedRelation: "attendees";
+            referencedColumns: ["event_id", "id"];
+          },
+          {
+            foreignKeyName: "recommendation_actions_event_id_fkey";
+            columns: ["event_id"];
+            isOneToOne: false;
+            referencedRelation: "events";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "recommendation_actions_other_fk";
+            columns: ["event_id", "other_attendee_id"];
+            isOneToOne: false;
+            referencedRelation: "attendees";
+            referencedColumns: ["event_id", "id"];
+          },
+        ];
+      };
+      slots: {
+        Row: {
+          id: string;
+          event_id: string;
+          window_id: string;
+          starts_at: string;
+          ends_at: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          event_id: string;
+          window_id: string;
+          starts_at: string;
+          ends_at: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          event_id?: string;
+          window_id?: string;
+          starts_at?: string;
+          ends_at?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "slots_event_id_fkey";
+            columns: ["event_id"];
+            isOneToOne: false;
+            referencedRelation: "events";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "slots_window_fk";
+            columns: ["event_id", "window_id"];
+            isOneToOne: false;
+            referencedRelation: "meeting_windows";
+            referencedColumns: ["event_id", "id"];
+          },
+        ];
+      };
+      tag_categories: {
+        Row: {
+          id: string;
+          event_id: string;
+          name: string;
+          sort_order: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          event_id: string;
+          name: string;
+          sort_order?: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          event_id?: string;
+          name?: string;
+          sort_order?: number;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "tag_categories_event_id_fkey";
+            columns: ["event_id"];
+            isOneToOne: false;
+            referencedRelation: "events";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      tags: {
+        Row: {
+          id: string;
+          event_id: string;
+          category_id: string;
+          name: string;
+          sort_order: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          event_id: string;
+          category_id: string;
+          name: string;
+          sort_order?: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          event_id?: string;
+          category_id?: string;
+          name?: string;
+          sort_order?: number;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "tags_category_fk";
+            columns: ["event_id", "category_id"];
+            isOneToOne: false;
+            referencedRelation: "tag_categories";
+            referencedColumns: ["event_id", "id"];
+          },
+          {
+            foreignKeyName: "tags_event_id_fkey";
+            columns: ["event_id"];
+            isOneToOne: false;
+            referencedRelation: "events";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      user_roles: {
+        Row: {
+          user_id: string;
+          role: PlatformRole;
+          created_at: string;
+        };
+        Insert: {
+          user_id: string;
+          role: PlatformRole;
+          created_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          role?: PlatformRole;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+    };
+    Views: {
+      attendee_directory: {
+        Row: {
+          id: string;
+          event_id: string;
+          name: string;
+          company: string | null;
+          job_title: string | null;
+          bio: string | null;
+          photo_path: string | null;
+          links: Json;
+          group_id: string | null;
+          joined_at: string | null;
+        };
+        Relationships: [];
+      };
+    };
+    Functions: {
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      has_org_role: { Args: { org: string; roles: string[] }; Returns: boolean };
+      is_org_member: { Args: { org: string }; Returns: boolean };
+      can_manage_event: { Args: { event: string }; Returns: boolean };
+      /** The caller's joined attendee id in the event, or null. */
+      my_attendee_id: { Args: { event: string }; Returns: string | null };
+      is_event_attendee: { Args: { event: string }; Returns: boolean };
+      is_my_attendee: { Args: { attendee: string }; Returns: boolean };
+      can_see_attendee: { Args: { attendee: string }; Returns: boolean };
+      can_request_meeting: { Args: { from_attendee: string; to_attendee: string }; Returns: boolean };
+      has_accepted_meeting: { Args: { a: string; b: string }; Returns: boolean };
+      can_message: { Args: { sender: string; recipient: string }; Returns: boolean };
+      new_join_code: { Args: Record<PropertyKey, never>; Returns: string };
+      new_badge_code: { Args: Record<PropertyKey, never>; Returns: string };
+      /** Creates an org owned by the caller. Returns the org id. */
+      create_organization: { Args: { org_slug: string; org_name: string }; Returns: string };
+      /** Returns the caller's attendee id. Errors NW003, NW005, NW006, NW007. */
+      join_event: { Args: { code: string }; Returns: string };
+      /** Organizers. Returns the number of slots in the window. Errors NW003, NW005, NW008. */
+      generate_slots: { Args: { window_id: string }; Returns: number };
+      /** Recipient only. Returns the meeting id. Errors NW001-NW006. */
+      accept_meeting_request: { Args: { request_id: string }; Returns: string };
+      /** Slot ids where the attendee is busy (meeting or blocked availability). */
+      attendee_busy_slots: { Args: { attendee: string }; Returns: string[] };
+      /** Saves the scanned attendee as a contact. Returns the contact id. Errors NW003, NW005. */
+      save_contact_by_badge: { Args: { code: string; note?: string | null }; Returns: string };
+    };
+    Enums: {
+      [_ in never]: never;
+    };
+    CompositeTypes: {
+      [_ in never]: never;
+    };
+  };
+};
+
+type Schema = Database["networking"];
+
+export type Tables<T extends keyof Schema["Tables"]> = Schema["Tables"][T]["Row"];
+export type TablesInsert<T extends keyof Schema["Tables"]> = Schema["Tables"][T]["Insert"];
+export type TablesUpdate<T extends keyof Schema["Tables"]> = Schema["Tables"][T]["Update"];
+export type Views<T extends keyof Schema["Views"]> = Schema["Views"][T]["Row"];
