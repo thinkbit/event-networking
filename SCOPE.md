@@ -16,7 +16,7 @@
 ## Core loop
 Join event → pick interests, offers and looking-for → see ranked matches with the reason → request a meeting in a free slot → the other person accepts → a free table is assigned automatically → chat and meet → save the contact.
 
-## Modules this week (each has 6 stages: Core, Complete, Test, Harden, Extend, Polish)
+## Modules this week (each has 4 stages: Core, Complete, Test, Polish, plus an optional Stretch; app-wide security and end-to-end journeys are separate project tasks)
 | Key | Module |
 |---|---|
 | NET-01 | Events & organizers (events, roles, invites, join code) |
