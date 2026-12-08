@@ -16,7 +16,7 @@
 ## Core loop
 Join event → pick interests, offers and looking-for → see ranked matches with the reason → request a meeting in a free slot → the other person accepts → a free table is assigned automatically → chat and meet → save the contact.
 
-## Modules this week (each has 4 stages: Core, Complete, Test, Polish, plus an optional Stretch; app-wide security and end-to-end journeys are separate project tasks)
+## Modules (each has 4 stages: Core, Complete, Test, Polish, plus an optional Stretch; app-wide security and end-to-end journeys are separate project tasks)
 | Key | Module |
 |---|---|
 | NET-01 | Events & organizers (events, roles, invites, join code) |
@@ -30,7 +30,7 @@ Join event → pick interests, offers and looking-for → see ranked matches wit
 
 The stage-by-stage goals are in each GitHub issue (`[NET-04-2]` = module NET-04, stage 2).
 
-## Out of scope this week
+## Out of scope for now
 AI or machine-learning matching (matching is rule-based and explainable), video meetings, native mobile apps, ticketing and payments, real email or push sending (everything goes to the `outbox` table), calendar sync.
 
 ## Tech
@@ -40,5 +40,5 @@ AI or machine-learning matching (matching is rule-based and explainable), video 
 - The database itself prevents double-booking: one meeting per attendee per slot, one meeting per table per slot.
 - **Fake seed data only. No real attendee or personal data (RA 10173).**
 
-## Friday demo script
+## Demo script
 Organizer creates an event with tags, groups and two meeting windows → two attendees join on their phones and pick tags → each sees the other in Recommended with the reason → one requests a 10:30 meeting → the other accepts → a table is assigned and both agendas update → they chat → one scans the other's QR to save the contact → the organizer dashboard shows 1 meeting booked.
