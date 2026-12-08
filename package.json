@@ -4,6 +4,10 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "db:start": "npx -y supabase@^3 start",
+    "db:stop": "npx -y supabase@^3 stop",
+    "db:reset": "npx -y supabase@^3 db reset",
+    "db:status": "npx -y supabase@^3 status",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
