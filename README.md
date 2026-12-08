@@ -2,7 +2,7 @@
 
 Multi-tenant networking app for events in the Philippines: organizers run events; attendees build a profile, get rule-based match recommendations, book 1:1 meetings at a table and time that never clash, chat once a meeting is accepted and exchange contacts by QR. See [SCOPE.md](SCOPE.md) for the product scope and [CLAUDE.md](CLAUDE.md) for code conventions.
 
-Stack: Next.js 16 (App Router) · TypeScript · Tailwind v4 · shadcn/ui · Supabase (schema `networking`) · Vitest · Vercel.
+Stack: Next.js 16 (App Router) · TypeScript · Tailwind v4 · shadcn/ui · Supabase (schema `networking`) · Vitest · Netlify.
 
 This scaffold ships the app shell, sign-in, role-based navigation with placeholder pages ("Coming in NET-xx"), the full data foundation (tables, RLS, helper functions, RPCs), fake seed data and tested domain helpers. Modules NET-01..NET-08 build the screens on top of it.
 
@@ -65,8 +65,8 @@ The team shares one Supabase project; this app uses the `networking` schema.
 3. **Email code sign-in:** Authentication → Sign In / Providers → Email → enabled. Authentication → Emails → "Magic Link" template: make it show the code with `{{ .Token }}` (for example "Your sign-in code is {{ .Token }}"). The app signs in with the 6-digit code, not the link. Supabase's built-in mailer is rate-limited; for the event, configure custom SMTP in Supabase (not in this repo).
 4. **Google provider:** Authentication → Sign In / Providers → Google → enable, paste the Google OAuth Client ID and Secret (see below).
 5. **Redirect URLs:** Authentication → URL Configuration:
-   - Site URL: the production URL (e.g. `https://event-networking.vercel.app`)
-   - Additional Redirect URLs: `http://localhost:3000/auth/callback`, `https://<prod-domain>/auth/callback`, and for Vercel previews `https://*-<vercel-team>.vercel.app/**`
+   - Site URL: `https://thinkbit-membership.netlify.app` (one shared Supabase project; set once)
+   - Redirect URLs: `https://thinkbit-membership.netlify.app/**`, `https://thinkbit-networking.netlify.app/**`, `https://deploy-preview-*--thinkbit-membership.netlify.app/**`, `https://deploy-preview-*--thinkbit-networking.netlify.app/**`, `http://localhost:3000/**`, `http://localhost:3001/**`
 6. **Become an organizer:** sign in once, then in the SQL Editor create an org owned by you:
    ```sql
    with org as (
@@ -237,6 +237,6 @@ Add a section to `rls_test.sql` for every new table or policy (`tests.login(uuid
 | `profile.ts` | `profileCompleteness(profile)` → `{ percent, items, missing }` (8 equal items), `isProfileComplete` |
 | `errors.ts` | `NETWORKING_ERRORS`, `errorMessage(error)` |
 
-## Deploying (Vercel)
+## Deploying (Netlify)
 
-Import the repo, set the three env variables above in Project Settings → Environment Variables (Production and Preview), and deploy. CI builds with placeholder values, so real keys exist only in Vercel.
+Netlify project `thinkbit-networking` (https://thinkbit-networking.netlify.app), production branch `release`. Every PR gets a free Deploy Preview; the organizer merges `main` into `release` to update the live site (the free plan allows about 20 production deploys a month). `netlify.toml` sets the build. Set the three env variables above in Project configuration → Environment variables. CI builds with placeholder values, so real keys exist only in Netlify.
