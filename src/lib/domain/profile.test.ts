@@ -44,4 +44,29 @@ describe("profileCompleteness", () => {
     expect(offerOnly.items.find((i) => i.key === "intents")?.done).toBe(true);
     expect(neither.items.find((i) => i.key === "intents")?.done).toBe(false);
   });
+
+  describe("without tag items (NET-02 profile page)", () => {
+    const noTags = { includeTags: false };
+    const profileFields = { ...complete, tagCounts: undefined };
+
+    it("is 100% when every profile field is filled, even with no tags", () => {
+      const result = profileCompleteness(profileFields, noTags);
+      expect(result.percent).toBe(100);
+      expect(result.items).toHaveLength(6);
+      expect(result.missing).toEqual([]);
+      expect(isProfileComplete(profileFields, noTags)).toBe(true);
+    });
+
+    it("scores six equal items and names what is missing", () => {
+      expect(profileCompleteness({}, noTags).percent).toBe(0);
+      expect(profileCompleteness({ name: "Sample Attendee 03" }, noTags).percent).toBe(17); // 1/6
+      const result = profileCompleteness({ ...profileFields, photoPath: null, links: [] }, noTags);
+      expect(result.percent).toBe(67); // 4/6
+      expect(result.missing).toEqual(["Photo", "A link (website or social)"]);
+    });
+
+    it("still counts all eight items by default", () => {
+      expect(profileCompleteness(profileFields).percent).toBe(75); // 6/8
+    });
+  });
 });
