@@ -53,6 +53,7 @@ Each module documents its screens, rules, tables, functions and SQL tests in its
 | `npm run lint` | ESLint |
 | `npm run typecheck` | Generates Next route types, then `tsc --noEmit` |
 | `npm test` | Vitest unit tests (domain helpers, routes, navigation, input validation) |
+| `npm run test:e2e` | Playwright end-to-end tests; need the local Supabase stack, see `docs/modules/NET-02.md` (not run by CI) |
 | `npm run build` / `npm start` | Production build / serve |
 | `bash supabase/tests/run.sh` | SQL/RLS tests against a throwaway local Postgres (see "Testing the database") |
 
