@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { CalendarX2, TriangleAlert } from "lucide-react";
@@ -8,11 +9,13 @@ import { DayFilter, EventPicker } from "@/components/dashboard/dashboard-filters
 import { KpiGrid } from "@/components/dashboard/kpi-grid";
 import { EmptyState } from "@/components/empty-state";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { ACTIVE_EVENT_COOKIE, pickActiveEventId } from "@/lib/active-event";
 import { requireOrganizer } from "@/lib/auth/session";
 import { parseDashboardQuery } from "@/lib/dashboard/input";
 import { fetchEventDashboard, listManagedEvents } from "@/lib/dashboard/queries";
 import { formatDayLabel, resolveDay, selectFigures, type EventDashboard } from "@/lib/domain/dashboard";
+import { meetingsHref } from "@/lib/domain/meetings";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Organizer dashboard" };
@@ -63,7 +66,12 @@ export default async function OrganizerDashboardPage({ searchParams }: PageProps
   return (
     <div className="space-y-6">
       <header className="space-y-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Organizer dashboard</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-2xl font-semibold tracking-tight">Organizer dashboard</h1>
+          <Button asChild variant="outline" size="sm">
+            <Link href={meetingsHref(event.id)}>Meetings &amp; exports</Link>
+          </Button>
+        </div>
         <EventPicker events={events} activeEventId={event.id} />
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <h2 className="text-lg font-medium">{event.name}</h2>
