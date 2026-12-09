@@ -215,6 +215,23 @@ Cancelling a meeting (status `cancelled`) frees both the slot and the location. 
 
 `supabase/seed.sql` holds **fake** data only (fixed ids listed at the top): 2 orgs (`Sample Events PH`, `Other Sample Org`), 4 organizer/admin accounts, event 1 "Sample Business Expo 2026" (open, join code `EXPO2026`, invite-only) with 4 groups + rules, 2 tag categories with 10 tags, 12 attendees (`attendeeNN@example.ph`; 10 joined, 2 invited; one `matches`-only, one `hidden`, one block), 2 meeting windows (17 slots incl. a break), 5 locations (one sponsor booth), 5 requests (2 accepted through the real RPC → 2 meetings), 3 messages, a contact, saved/skipped, a report and outbox rows; event 2 "Sample Tech Summit 2027" (draft, other org) with 2 invites.
 
+## Organizer dashboard (NET-08-1)
+
+`/organize` shows, for one event, the figures an organizer needs on the day: attendees joined, profiles completed, requests sent, acceptance rate, meetings booked and meetings held, for **all days** or **one event day** (`?event=<uuid>&day=YYYY-MM-DD`; the event picker and day filter are plain links). The page lists only events of the organizations where you hold an org role; an `?event=` you do not manage is a 403.
+
+The counting happens in the database: `networking.event_dashboard(p_event)` (migration `20261209085000_event_dashboard.sql`) returns one row for all days (`day is null`) and one row per event day, so no attendee, request or meeting row is loaded into the browser. Callers must manage the event (`can_manage_event`), otherwise `NW003`. `anon` has no execute grant. The function adds no table, so there are no new RLS policies. `src/lib/domain/dashboard.ts` validates the rows (zod) and derives the rates; `src/lib/dashboard/input.ts` validates the query string.
+
+| Figure | Definition (per selected day) |
+|---|---|
+| Attendees joined | Joined attendees whose `joined_at` is on or before that day (event time zone); all days = every joined attendee |
+| Profiles completed | Of those attendees, how many have a complete profile today (same 8 items as `profileCompleteness()`; completeness has no history) |
+| Requests sent | `meeting_requests` (any status) for a slot of that day |
+| Acceptance rate | accepted requests / requests sent; "–" when none were sent |
+| Meetings booked | Meetings in a slot of that day that are not `cancelled` |
+| Meetings held | Of those, status `held` |
+
+"Day" for requests and meetings is the `meeting_windows.day` of the slot. Checks: `supabase/tests/dashboard.test.sql` (seed figures, time-zone day edges, the 8 profile items, statuses, access) and `src/lib/domain/dashboard.test.ts`.
+
 ## Testing the database
 
 `supabase/tests/rls_test.sql` proves the RLS and RPC rules (107 checks: anon denied, cross-org isolation, hidden/matches/blocked visibility, group rules, `accept_meeting_request` incl. NW001/NW002/NW003/NW004/NW006, raw double-booking constraints, message gating, contacts, `join_event`, function-written tables). It runs on plain Postgres 16 with `supabase/tests/support/auth_stub.sql` (roles `anon`/`authenticated`/`service_role`, `auth.users`, `auth.uid()` reading `request.jwt.claim.sub`). **Never run the stub on Supabase.**

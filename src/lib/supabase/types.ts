@@ -1346,6 +1346,22 @@ export type Database = {
       attendee_busy_slots: { Args: { attendee: string }; Returns: string[] };
       /** Saves the scanned attendee as a contact. Returns the contact id. Errors NW003, NW005. */
       save_contact_by_badge: { Args: { code: string; note?: string | null }; Returns: string };
+      /**
+       * Organizer dashboard (NET-08-1). Organizers of the event's org only (NW003 otherwise).
+       * First row = all days (day is null), then one row per event day. See the migration header.
+       */
+      event_dashboard: {
+        Args: { p_event: string };
+        Returns: {
+          day: string | null;
+          attendees_joined: number;
+          profiles_completed: number;
+          requests_sent: number;
+          requests_accepted: number;
+          meetings_booked: number;
+          meetings_held: number;
+        }[];
+      };
     };
     Enums: {
       [_ in never]: never;
