@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { loadMyAttendances } from "@/lib/attendee/attendance";
 import { requireUser } from "@/lib/auth/session";
+import { visibilitySchema } from "@/lib/domain/directory";
 import { errorMessage } from "@/lib/domain/errors";
 import {
   PHOTO_BUCKET,
@@ -23,6 +24,8 @@ export type ProfileFormState = {
   /** Anything else that went wrong (permissions, network). */
   error?: string;
 };
+
+export type VisibilityFormState = { ok?: boolean; error?: string };
 
 export type PhotoFormState = { ok?: boolean; error?: string };
 
@@ -139,5 +142,30 @@ export async function removePhoto(_prev: PhotoFormState, formData: FormData): Pr
   }
 
   revalidatePath("/profile");
+  return { ok: true };
+}
+
+/**
+ * Sets who can find the attendee in the directory: everyone, only matches, or hidden. The database
+ * applies it (networking.can_see_attendee), so it takes effect for every screen at once.
+ */
+export async function saveVisibility(_prev: VisibilityFormState, formData: FormData): Promise<VisibilityFormState> {
+  const attendance = await ownAttendance(formData);
+  if (!attendance) return { error: errorMessage({ code: "NW003" }) };
+
+  const visibility = visibilitySchema.safeParse(formData.get("visibility")?.toString());
+  if (!visibility.success) return { error: visibility.error.issues[0]?.message ?? "Choose who can see your profile." };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("attendees")
+    .update({ visibility: visibility.data })
+    .eq("id", attendance.attendeeId)
+    .select("id");
+  if (error) return { error: errorMessage(error) };
+  if (!data || data.length === 0) return { error: errorMessage({ code: "NW003" }) };
+
+  revalidatePath("/profile");
+  revalidatePath("/directory");
   return { ok: true };
 }

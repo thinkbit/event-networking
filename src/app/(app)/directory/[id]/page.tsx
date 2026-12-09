@@ -1,0 +1,117 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft, Handshake, Users } from "lucide-react";
+import { z } from "zod";
+
+import { ProfileCard } from "@/components/profile/profile-card";
+import { TagList } from "@/components/profile/tag-list";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { getActiveAttendance, getPhotoUrl } from "@/lib/attendee/attendance";
+import { canRequestMeeting, loadPerson, loadTaxonomy } from "@/lib/attendee/directory";
+
+export const metadata: Metadata = { title: "Profile" };
+
+/**
+ * An attendee's profile inside the CURRENT event. The id must belong to that event and be visible
+ * to the caller (attendee_directory applies visibility and blocks); anything else is a plain 404,
+ * so a profile URL from another event or of a hidden attendee reveals nothing.
+ */
+export default async function PersonPage({ params }: PageProps<"/directory/[id]">) {
+  const { id } = await params;
+  if (!z.uuid().safeParse(id).success) notFound();
+
+  const { active } = await getActiveAttendance();
+  if (!active) notFound();
+
+  const person = await loadPerson(active.event.id, id);
+  if (!person) notFound();
+
+  const isSelf = person.id === active.attendeeId;
+  const [{ groups, tags }, photoUrl, canRequest] = await Promise.all([
+    loadTaxonomy(active.event.id),
+    getPhotoUrl(person.photoPath),
+    isSelf ? Promise.resolve(false) : canRequestMeeting(active.attendeeId, person.id),
+  ]);
+
+  const tagNames = new Map(tags.map((t) => [t.id, t.name]));
+  const names = (ids: string[]) => ids.flatMap((tagId) => tagNames.get(tagId) ?? []).sort((a, b) => a.localeCompare(b));
+  const groupName = person.groupId ? groups.find((g) => g.id === person.groupId)?.name : null;
+  const hasTags = person.tags.interest.length + person.tags.offer.length + person.tags.seek.length > 0;
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6">
+      <Button asChild variant="ghost" size="sm" className="-ml-2">
+        <Link href="/directory">
+          <ArrowLeft aria-hidden="true" />
+          Back to people
+        </Link>
+      </Button>
+
+      <Card>
+        <CardContent className="space-y-6">
+          <ProfileCard
+            name={person.name}
+            jobTitle={person.jobTitle}
+            company={person.company}
+            bio={person.bio}
+            links={person.links}
+            photoUrl={photoUrl}
+          />
+
+          {groupName && (
+            <p className="flex items-center gap-2 text-sm">
+              <Users aria-hidden="true" className="size-4 text-muted-foreground" />
+              <span className="text-muted-foreground">Group:</span>
+              <Badge variant="outline">{groupName}</Badge>
+            </p>
+          )}
+
+          {hasTags ? (
+            <div className="space-y-4">
+              <TagList title="Interests" names={names(person.tags.interest)} />
+              <TagList title="Offers" names={names(person.tags.offer)} />
+              <TagList title="Looking for" names={names(person.tags.seek)} />
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">No tags yet.</p>
+          )}
+        </CardContent>
+      </Card>
+
+      {isSelf ? (
+        <p className="text-sm text-muted-foreground">
+          This is how other attendees see you.{" "}
+          <Link href="/profile" className="font-medium text-foreground underline underline-offset-4">
+            Edit your profile
+          </Link>
+        </p>
+      ) : (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">
+              <h2>Meet {person.name}</h2>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {canRequest ? (
+              <Button asChild>
+                <Link href={`/requests?to=${person.id}`}>
+                  <Handshake aria-hidden="true" />
+                  Request meeting
+                </Link>
+              </Button>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Meeting requests with this person are not available right now. This can be because of the event&apos;s
+                group rules or because the event is not open.
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}
