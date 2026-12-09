@@ -74,6 +74,12 @@ supabase/tests/       SQL/RLS tests (rls_test.sql) + local runner (run.sh) + aut
 - Stay inside your task's scope. When you build a page, replace its `<PlaceholderPage />` and keep the nav entry in `src/config/navigation.ts`.
 - UI: shadcn/ui components + Tailwind tokens (`bg-primary`, `text-muted-foreground`, `bg-brand`); no hardcoded colors. Mobile-first (attendees use phones), check 375px and 1440px. Labels on inputs, `aria-label` on icon-only buttons, visible focus.
 
+## Avoiding merge conflicts (many people work at once)
+- **Update from `main` first.** Before opening the PR, and again before clicking "Fixes pushed": `git fetch origin && git merge origin/main`, resolve any conflicts, then rerun all checks. Never open a PR that GitHub shows as "has conflicts".
+- **Migration file names use the current UTC time**, never `000000`: `supabase/migrations/$(date -u +%Y%m%d%H%M%S)_short_name.sql`. No two files may share the number (Supabase identifies migrations by it). If, after updating from `main`, another migration has the same number as yours, rename yours to a later time and update every reference to it.
+- **SQL tests go in a new file** `supabase/tests/<topic>.test.sql`; never append to another task's test file. `bash supabase/tests/run.sh` runs `rls_test.sql` and then every `*.test.sql` file automatically.
+- **Shared files: add, don't rewrite.** In `README.md` add a new bullet or a new section for your work; don't reword shared paragraphs or command blocks. In `src/lib/supabase/types.ts` add new tables and functions as their own blocks; don't reorder or reformat existing ones. In `src/config/navigation.ts` change only your own entries.
+
 ## Before opening a PR
 ```
 npm run lint && npm run typecheck && npm test && npm run build

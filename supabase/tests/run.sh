@@ -3,7 +3,7 @@
 #   1. (re)creates database $TEST_DB
 #   2. applies supabase/tests/support/auth_stub.sql (roles anon/authenticated/service_role,
 #      auth.users, auth.uid()), every migration in order, and supabase/seed.sql
-#   3. runs supabase/tests/rls_test.sql and counts the "ok - " lines
+#   3. runs supabase/tests/rls_test.sql, then every supabase/tests/*.test.sql file, and counts the "ok - " lines
 #
 # Connection comes from the usual libpq variables (PGHOST, PGPORT, PGUSER); the user must be a
 # superuser on that throwaway server. Example with a temporary cluster:
@@ -33,4 +33,18 @@ if ! "${PSQL[@]}" -d "$TEST_DB" -f "$ROOT/supabase/tests/rls_test.sql" >"$OUT" 2
 fi
 
 grep -E "NOTICE:  ok - " "$OUT" | sed 's/^.*NOTICE:  //'
-echo "PASSED: $(grep -c "NOTICE:  ok - " "$OUT") checks"
+total=$(grep -c "NOTICE:  ok - " "$OUT" || true)
+
+# Each task's own checks live in their own file (supabase/tests/<topic>.test.sql), run after rls_test.sql.
+for test in "$ROOT"/supabase/tests/*.test.sql; do
+  [ -e "$test" ] || continue
+  if ! "${PSQL[@]}" -d "$TEST_DB" -f "$test" >"$OUT" 2>&1; then
+    grep -E "ok - |ERROR" "$OUT" | sed 's/^.*NOTICE:  //'
+    echo "FAILED: $(basename "$test")"
+    exit 1
+  fi
+  n=$(grep -c "NOTICE:  ok - " "$OUT" || true)
+  total=$((total + n))
+  echo "ok  $(basename "$test"): $n checks"
+done
+echo "PASSED: $total checks"
