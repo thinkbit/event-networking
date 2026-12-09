@@ -1367,6 +1367,22 @@ export type Database = {
       /** Saves the scanned attendee as a contact. Returns the contact id. Errors NW003, NW005. */
       save_contact_by_badge: { Args: { code: string; note?: string | null }; Returns: string };
       /**
+       * Organizer dashboard (NET-08-1). Organizers of the event's org only (NW003 otherwise).
+       * First row = all days (day is null), then one row per event day. See the migration header.
+       */
+      event_dashboard: {
+        Args: { p_event: string };
+        Returns: {
+          day: string | null;
+          attendees_joined: number;
+          profiles_completed: number;
+          requests_sent: number;
+          requests_accepted: number;
+          meetings_booked: number;
+          meetings_held: number;
+        }[];
+      };
+      /**
        * NET-03: replaces the caller's interests, offers and seeks in the event (kept tags stay, even
        * archived ones). Errors NW003, NW005, NW009 (archived), NW010 (over 10 per kind), NW011 (offer and seek).
        */
