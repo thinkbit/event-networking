@@ -1367,6 +1367,8 @@ export type Database = {
       photo_path_attendee: { Args: { object_name: string }; Returns: string | null };
       can_read_profile_photo: { Args: { object_name: string }; Returns: boolean };
       can_write_profile_photo: { Args: { object_name: string }; Returns: boolean };
+      /** NET-01: owners/admins add an existing account as organizer (owner role: owners only). Returns the org_roles id. Errors NW003, NW005, 23505, 22023. */
+      add_org_role: { Args: { org: string; member_email: string; member_role: OrgRole }; Returns: string };
     };
     Enums: {
       [_ in never]: never;

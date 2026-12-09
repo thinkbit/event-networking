@@ -141,7 +141,7 @@ select tests.throws($$insert into networking.events (org_id, name, slug, starts_
 select tests.throws($$insert into networking.org_roles (org_id, profile_id, role) values ('a0000000-0000-4000-8000-000000000001', 'b0000000-0000-4000-8000-000000000011', 'admin')$$,
   '42501', 'staff cannot grant org roles');
 with u as (update networking.events set venue = 'Sample Hall C' where id = 'e0000000-0000-4000-8000-000000000001' returning 1)
-select tests.ok((select count(*) from u) = 1, 'staff can edit their org''s event');
+select tests.ok((select count(*) from u) = 0, 'staff cannot edit their org''s event (owner/admin only since NET-01-1)');
 rollback;
 
 begin;
