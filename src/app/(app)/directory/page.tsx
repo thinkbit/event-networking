@@ -5,6 +5,8 @@ import { CalendarDays, EyeOff, SearchX, Users } from "lucide-react";
 import { DirectoryFiltersForm } from "@/components/directory/directory-filters";
 import { PersonCard } from "@/components/directory/person-card";
 import { EmptyState } from "@/components/empty-state";
+import { TagChips } from "@/components/interests/tag-chips";
+import type { TagSelection } from "@/lib/domain/tags";
 import { Button } from "@/components/ui/button";
 import { getActiveAttendance, getPhotoUrls } from "@/lib/attendee/attendance";
 import { loadDirectory } from "@/lib/attendee/directory";
@@ -59,6 +61,7 @@ export default async function DirectoryPage({ searchParams }: PageProps<"/direct
   const page = paginate(results, raw.page);
   const photoUrls = await getPhotoUrls(page.items.map((p) => p.photoPath));
   const groupNames = new Map(groups.map((g) => [g.id, g.name]));
+  const tagNames = new Map(tags.map((t) => [t.id, { name: t.name, archived: false }] as const));
   const pageHref = (n: number) => `/directory${directoryQuery(filters, n)}`;
 
   return (
@@ -119,6 +122,11 @@ export default async function DirectoryPage({ searchParams }: PageProps<"/direct
                 groupName={person.groupId ? (groupNames.get(person.groupId) ?? null) : null}
                 photoUrl={person.photoPath ? (photoUrls.get(person.photoPath) ?? null) : null}
                 isSelf={person.id === attendeeId}
+                tags={
+                  person.tagsByKind ? (
+                    <TagChips selection={person.tagsByKind as TagSelection} tags={tagNames} emptyText={null} />
+                  ) : null
+                }
               />
             ))}
           </ul>

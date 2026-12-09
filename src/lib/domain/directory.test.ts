@@ -82,8 +82,17 @@ describe("filterDirectory", () => {
     expect(ids(filterDirectory(people, { ...EMPTY_FILTERS, tagId: FINTECH }))).toEqual(["1", "3"]);
   });
 
+  it("narrows the tag filter by kind (interest, offer, seek)", () => {
+    const withKinds = people.map((p) =>
+      p.id === "1" ? { ...p, tagsByKind: { interest: [], offer: [AI], seek: [] } } : p,
+    );
+    expect(ids(filterDirectory(withKinds, { ...EMPTY_FILTERS, kind: "offer" }))).toEqual(["1"]);
+    expect(ids(filterDirectory(withKinds, { ...EMPTY_FILTERS, kind: "offer", tagId: AI }))).toEqual(["1"]);
+    expect(filterDirectory(withKinds, { ...EMPTY_FILTERS, kind: "seek", tagId: AI })).toEqual([]);
+  });
+
   it("combines filters with AND, and clearing them restores the full list", () => {
-    const narrowed = filterDirectory(people, { q: "sample", company: "Sample Retail Corp", groupId: BUYER, tagId: AI });
+    const narrowed = filterDirectory(people, { q: "sample", company: "Sample Retail Corp", groupId: BUYER, tagId: AI, kind: "" });
     expect(ids(narrowed)).toEqual(["1"]);
     expect(hasActiveFilters({ ...EMPTY_FILTERS, tagId: AI })).toBe(true);
     expect(ids(filterDirectory(people, EMPTY_FILTERS))).toHaveLength(people.length);
@@ -137,7 +146,7 @@ describe("parseDirectoryParams / directoryQuery", () => {
   it("reads valid values and drops invalid ones", () => {
     const parsed = parseDirectoryParams({ q: "  sample   retail ", company: "Sample Co", group: BUYER, tag: "not-a-uuid", page: "3" });
     expect(parsed).toEqual({
-      filters: { q: "sample retail", company: "Sample Co", groupId: BUYER, tagId: "" },
+      filters: { q: "sample retail", company: "Sample Co", groupId: BUYER, tagId: "", kind: "" },
       page: 3,
     });
   });
@@ -153,7 +162,7 @@ describe("parseDirectoryParams / directoryQuery", () => {
 
   it("builds a query string without empty values, and round-trips", () => {
     expect(directoryQuery(EMPTY_FILTERS)).toBe("");
-    const filters = { q: "a b", company: "Sample & Co", groupId: BUYER, tagId: AI };
+    const filters = { q: "a b", company: "Sample & Co", groupId: BUYER, tagId: AI, kind: "offer" as const };
     const query = directoryQuery(filters, 2);
     const parsed = parseDirectoryParams(Object.fromEntries(new URLSearchParams(query)));
     expect(parsed).toEqual({ filters, page: 2 });

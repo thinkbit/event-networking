@@ -4,7 +4,8 @@ import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { MAX_SEARCH_LENGTH, type DirectoryFilters } from "@/lib/domain/directory";
+import { MAX_SEARCH_LENGTH, TAG_KIND_VALUES, type DirectoryFilters } from "@/lib/domain/directory";
+import { TAG_KIND_LABELS } from "@/lib/domain/tags";
 import type { EventGroup, EventTag } from "@/lib/attendee/directory";
 
 const SELECT_CLASS =
@@ -79,6 +80,18 @@ export function DirectoryFiltersForm({ filters, companies, groups, tags, active 
             ))}
           </select>
         </div>
+      </div>
+
+      <div className="space-y-1.5 sm:max-w-xs">
+        <Label htmlFor="dir-kind">Tag as</Label>
+        <select id="dir-kind" name="kind" defaultValue={filters.kind} className={SELECT_CLASS}>
+          <option value="">Interest, offer or looking for</option>
+          {TAG_KIND_VALUES.map((k) => (
+            <option key={k} value={k}>
+              {TAG_KIND_LABELS[k].title}
+            </option>
+          ))}
+        </select>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">

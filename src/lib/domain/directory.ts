@@ -5,7 +5,7 @@
  */
 import { z } from "zod";
 
-import type { Visibility } from "@/lib/supabase/types";
+import type { TagKind, Visibility } from "@/lib/supabase/types";
 
 /** One row of the directory as the page uses it (no email, user id or badge code exists here). */
 export type DirectoryEntry = {
@@ -18,6 +18,8 @@ export type DirectoryEntry = {
   groupId: string | null;
   /** Ids of the tags this attendee picked (any kind: interest, offer or seek). */
   tagIds: readonly string[];
+  /** The same tag ids split by kind (interest / offer / seek). */
+  tagsByKind?: Readonly<Record<TagKind, readonly string[]>>;
 };
 
 export type DirectoryFilters = {
@@ -27,9 +29,19 @@ export type DirectoryFilters = {
   company: string;
   groupId: string;
   tagId: string;
+  /** Narrows the tag filter to one kind; without a tag, keeps people with any tag of that kind. */
+  kind: TagKind | "";
 };
 
-export const EMPTY_FILTERS: Readonly<DirectoryFilters> = Object.freeze({ q: "", company: "", groupId: "", tagId: "" });
+export const TAG_KIND_VALUES = ["interest", "offer", "seek"] as const satisfies readonly TagKind[];
+
+export const EMPTY_FILTERS: Readonly<DirectoryFilters> = Object.freeze({
+  q: "",
+  company: "",
+  groupId: "",
+  tagId: "",
+  kind: "",
+});
 
 export const DIRECTORY_PAGE_SIZE = 24;
 export const MAX_SEARCH_LENGTH = 100;
@@ -45,7 +57,7 @@ export function normalizeText(value: string | null | undefined): string {
 }
 
 export function hasActiveFilters(filters: DirectoryFilters): boolean {
-  return normalizeText(filters.q) !== "" || filters.company !== "" || filters.groupId !== "" || filters.tagId !== "";
+  return normalizeText(filters.q) !== "" || filters.company !== "" || filters.groupId !== "" || filters.tagId !== "" || filters.kind !== "";
 }
 
 /** True when the entry satisfies every active filter (they combine with AND). */
@@ -57,7 +69,12 @@ export function matchesFilters(entry: DirectoryEntry, filters: DirectoryFilters)
   }
   if (filters.company !== "" && normalizeText(entry.company) !== normalizeText(filters.company)) return false;
   if (filters.groupId !== "" && entry.groupId !== filters.groupId) return false;
-  if (filters.tagId !== "" && !entry.tagIds.includes(filters.tagId)) return false;
+  if (filters.tagId !== "") {
+    const ids = filters.kind !== "" ? (entry.tagsByKind?.[filters.kind] ?? []) : entry.tagIds;
+    if (!ids.includes(filters.tagId)) return false;
+  } else if (filters.kind !== "" && (entry.tagsByKind?.[filters.kind] ?? []).length === 0) {
+    return false;
+  }
   return true;
 }
 
@@ -114,6 +131,7 @@ export function parseDirectoryParams(params: RawParams): { filters: DirectoryFil
       company,
       groupId: uuidOrEmpty.parse(first(params.group)),
       tagId: uuidOrEmpty.parse(first(params.tag)),
+      kind: TAG_KIND_VALUES.find((k) => k === first(params.kind)) ?? "",
     },
     page: Number.isFinite(page) && page > 0 ? page : 1,
   };
@@ -126,6 +144,7 @@ export function directoryQuery(filters: DirectoryFilters, page = 1): string {
   if (filters.company) search.set("company", filters.company);
   if (filters.groupId) search.set("group", filters.groupId);
   if (filters.tagId) search.set("tag", filters.tagId);
+  if (filters.kind) search.set("kind", filters.kind);
   if (page > 1) search.set("page", String(page));
   const text = search.toString();
   return text ? `?${text}` : "";

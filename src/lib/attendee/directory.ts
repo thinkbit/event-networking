@@ -81,7 +81,7 @@ export async function loadDirectory(eventId: string): Promise<DirectoryData> {
     fetchAll((from, to) =>
       supabase
         .from("attendee_tags")
-        .select("attendee_id, tag_id")
+        .select("attendee_id, tag_id, kind")
         .eq("event_id", eventId)
         .order("attendee_id")
         .order("tag_id")
@@ -92,10 +92,14 @@ export async function loadDirectory(eventId: string): Promise<DirectoryData> {
   ]);
 
   const tagsByAttendee = new Map<string, Set<string>>();
+  const kindsByAttendee = new Map<string, Record<TagKind, string[]>>();
   for (const row of tagRows) {
     const set = tagsByAttendee.get(row.attendee_id) ?? new Set<string>();
     set.add(row.tag_id);
     tagsByAttendee.set(row.attendee_id, set);
+    const kinds = kindsByAttendee.get(row.attendee_id) ?? { interest: [], offer: [], seek: [] };
+    if (!kinds[row.kind].includes(row.tag_id)) kinds[row.kind].push(row.tag_id);
+    kindsByAttendee.set(row.attendee_id, kinds);
   }
 
   return {
@@ -108,6 +112,7 @@ export async function loadDirectory(eventId: string): Promise<DirectoryData> {
       photoPath: p.photo_path,
       groupId: p.group_id,
       tagIds: [...(tagsByAttendee.get(p.id) ?? [])],
+      tagsByKind: kindsByAttendee.get(p.id) ?? { interest: [], offer: [], seek: [] },
     })),
     ...taxonomy,
   };

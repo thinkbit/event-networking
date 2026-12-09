@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -12,10 +13,12 @@ type PersonCardProps = {
   groupName: string | null;
   photoUrl: string | null;
   isSelf: boolean;
+  /** Tag chips (NET-03-1), rendered under the name when given. */
+  tags?: ReactNode;
 };
 
 /** One person in the directory: photo, name, title, company. Never shows an email address. */
-export function PersonCard({ id, name, jobTitle, company, groupName, photoUrl, isSelf }: PersonCardProps) {
+export function PersonCard({ id, name, jobTitle, company, groupName, photoUrl, isSelf, tags }: PersonCardProps) {
   const subtitle = [jobTitle, company].filter(Boolean).join(" · ");
   return (
     <li className="relative flex items-center gap-3 rounded-xl border bg-card p-4 transition-colors focus-within:ring-[3px] focus-within:ring-ring/50 hover:bg-accent/40">
@@ -38,6 +41,7 @@ export function PersonCard({ id, name, jobTitle, company, groupName, photoUrl, i
             {groupName && <Badge variant="outline">{groupName}</Badge>}
           </div>
         )}
+        {tags && <div className="mt-2">{tags}</div>}
       </div>
     </li>
   );

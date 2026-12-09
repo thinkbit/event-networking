@@ -3,6 +3,7 @@ import Link from "next/link";
 import { CalendarDays, CircleCheck } from "lucide-react";
 
 import { EmptyState } from "@/components/empty-state";
+import { ProfileTagsSection } from "@/components/interests/profile-tags-section";
 import { CompletenessMeter } from "@/components/profile/completeness-meter";
 import { EventSwitcher } from "@/components/profile/event-switcher";
 import { PhotoForm } from "@/components/profile/photo-form";
@@ -155,6 +156,10 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
           </Card>
         </div>
       </div>
+
+      <section aria-label="Interests and intents">
+        <ProfileTagsSection eventId={event.id} attendeeId={attendeeId} />
+      </section>
     </div>
   );
 }
