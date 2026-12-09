@@ -1249,6 +1249,8 @@ export type Database = {
           name: string;
           sort_order: number;
           created_at: string;
+          /** Archived tags stay on existing profiles but cannot be picked again (NW009). */
+          archived_at: string | null;
         };
         Insert: {
           id?: string;
@@ -1257,6 +1259,7 @@ export type Database = {
           name: string;
           sort_order?: number;
           created_at?: string;
+          archived_at?: string | null;
         };
         Update: {
           id?: string;
@@ -1265,6 +1268,7 @@ export type Database = {
           name?: string;
           sort_order?: number;
           created_at?: string;
+          archived_at?: string | null;
         };
         Relationships: [
           {
@@ -1361,6 +1365,14 @@ export type Database = {
           meetings_booked: number;
           meetings_held: number;
         }[];
+      };
+      /**
+       * NET-03: replaces the caller's interests, offers and seeks in the event (kept tags stay, even
+       * archived ones). Errors NW003, NW005, NW009 (archived), NW010 (over 10 per kind), NW011 (offer and seek).
+       */
+      set_my_tags: {
+        Args: { event: string; interest_ids: string[]; offer_ids: string[]; seek_ids: string[] };
+        Returns: undefined;
       };
       /** Storage policy helpers of the profile-photos bucket (path <event_id>/<attendee_id>/<file>). */
       photo_path_event: { Args: { object_name: string }; Returns: string | null };

@@ -1,5 +1,5 @@
 /**
- * Business error codes raised by the networking RPCs and triggers (SQLSTATE NW001-NW008).
+ * Business error codes raised by the networking RPCs and triggers (SQLSTATE NW001-NW011).
  * supabase-js puts the SQLSTATE in `error.code`. Show `errorMessage(error)` to users; never show
  * raw database messages.
  */
@@ -13,6 +13,9 @@ export const NETWORKING_ERRORS = {
   NW006: "This event is not open right now.",
   NW007: "This event is invite-only. Use the email address your invite was sent to.",
   NW008: "These slots overlap slots that already have bookings.",
+  NW009: "This tag is archived and can no longer be picked.",
+  NW010: "You can pick at most 10 tags of each kind. Remove one first.",
+  NW011: "A tag can be something you offer or something you look for, not both.",
 } as const;
 
 export type NetworkingErrorCode = keyof typeof NETWORKING_ERRORS;
