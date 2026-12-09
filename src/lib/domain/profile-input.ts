@@ -55,12 +55,15 @@ const optionalText = (label: string, max: number, multiline = false) =>
 
 /**
  * Accepts "example.ph/me" (https:// is added) and full http(s) URLs. Rejects other schemes
- * (javascript:, data:, mailto: ...), credentials in the URL and hosts without a dot.
+ * (javascript:, data:, mailto: ...), credentials in the URL, markup characters (< > " ' ` and
+ * backslash) and hosts without a dot.
  * Returns the normalized URL string, or null when invalid.
  */
 export function normalizeLinkUrl(input: string): string | null {
   const raw = input.trim();
   if (raw === "" || charLength(raw) > PROFILE_LIMITS.linkUrl || /\s/.test(raw)) return null;
+  // Markup characters never belong in a URL we store; they would only be there to smuggle HTML.
+  if (/[<>"'`\\]/.test(raw)) return null;
   const hasScheme = /^[a-z][a-z0-9+.-]*:/i.test(raw) && !/^[^/?#]*:\d+(?:[/?#]|$)/.test(raw);
   const candidate = hasScheme ? raw : `https://${raw.replace(/^\/\//, "")}`;
   let url: URL;

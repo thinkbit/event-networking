@@ -247,3 +247,62 @@ describe("photo paths", () => {
     expect(isOwnPhotoPath("", event, attendee)).toBe(false);
   });
 });
+
+describe("scripts and markup in profile text (NET-02-3)", () => {
+  const attack = `<script>alert("x")</script><img src=x onerror=alert(1)>`;
+
+  it("keeps markup as inert text: nothing is stripped or interpreted on the server", () => {
+    const result = parseProfileInput({ ...valid, name: "Sample <b>Attendee</b>", company: attack, bio: attack });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      // Stored exactly as typed; React escapes it when rendering (see profile-card.test.tsx).
+      expect(result.data.bio).toBe(attack);
+      expect(result.data.company).toBe(attack);
+    }
+  });
+
+  it("counts the markup towards the bio limit", () => {
+    const result = parseProfileInput({ ...valid, bio: attack.repeat(10) });
+    expect(result.ok).toBe(false);
+  });
+
+  it("rejects script-like link URLs in any spelling", () => {
+    for (const url of [
+      "JaVaScRiPt:alert(1)",
+      " javascript:alert(1)",
+      "java\tscript:alert(1)",
+      "vbscript:msgbox(1)",
+      "data:text/html;base64,PHNjcmlwdD4=",
+      "file:///etc/passwd",
+      "blob:https://example.ph/1",
+    ]) {
+      const result = parseProfileInput({ ...valid, linkLabels: ["Link"], linkUrls: [url] });
+      expect(result.ok, url).toBe(false);
+    }
+  });
+
+  it("rejects an http(s) URL that carries markup characters", () => {
+    for (const url of [
+      "https://example.ph/<script>",
+      'https://example.ph/"onclick="x',
+      "https://example.ph/'x",
+      "https://example.ph/a`b",
+      "https://example.ph\\@evil.com",
+    ]) {
+      expect(parseProfileInput({ ...valid, linkLabels: ["Link"], linkUrls: [url] }).ok, url).toBe(false);
+    }
+  });
+
+  it("rejects a label that comes without a URL even when the URL is a script", () => {
+    expect(parseProfileInput({ ...valid, linkLabels: ["Click"], linkUrls: ["javascript:alert(1)"] }).ok).toBe(false);
+  });
+
+  it("drops script links that reached the database by other means when reading them back", () => {
+    expect(
+      readStoredLinks([
+        { label: "x", url: "JaVaScRiPt:alert(1)" },
+        { label: "y", url: "data:text/html,<b>" },
+      ]),
+    ).toEqual([]);
+  });
+});
