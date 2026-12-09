@@ -1491,6 +1491,13 @@ export type Database = {
       can_write_profile_photo: { Args: { object_name: string }; Returns: boolean };
       /** NET-01: owners/admins add an existing account as organizer (owner role: owners only). Returns the org_roles id. Errors NW003, NW005, 23505, 22023. */
       add_org_role: { Args: { org: string; member_email: string; member_role: OrgRole }; Returns: string };
+      /** NET-01-2: organizers add invited attendees (skips emails already in the event) and queue one event.invite per new row. Errors NW003, NW005, 22023, 23503, 23514. */
+      import_invites: {
+        Args: { event: string; rows: { name: string; email: string; company: string | null; group_id: string | null }[] };
+        Returns: { submitted: number; added: number; skipped: number };
+      };
+      /** NET-01-2: owners/admins replace the event's join code; returns the new code. Errors NW003, NW005. */
+      regenerate_join_code: { Args: { event: string }; Returns: string };
     };
     Enums: {
       [_ in never]: never;

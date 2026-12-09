@@ -29,3 +29,34 @@
 
 ### Not in this stage
 Creating an organization from the UI, attendee invites / CSV import / join code (NET-01-2), deleting events.
+
+## Stage 2: Complete (NET-01-2)
+
+### Screens
+| Route | Who | What |
+|---|---|---|
+| `/organize/attendees` | any org role | Per event (`?event=<id>`, otherwise the current event): join code card, CSV import, invite list. Own `loading.tsx` (skeleton) and `error.tsx`; empty states for no events, no invites, no matches and a failed list load. |
+| `/organize/events/[id]` | any org role | Now also shows the join code card with a link to the invites page. |
+
+**Join code card** (`src/components/invites/join-code-card.tsx`): the code and the `/join/<code>` invite link with copy buttons, the join mode (invite-only or open) and a note when the event is draft or closed. Owners/admins can **Regenerate code** (with a confirm): the old code then fails with NW005.
+
+**CSV import** (`src/components/invites/import-invites.tsx`): upload → validation report → confirm.
+- Header row with `name`, `email`, `company`, `group` (any order and case; aliases such as "Email address", "Full name", "Organization", "Attendee group"). Name and email are required. At most 2,000 rows and 1 MB.
+- The report counts rows to add, duplicates (already on the list, or repeated in the file), invalid emails, unknown groups (matched by name, case-insensitive) and other problems, and lists every row that will not be added (first 200).
+- Nothing is written before **Add N invites**. Confirming rebuilds the report from the same CSV on the server and calls `import_invites()`, which skips any email already in the event, so importing the same file twice adds nobody.
+- Each new attendee gets one queued `event.invite` outbox row (payload: attendee_id, name, event_name, join_code). Nothing sends real email.
+
+**Invite list**: search by name, email or company (`?q=`), filter by status (`?status=invited|joined`), with counts for All, Invited and Joined. Removed attendees are not listed. Shows up to 500 rows at once; the counts and search cover the whole list.
+
+### Rules and code
+- Pure logic: `src/lib/domain/invite-import.ts` (`parseCsv`, `mapHeader`, `buildImportReport`, `isValidInviteEmail`, `filterInvites`, `countInvites`, query parsing), tests in `invite-import.test.ts`.
+- Server actions: `src/app/(app)/organize/attendees/actions.ts` (`importInvites` with preview/confirm/reset steps, `regenerateJoinCode`). Loaders: `src/lib/organizer/invites.ts`.
+- Joining is unchanged: `join_event()` links an invited row whose email matches the caller's confirmed email; any other email on an invite-only event gets NW007.
+
+### Database (`20261209121928_invites_join_code.sql`)
+- **New RPC** `import_invites(event, rows jsonb)` → `{submitted, added, skipped}`. Organizers of the event (owner, admin, staff, matching the attendees insert policy). One statement inserts the attendees with `on conflict (event_id, lower(email)) do nothing` and queues the outbox rows for the inserted ones only; the import is audited (`attendees.imported`). Errors: NW003, NW005, 22023 (not an array, more than 2,000 rows), 23503 (group of another event), 23514 (invalid row).
+- **New RPC** `regenerate_join_code(event)` → new code. Owners/admins only (staff: NW003; unknown event or another org: NW005). Retries on a code collision; audited (`event.join_code_regenerated`).
+- No new tables.
+
+### Tests
+- SQL: `supabase/tests/invites.test.sql` (24 checks: import adds only new emails as invited, in-file and existing duplicates skipped, one queued invite each, re-import adds nobody, invalid rows and foreign groups rejected with nothing written, staff can import but other orgs, attendees and anon cannot, regenerate by owner only, old code fails with NW005, an invited email joins with the new code, any other email gets NW007).
