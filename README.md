@@ -252,6 +252,16 @@ Add a section to `rls_test.sql` for every new table or policy (`tests.login(uuid
 | `profile.ts` | `profileCompleteness(profile)` → `{ percent, items, missing }` (8 equal items), `isProfileComplete` |
 | `errors.ts` | `NETWORKING_ERRORS`, `errorMessage(error)` |
 
+## Interests & intents (NET-03)
+
+- **Organizers** (`/organize/interests`): create tag categories (e.g. Industry, Topic) and tags inside them; rename, reorder (up/down) and archive/restore tags; rename and reorder categories. Names are trimmed and must be unique within the event (case-insensitive): unique index `tags_event_name_key (event_id, lower(name))`, `tag_categories_event_name_key` for categories.
+- **Archiving** sets `tags.archived_at`. Archived tags stay on the profiles that already have them, but nobody can pick them again (NW009).
+- **Attendees** (`/profile`): pick tags as interests, offers and things they look for. A tag can be both an interest and an offer (or seek), but not an offer and a seek (NW011). At most 10 tags per kind (NW010). Saving calls `set_my_tags(event, interest_ids, offer_ids, seek_ids)`, which replaces the caller's tags in one transaction (kept tags stay, even archived ones; errors NW003, NW005, NW009, NW010, NW011).
+- The rules run in the trigger `attendee_tags_rules` (every insert, RPC or direct), mirrored in `src/lib/domain/tags.ts` (`toggleTag`, `pickProblem`, `checkTagSelection`, `tagPickMessage`) and validated with zod in `src/lib/domain/tag-input.ts`.
+- **Directory** (`/directory`): filter people by tag and kind (`?tag=<id>&kind=interest|offer|seek`); each card shows the person's tags. Tags of others are read with RLS (`can_see_attendee`), people through `attendee_directory`.
+- New error codes: `NW009` tag archived, `NW010` more than 10 tags of one kind, `NW011` same tag as offer and seek.
+- SQL tests: `supabase/tests/interests_tags.test.sql` (36 checks).
+
 ## Deploying (Netlify)
 
 Netlify project `thinkbit-networking` (https://thinkbit-networking.netlify.app), production branch `release`. Every PR gets a free Deploy Preview; the organizer merges `main` into `release` to update the live site (the free plan allows about 20 production deploys a month). `netlify.toml` sets the build. Set the three env variables above in Project configuration → Environment variables. CI builds with placeholder values, so real keys exist only in Netlify.
