@@ -1383,6 +1383,100 @@ export type Database = {
         }[];
       };
       /**
+       * Organizer meetings table (NET-08-2): meetings of one event, filtered and paginated in the
+       * database. total_count (on every row) = matching meetings. Any org role; NW003 otherwise.
+       * Errors: NW003, 22023 (unknown status).
+       */
+      event_meetings: {
+        Args: {
+          p_event: string;
+          p_day?: string | null;
+          p_status?: string | null;
+          p_location?: string | null;
+          p_group?: string | null;
+          p_limit?: number;
+          p_offset?: number;
+        };
+        Returns: {
+          meeting_id: string;
+          day: string;
+          starts_at: string;
+          ends_at: string;
+          location_id: string;
+          location_name: string;
+          status: MeetingStatus;
+          attendee_a_id: string;
+          attendee_a_name: string;
+          attendee_a_company: string | null;
+          attendee_a_group: string | null;
+          attendee_b_id: string;
+          attendee_b_name: string;
+          attendee_b_company: string | null;
+          attendee_b_group: string | null;
+          booked_at: string;
+          total_count: number;
+        }[];
+      };
+      /** Marks a meeting held or no_show (any org role) and logs it. Returns the status. Errors NW003, NW004, 22023. */
+      mark_meeting_outcome: { Args: { p_meeting: string; p_status: string }; Returns: string };
+      /** CSV rows, owner/admin only; writes an audit_log row export.attendees. Errors NW003. */
+      export_attendees: {
+        Args: { p_event: string };
+        Returns: {
+          name: string;
+          email: string;
+          company: string | null;
+          job_title: string | null;
+          group_name: string | null;
+          status: string;
+          visibility: string;
+          joined_at: string | null;
+          time_zone: string;
+        }[];
+      };
+      /** CSV rows, owner/admin only; writes an audit_log row export.meetings. Errors NW003. */
+      export_meetings: {
+        Args: { p_event: string };
+        Returns: {
+          meeting_id: string;
+          day: string;
+          starts_at: string;
+          ends_at: string;
+          time_zone: string;
+          location_name: string;
+          status: string;
+          source: string;
+          attendee_a_name: string;
+          attendee_a_email: string;
+          attendee_a_company: string | null;
+          attendee_a_group: string | null;
+          attendee_b_name: string;
+          attendee_b_email: string;
+          attendee_b_company: string | null;
+          attendee_b_group: string | null;
+          booked_at: string;
+        }[];
+      };
+      /** CSV rows (no messages, no contact notes), owner/admin only; writes export.feedback. Errors NW003. */
+      export_feedback: {
+        Args: { p_event: string };
+        Returns: {
+          meeting_id: string;
+          day: string;
+          starts_at: string;
+          time_zone: string;
+          location_name: string;
+          meeting_status: string;
+          attendee_name: string;
+          attendee_email: string;
+          other_attendee_name: string;
+          useful: boolean | null;
+          happened: boolean | null;
+          note: string | null;
+          submitted_at: string;
+        }[];
+      };
+      /**
        * NET-03: replaces the caller's interests, offers and seeks in the event (kept tags stay, even
        * archived ones). Errors NW003, NW005, NW009 (archived), NW010 (over 10 per kind), NW011 (offer and seek).
        */
