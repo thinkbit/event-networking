@@ -3,3 +3,5 @@ export * from "./matching";
 export * from "./profile";
 export * from "./slots";
 export * from "./errors";
+export * from "./tags";
+export * from "./tag-input";
