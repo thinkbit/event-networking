@@ -41,6 +41,10 @@ Useful commands: `npm run db:reset` (wipe and reload migrations + seed after you
 Both apps can run at the same time: Networking uses ports 3000 and 543xx, Membership uses 3001 and 544xx.
 Never commit `.env.local` or paste keys into chat, issues or code. Your local database is yours: only the organizer applies migrations to the shared project.
 
+
+## Module notes
+
+Each module documents its screens, rules, tables, functions and SQL tests in its own file, `docs/modules/<KEY>.md` (for example `docs/modules/NET-04.md`). When you work on a module, add to or edit only that module's file; don't add module sections to this README.
 ## Scripts
 
 | Command | Does |
