@@ -1362,6 +1362,11 @@ export type Database = {
           meetings_held: number;
         }[];
       };
+      /** Storage policy helpers of the profile-photos bucket (path <event_id>/<attendee_id>/<file>). */
+      photo_path_event: { Args: { object_name: string }; Returns: string | null };
+      photo_path_attendee: { Args: { object_name: string }; Returns: string | null };
+      can_read_profile_photo: { Args: { object_name: string }; Returns: boolean };
+      can_write_profile_photo: { Args: { object_name: string }; Returns: boolean };
     };
     Enums: {
       [_ in never]: never;

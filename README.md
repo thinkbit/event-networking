@@ -41,6 +41,10 @@ Useful commands: `npm run db:reset` (wipe and reload migrations + seed after you
 Both apps can run at the same time: Networking uses ports 3000 and 543xx, Membership uses 3001 and 544xx.
 Never commit `.env.local` or paste keys into chat, issues or code. Your local database is yours: only the organizer applies migrations to the shared project.
 
+
+## Module notes
+
+Each module documents its screens, rules, tables, functions and SQL tests in its own file, `docs/modules/<KEY>.md` (for example `docs/modules/NET-04.md`). When you work on a module, add to or edit only that module's file; don't add module sections to this README.
 ## Scripts
 
 | Command | Does |
@@ -215,22 +219,12 @@ Cancelling a meeting (status `cancelled`) frees both the slot and the location. 
 
 `supabase/seed.sql` holds **fake** data only (fixed ids listed at the top): 2 orgs (`Sample Events PH`, `Other Sample Org`), 4 organizer/admin accounts, event 1 "Sample Business Expo 2026" (open, join code `EXPO2026`, invite-only) with 4 groups + rules, 2 tag categories with 10 tags, 12 attendees (`attendeeNN@example.ph`; 10 joined, 2 invited; one `matches`-only, one `hidden`, one block), 2 meeting windows (17 slots incl. a break), 5 locations (one sponsor booth), 5 requests (2 accepted through the real RPC → 2 meetings), 3 messages, a contact, saved/skipped, a report and outbox rows; event 2 "Sample Tech Summit 2027" (draft, other org) with 2 invites.
 
-## Organizer dashboard (NET-08-1)
+### Profiles and join (NET-02-1)
 
-`/organize` shows, for one event, the figures an organizer needs on the day: attendees joined, profiles completed, requests sent, acceptance rate, meetings booked and meetings held, for **all days** or **one event day** (`?event=<uuid>&day=YYYY-MM-DD`; the event picker and day filter are plain links). The page lists only events of the organizations where you hold an org role; an `?event=` you do not manage is a 403.
-
-The counting happens in the database: `networking.event_dashboard(p_event)` (migration `20261209085000_event_dashboard.sql`) returns one row for all days (`day is null`) and one row per event day, so no attendee, request or meeting row is loaded into the browser. Callers must manage the event (`can_manage_event`), otherwise `NW003`. `anon` has no execute grant. The function adds no table, so there are no new RLS policies. `src/lib/domain/dashboard.ts` validates the rows (zod) and derives the rates; `src/lib/dashboard/input.ts` validates the query string.
-
-| Figure | Definition (per selected day) |
-|---|---|
-| Attendees joined | Joined attendees whose `joined_at` is on or before that day (event time zone); all days = every joined attendee |
-| Profiles completed | Of those attendees, how many have a complete profile today (same 8 items as `profileCompleteness()`; completeness has no history) |
-| Requests sent | `meeting_requests` (any status) for a slot of that day |
-| Acceptance rate | accepted requests / requests sent; "–" when none were sent |
-| Meetings booked | Meetings in a slot of that day that are not `cancelled` |
-| Meetings held | Of those, status `held` |
-
-"Day" for requests and meetings is the `meeting_windows.day` of the slot. Checks: `supabase/tests/dashboard.test.sql` (seed figures, time-zone day edges, the 8 profile items, statuses, access) and `src/lib/domain/dashboard.test.ts`.
+- **Join:** `/` (My events) has a join-code form and `/join/<code>` is the invite link (a button confirms; opening the link never joins by itself). Both call `join_event()`; joining twice returns the same attendee. Joining sets the `nw_event` cookie to that event. Server actions: `src/app/(app)/event-actions.ts` (`joinEvent`, `switchEvent`).
+- **Profile:** `/profile` shows and edits the profile of the **current event** (display name, job title, company, bio up to 500 characters, up to 10 links) with a completeness meter. Switching events (`/` or the switcher on `/profile`) shows that event's profile. Server-side validation (zod) is in `src/lib/domain/profile-input.ts` (`parseProfileInput`, `checkPhoto`, `joinCodeSchema`); `profileCompleteness(profile, { includeTags: false })` scores the six fields this page edits (the two tag items come with NET-03).
+- **Photos:** private Storage bucket `profile-photos` (2 MB, PNG/JPEG/WebP, enforced by the bucket and by `checkPhoto`, which also sniffs the file header), path `<event_id>/<attendee_id>/<uuid>.<ext>`, shown with signed URLs. Policies on `storage.objects` use `can_write_profile_photo(name)` (only your own folder, joined attendee) and `can_read_profile_photo(name)` (organizers of the event, or an attendee who `can_see_attendee` the owner; platform admins and other events cannot). Migration `*_profile_photos_storage.sql`, tests in `supabase/tests/profile_photos.test.sql`.
+- Server Actions accept request bodies up to 3 MB (`next.config.ts`) so a 2 MB photo fits.
 
 ## Testing the database
 
