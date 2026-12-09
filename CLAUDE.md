@@ -75,6 +75,7 @@ supabase/tests/       SQL/RLS tests (rls_test.sql) + local runner (run.sh) + aut
 - UI: shadcn/ui components + Tailwind tokens (`bg-primary`, `text-muted-foreground`, `bg-brand`); no hardcoded colors. Mobile-first (attendees use phones), check 375px and 1440px. Labels on inputs, `aria-label` on icon-only buttons, visible focus.
 
 ## Avoiding merge conflicts (many people work at once)
+- **Pull before you continue.** After every merge to `main`, the "Keep PRs up to date" workflow merges `main` into each open PR branch (and resolves conflicts with Claude when needed). Run `git pull` on your branch before making more changes, and never force-push over those commits.
 - **Update from `main` first.** Before opening the PR, and again before clicking "Fixes pushed": `git fetch origin && git merge origin/main`, resolve any conflicts, then rerun all checks. Never open a PR that GitHub shows as "has conflicts".
 - **Migration file names use the current UTC time**, never `000000`: `supabase/migrations/$(date -u +%Y%m%d%H%M%S)_short_name.sql`. No two files may share the number (Supabase identifies migrations by it). If, after updating from `main`, another migration has the same number as yours, rename yours to a later time and update every reference to it.
 - **SQL tests go in a new file** `supabase/tests/<topic>.test.sql`; never append to another task's test file. `bash supabase/tests/run.sh` runs `rls_test.sql` and then every `*.test.sql` file automatically.
