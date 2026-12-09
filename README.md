@@ -215,6 +215,17 @@ Cancelling a meeting (status `cancelled`) frees both the slot and the location. 
 
 `supabase/seed.sql` holds **fake** data only (fixed ids listed at the top): 2 orgs (`Sample Events PH`, `Other Sample Org`), 4 organizer/admin accounts, event 1 "Sample Business Expo 2026" (open, join code `EXPO2026`, invite-only) with 4 groups + rules, 2 tag categories with 10 tags, 12 attendees (`attendeeNN@example.ph`; 10 joined, 2 invited; one `matches`-only, one `hidden`, one block), 2 meeting windows (17 slots incl. a break), 5 locations (one sponsor booth), 5 requests (2 accepted through the real RPC → 2 meetings), 3 messages, a contact, saved/skipped, a report and outbox rows; event 2 "Sample Tech Summit 2027" (draft, other org) with 2 invites.
 
+### Slots & locations (NET-05)
+
+Migration `20261209083142_slots_locations_core.sql` adds the organizer rules for meeting windows; the screen is `/organize/schedule`.
+
+- **Slot length 10–60 minutes that fits the window evenly** (`meeting_windows_slot_minutes_core`, `meeting_windows_slot_fits`; 23514). The original 5–240 check stays but the new one is stricter.
+- **Windows of one event never overlap**: trigger `meeting_windows_no_overlap` raises **NW008**; exclusion constraint `meeting_windows_no_overlap` backs it for concurrent inserts (23P01). Touching windows (12:00 end, 12:00 start) are fine.
+- **A window with meetings or meeting requests is locked**: trigger `meeting_windows_guard_bookings` rejects updates of its times and deletes with **NW004** (deleting the whole event still cascades). Map with `windowErrorMessage()` from `@/lib/domain/schedule`.
+- **`save_meeting_window(p_event_id, p_window_id, p_day, p_start_time, p_end_time, p_slot_minutes)`** (organizers; SECURITY DEFINER): creates (`p_window_id` null) or updates a window from the local day and `HH:mm` times in the event's `time_zone`, then calls `generate_slots()`, in one transaction. Returns the window id. Errors NW003, NW004, NW005, NW008, 23514.
+- Locations use the existing `locations` table: name unique per event (case-insensitive), deactivate instead of delete once a location hosted meetings (23503). One meeting per location per slot is the existing `meetings_location_slot_key` index.
+- Domain helpers (`src/lib/domain/schedule.ts`): `checkWindowTimes`, `previewWindowSlots`, `findOverlappingWindow`, `isWindowLocked`, `eventDays`, zod inputs `meetingWindowInput` / `createLocationInput`, `windowErrorMessage` / `locationErrorMessage`. SQL checks: `supabase/tests/slots_locations.test.sql`.
+
 ## Testing the database
 
 `supabase/tests/rls_test.sql` proves the RLS and RPC rules (107 checks: anon denied, cross-org isolation, hidden/matches/blocked visibility, group rules, `accept_meeting_request` incl. NW001/NW002/NW003/NW004/NW006, raw double-booking constraints, message gating, contacts, `join_event`, function-written tables). It runs on plain Postgres 16 with `supabase/tests/support/auth_stub.sql` (roles `anon`/`authenticated`/`service_role`, `auth.users`, `auth.uid()` reading `request.jwt.claim.sub`). **Never run the stub on Supabase.**

@@ -1340,6 +1340,22 @@ export type Database = {
       join_event: { Args: { code: string }; Returns: string };
       /** Organizers. Returns the number of slots in the window. Errors NW003, NW005, NW008. */
       generate_slots: { Args: { window_id: string }; Returns: number };
+      /**
+       * NET-05. Organizers: create (p_window_id null) or update a meeting window from the local day
+       * and "HH:mm" times in the event time zone, then regenerate its slots. Returns the window id.
+       * Errors NW003, NW004 (window has bookings), NW005, NW008 (overlaps another window), 23514.
+       */
+      save_meeting_window: {
+        Args: {
+          p_event_id: string;
+          p_window_id: string | null;
+          p_day: string;
+          p_start_time: string;
+          p_end_time: string;
+          p_slot_minutes: number;
+        };
+        Returns: string;
+      };
       /** Recipient only. Returns the meeting id. Errors NW001-NW006. */
       accept_meeting_request: { Args: { request_id: string }; Returns: string };
       /** Slot ids where the attendee is busy (meeting or blocked availability). */
