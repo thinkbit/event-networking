@@ -1,39 +1,41 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarPlus, SearchX, TriangleAlert, Users } from "lucide-react";
+import { CalendarDays, EyeOff, SearchX, Users } from "lucide-react";
 
+import { DirectoryFiltersForm } from "@/components/directory/directory-filters";
+import { PersonCard } from "@/components/directory/person-card";
 import { EmptyState } from "@/components/empty-state";
-import { DirectoryTagFilter } from "@/components/interests/directory-tag-filter";
 import { TagChips } from "@/components/interests/tag-chips";
+import type { TagSelection } from "@/lib/domain/tags";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { requireUser } from "@/lib/auth/session";
-import { emptySelection, filterByTag, TAG_KINDS } from "@/lib/domain/tags";
-import { getAttendeeContext } from "@/lib/interests/context";
-import { loadEventAttendeeTags, loadEventTags } from "@/lib/interests/tags";
-import { createClient } from "@/lib/supabase/server";
+import { getActiveAttendance, getPhotoUrls } from "@/lib/attendee/attendance";
+import { loadDirectory } from "@/lib/attendee/directory";
+import {
+  companyOptions,
+  directoryQuery,
+  filterDirectory,
+  hasActiveFilters,
+  normalizeText,
+  paginate,
+  parseDirectoryParams,
+} from "@/lib/domain/directory";
 
 export const metadata: Metadata = { title: "People" };
 
-function single(value: string | string[] | undefined): string | null {
-  return typeof value === "string" && value !== "" ? value : null;
-}
+export default async function DirectoryPage({ searchParams }: PageProps<"/directory">) {
+  const { active } = await getActiveAttendance();
 
-export default async function Page({ searchParams }: PageProps<"/directory">) {
-  const user = await requireUser();
-  const context = await getAttendeeContext(user.id);
-
-  if (!context) {
+  if (!active) {
     return (
       <div className="space-y-6">
         <h1 className="text-2xl font-semibold tracking-tight">People</h1>
         <EmptyState
-          icon={CalendarPlus}
-          title="Join an event first"
-          description="The directory shows the people of an event you joined."
+          icon={CalendarDays}
+          title="Join an event to see who is there"
+          description="The directory lists the attendees of the event you have joined."
           action={
-            <Button asChild variant="outline">
-              <Link href="/">My events</Link>
+            <Button asChild>
+              <Link href="/">Join an event</Link>
             </Button>
           }
         />
@@ -41,88 +43,120 @@ export default async function Page({ searchParams }: PageProps<"/directory">) {
     );
   }
 
-  const params = await searchParams;
-  const supabase = await createClient();
-  // Other attendees are read only through attendee_directory (visibility and blocks applied by RLS).
-  const [{ data: people, error }, { categories }, tagsByAttendee] = await Promise.all([
-    supabase
-      .from("attendee_directory")
-      .select("id, name, company, job_title")
-      .eq("event_id", context.eventId)
-      .neq("id", context.attendeeId)
-      .order("name"),
-    loadEventTags(context.eventId),
-    loadEventAttendeeTags(context.eventId),
-  ]);
+  const { event, attendeeId, profile } = active;
+  const { entries, groups, tags } = await loadDirectory(event.id);
 
-  const tagNames = new Map(
-    categories.flatMap((c) => c.tags.map((t) => [t.id, { name: t.name, archived: t.archived }] as const)),
-  );
-  const requestedTag = single(params.tag);
-  const tagId = requestedTag && tagNames.has(requestedTag) ? requestedTag : null;
-  const requestedKind = single(params.kind);
-  const kind = TAG_KINDS.find((k) => k === requestedKind) ?? null;
+  // Ignore filter values that do not belong to this event (e.g. a link from another event).
+  const raw = parseDirectoryParams(await searchParams);
+  const companies = companyOptions(entries);
+  const filters = {
+    ...raw.filters,
+    company: companies.find((c) => normalizeText(c) === normalizeText(raw.filters.company)) ?? "",
+    groupId: groups.some((g) => g.id === raw.filters.groupId) ? raw.filters.groupId : "",
+    tagId: tags.some((t) => t.id === raw.filters.tagId) ? raw.filters.tagId : "",
+  };
+  const isFiltered = hasActiveFilters(filters);
 
-  const withTags = (people ?? []).map((p) => ({ ...p, tags: tagsByAttendee.get(p.id) ?? emptySelection() }));
-  const shown = filterByTag(withTags, { tagId, kind });
-  const filtering = tagId !== null || kind !== null;
+  const results = filterDirectory(entries, filters);
+  const page = paginate(results, raw.page);
+  const photoUrls = await getPhotoUrls(page.items.map((p) => p.photoPath));
+  const groupNames = new Map(groups.map((g) => [g.id, g.name]));
+  const tagNames = new Map(tags.map((t) => [t.id, { name: t.name, archived: false }] as const));
+  const pageHref = (n: number) => `/directory${directoryQuery(filters, n)}`;
 
   return (
     <div className="space-y-6">
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">People</h1>
-        <p className="text-sm text-muted-foreground">
-          Attendees of <span className="font-medium text-foreground">{context.eventName}</span>. Filter by what they are
-          interested in, offer or look for.
-        </p>
+        <p className="text-sm text-muted-foreground">{event.name}</p>
       </div>
 
-      <DirectoryTagFilter categories={categories} tagId={tagId} kind={kind} />
+      {profile.visibility !== "everyone" && (
+        <p role="status" className="flex items-start gap-2 rounded-md border bg-muted/50 px-3 py-2 text-sm">
+          <EyeOff aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+          <span>
+            {profile.visibility === "hidden"
+              ? "Your profile is hidden: other attendees do not see you here."
+              : "Your profile is visible only to people you match with."}{" "}
+            <Link href="/profile" className="font-medium underline underline-offset-4">
+              Change who can see you
+            </Link>
+          </span>
+        </p>
+      )}
 
-      {error ? (
+      <DirectoryFiltersForm filters={filters} companies={companies} groups={groups} tags={tags} active={isFiltered} />
+
+      {entries.length === 0 ? (
         <EmptyState
-          icon={TriangleAlert}
-          title="Could not load people"
-          description="Something went wrong while loading the directory. Refresh the page to try again."
+          icon={Users}
+          title="No one to show yet"
+          description="Attendees appear here after they join the event and when their profile is visible to you."
         />
-      ) : shown.length === 0 ? (
-        filtering ? (
-          <EmptyState
-            icon={SearchX}
-            title="Nobody matches this filter"
-            description="Try another tag, or clear the filter."
-            action={
-              <Button asChild variant="outline">
-                <Link href="/directory">Clear filter</Link>
-              </Button>
-            }
-          />
-        ) : (
-          <EmptyState icon={Users} title="No one here yet" description="Other attendees appear here once they join." />
-        )
+      ) : results.length === 0 ? (
+        <EmptyState
+          icon={SearchX}
+          title="No one matches your search"
+          description="Try a different spelling, or remove a filter."
+          action={
+            <Button asChild variant="outline">
+              <Link href="/directory">Clear filters</Link>
+            </Button>
+          }
+        />
       ) : (
-        <>
-          <p className="text-sm text-muted-foreground" aria-live="polite">
-            {shown.length} {shown.length === 1 ? "person" : "people"}
+        <section aria-label="Results" className="space-y-4">
+          <p role="status" className="text-sm text-muted-foreground">
+            {isFiltered
+              ? `${page.total} of ${entries.length} ${entries.length === 1 ? "person" : "people"} match`
+              : `${page.total} ${page.total === 1 ? "person" : "people"}`}
           </p>
-          <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {shown.map((person) => (
-              <li key={person.id}>
-                <Card className="h-full">
-                  <CardHeader>
-                    <CardTitle>{person.name}</CardTitle>
-                    {(person.job_title || person.company) && (
-                      <CardDescription>{[person.job_title, person.company].filter(Boolean).join(" · ")}</CardDescription>
-                    )}
-                  </CardHeader>
-                  <CardContent>
-                    <TagChips selection={person.tags} tags={tagNames} emptyText="No tags yet." />
-                  </CardContent>
-                </Card>
-              </li>
+          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {page.items.map((person) => (
+              <PersonCard
+                key={person.id}
+                id={person.id}
+                name={person.name}
+                jobTitle={person.jobTitle}
+                company={person.company}
+                groupName={person.groupId ? (groupNames.get(person.groupId) ?? null) : null}
+                photoUrl={person.photoPath ? (photoUrls.get(person.photoPath) ?? null) : null}
+                isSelf={person.id === attendeeId}
+                tags={
+                  person.tagsByKind ? (
+                    <TagChips selection={person.tagsByKind as TagSelection} tags={tagNames} emptyText={null} />
+                  ) : null
+                }
+              />
             ))}
           </ul>
-        </>
+
+          {page.pageCount > 1 && (
+            <nav aria-label="Pages" className="flex items-center justify-between gap-3">
+              {page.page > 1 ? (
+                <Button asChild variant="outline">
+                  <Link href={pageHref(page.page - 1)} rel="prev">
+                    Previous
+                  </Link>
+                </Button>
+              ) : (
+                <span />
+              )}
+              <span className="text-sm text-muted-foreground">
+                Page {page.page} of {page.pageCount}
+              </span>
+              {page.page < page.pageCount ? (
+                <Button asChild variant="outline">
+                  <Link href={pageHref(page.page + 1)} rel="next">
+                    Next
+                  </Link>
+                </Button>
+              ) : (
+                <span />
+              )}
+            </nav>
+          )}
+        </section>
       )}
     </div>
   );
