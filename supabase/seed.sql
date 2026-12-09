@@ -275,3 +275,15 @@ select 'a0000000-0000-4000-8000-000000000001', a.event_id, a.email, 'attendee.in
        jsonb_build_object('attendee_id', a.id, 'join_code', 'EXPO2026')
 from networking.attendees a
 where a.event_id = 'e0000000-0000-4000-8000-000000000001' and a.status = 'invited';
+
+-- -------------------------------------------------------------------------------------------
+-- Meeting feedback (event 1): both attendees of the first accepted meeting rated it (NET-08 export demo)
+-- -------------------------------------------------------------------------------------------
+insert into networking.meeting_feedback (event_id, meeting_id, attendee_id, useful, happened, note)
+select m.event_id, m.id, f.attendee_id, f.useful, f.happened, f.note
+from networking.meetings m
+join (values
+  ('c0000000-0000-4000-8000-000000000001'::uuid, true, true, 'Useful intro to the sample payment gateway.'),
+  ('c0000000-0000-4000-8000-000000000002'::uuid, true, true, null)
+) as f (attendee_id, useful, happened, note) on true
+where m.request_id = '92000000-0000-4000-8000-000000000001';
