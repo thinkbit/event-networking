@@ -56,3 +56,29 @@ as $$
 $$;
 
 grant execute on function auth.uid() to anon, authenticated, service_role;
+
+-- Minimal stand-in for Supabase Storage (buckets + objects with RLS), enough for the storage
+-- policies of the profile-photos bucket. The real service has many more columns.
+create schema if not exists storage;
+grant usage on schema storage to anon, authenticated, service_role;
+
+create table if not exists storage.buckets (
+  id text primary key,
+  name text not null,
+  public boolean default false,
+  file_size_limit bigint,
+  allowed_mime_types text[],
+  created_at timestamptz default now()
+);
+
+create table if not exists storage.objects (
+  id uuid primary key default gen_random_uuid(),
+  bucket_id text references storage.buckets (id),
+  name text,
+  owner uuid,
+  metadata jsonb,
+  created_at timestamptz default now()
+);
+alter table storage.objects enable row level security;
+grant select on storage.buckets to authenticated, service_role;
+grant select, insert, update, delete on storage.objects to authenticated, service_role;

@@ -3,3 +3,4 @@ export * from "./matching";
 export * from "./profile";
 export * from "./slots";
 export * from "./errors";
+export * from "./profile-input";

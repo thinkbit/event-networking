@@ -1346,6 +1346,11 @@ export type Database = {
       attendee_busy_slots: { Args: { attendee: string }; Returns: string[] };
       /** Saves the scanned attendee as a contact. Returns the contact id. Errors NW003, NW005. */
       save_contact_by_badge: { Args: { code: string; note?: string | null }; Returns: string };
+      /** Storage policy helpers of the profile-photos bucket (path <event_id>/<attendee_id>/<file>). */
+      photo_path_event: { Args: { object_name: string }; Returns: string | null };
+      photo_path_attendee: { Args: { object_name: string }; Returns: string | null };
+      can_read_profile_photo: { Args: { object_name: string }; Returns: boolean };
+      can_write_profile_photo: { Args: { object_name: string }; Returns: boolean };
     };
     Enums: {
       [_ in never]: never;
