@@ -226,6 +226,10 @@ Cancelling a meeting (status `cancelled`) frees both the slot and the location. 
 - **Photos:** private Storage bucket `profile-photos` (2 MB, PNG/JPEG/WebP, enforced by the bucket and by `checkPhoto`, which also sniffs the file header), path `<event_id>/<attendee_id>/<uuid>.<ext>`, shown with signed URLs. Policies on `storage.objects` use `can_write_profile_photo(name)` (only your own folder, joined attendee) and `can_read_profile_photo(name)` (organizers of the event, or an attendee who `can_see_attendee` the owner; platform admins and other events cannot). Migration `*_profile_photos_storage.sql`, tests in `supabase/tests/profile_photos.test.sql`.
 - Server Actions accept request bodies up to 3 MB (`next.config.ts`) so a 2 MB photo fits.
 
+### Slots & locations (NET-05)
+
+Organizer rules for meeting windows and locations (`/organize/schedule`): see [docs/modules/NET-05.md](docs/modules/NET-05.md).
+
 ## Testing the database
 
 `supabase/tests/rls_test.sql` proves the RLS and RPC rules (107 checks: anon denied, cross-org isolation, hidden/matches/blocked visibility, group rules, `accept_meeting_request` incl. NW001/NW002/NW003/NW004/NW006, raw double-booking constraints, message gating, contacts, `join_event`, function-written tables). It runs on plain Postgres 16 with `supabase/tests/support/auth_stub.sql` (roles `anon`/`authenticated`/`service_role`, `auth.users`, `auth.uid()` reading `request.jwt.claim.sub`). **Never run the stub on Supabase.**
