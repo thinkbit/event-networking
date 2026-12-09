@@ -5,6 +5,7 @@ import { ArrowLeft } from "lucide-react";
 
 import { EventForm } from "@/components/events/event-form";
 import { EventStatusControl } from "@/components/events/event-status-control";
+import { JoinCodeCard } from "@/components/invites/join-code-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -52,7 +53,7 @@ export default async function OrganizerEventPage({ params, searchParams }: PageP
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
-        <Card className="order-2 lg:order-1">
+        <Card className="order-2 lg:order-1 lg:row-span-2">
           <CardHeader>
             <CardTitle className="text-lg">
               <h2>Details</h2>
@@ -114,6 +115,29 @@ export default async function OrganizerEventPage({ params, searchParams }: PageP
             ) : (
               <p className="text-sm text-muted-foreground">Only owners and admins change the status.</p>
             )}
+          </CardContent>
+        </Card>
+
+        <Card className="order-3 h-fit lg:col-start-2">
+          <CardHeader>
+            <CardTitle className="text-lg">
+              <h2>Join code</h2>
+            </CardTitle>
+            <CardDescription>
+              <Link href={`/organize/attendees?event=${event.id}`} className="underline underline-offset-4 hover:text-foreground">
+                Manage invites
+              </Link>
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <JoinCodeCard
+              eventId={event.id}
+              eventName={event.name}
+              joinCode={event.joinCode}
+              joinMode={event.joinMode}
+              status={event.status}
+              canRegenerate={canEdit}
+            />
           </CardContent>
         </Card>
       </div>

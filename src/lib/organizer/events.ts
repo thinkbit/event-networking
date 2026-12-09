@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { requireOrganizer } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
-import type { EventStatus, OrgRole } from "@/lib/supabase/types";
+import type { EventStatus, JoinMode, OrgRole } from "@/lib/supabase/types";
 
 /** An organization the signed-in user is staff of, with their role in it. Server-only. */
 export type MyOrg = { orgId: string; orgName: string; role: OrgRole };
@@ -19,9 +19,11 @@ export type OrganizerEvent = {
   description: string | null;
   status: EventStatus;
   createdAt: string;
+  joinCode: string;
+  joinMode: JoinMode;
 };
 
-const EVENT_COLUMNS = "id, org_id, name, starts_on, ends_on, time_zone, venue, description, status, created_at";
+const EVENT_COLUMNS = "id, org_id, name, starts_on, ends_on, time_zone, venue, description, status, created_at, join_code, join_mode";
 
 type EventRow = {
   id: string;
@@ -34,6 +36,8 @@ type EventRow = {
   description: string | null;
   status: EventStatus;
   created_at: string;
+  join_code: string;
+  join_mode: JoinMode;
 };
 
 function toEvent(row: EventRow): OrganizerEvent {
@@ -48,6 +52,8 @@ function toEvent(row: EventRow): OrganizerEvent {
     description: row.description,
     status: row.status,
     createdAt: row.created_at,
+    joinCode: row.join_code,
+    joinMode: row.join_mode,
   };
 }
 
