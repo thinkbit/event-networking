@@ -105,3 +105,17 @@ export async function getPhotoUrl(path: string | null): Promise<string | null> {
   const { data, error } = await supabase.storage.from(PHOTO_BUCKET).createSignedUrl(path, SIGNED_URL_SECONDS);
   return error ? null : data.signedUrl;
 }
+
+/** Signed URLs for several photos in one call (e.g. a directory page). Missing or unreadable paths are left out. */
+export async function getPhotoUrls(paths: readonly (string | null)[]): Promise<Map<string, string>> {
+  const unique = [...new Set(paths.filter((p): p is string => Boolean(p)))];
+  const urls = new Map<string, string>();
+  if (unique.length === 0) return urls;
+  const supabase = await createClient();
+  const { data, error } = await supabase.storage.from(PHOTO_BUCKET).createSignedUrls(unique, SIGNED_URL_SECONDS);
+  if (error || !data) return urls;
+  for (const item of data) {
+    if (item.path && item.signedUrl && !item.error) urls.set(item.path, item.signedUrl);
+  }
+  return urls;
+}

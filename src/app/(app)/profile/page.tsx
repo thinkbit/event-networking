@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/empty-state";
 import { CompletenessMeter } from "@/components/profile/completeness-meter";
 import { EventSwitcher } from "@/components/profile/event-switcher";
 import { PhotoForm } from "@/components/profile/photo-form";
+import { VisibilityForm } from "@/components/profile/visibility-form";
 import { ProfileCard } from "@/components/profile/profile-card";
 import { ProfileForm } from "@/components/profile/profile-form";
 import { Button } from "@/components/ui/button";
@@ -136,6 +137,20 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
             </CardHeader>
             <CardContent>
               <PhotoForm key={attendeeId} attendeeId={attendeeId} hasPhoto={profile.photoPath !== null} />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">
+                <h2>Who can see my profile</h2>
+              </CardTitle>
+              <CardDescription>
+                Applies to the directory and search of {event.name}. Organizers can always see attendees.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <VisibilityForm key={`${attendeeId}-${profile.visibility}`} attendeeId={attendeeId} initial={profile.visibility} />
             </CardContent>
           </Card>
         </div>
