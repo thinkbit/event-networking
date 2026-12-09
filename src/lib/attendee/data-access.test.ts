@@ -14,7 +14,13 @@ const OWN_ROW_ACCESS: Record<string, number> = {
   "app/(app)/profile/actions.ts": 4, // own profile update (profile, photo, visibility)
   "lib/attendee/attendance.ts": 1, // own joined rows (by user_id)
   "lib/interests/context.ts": 1, // own joined rows (id, event_id)
+  // Organizer side (NET-01-2): the invite list needs emails. RLS limits these reads to the event's
+  // managers, and every caller sits behind requireOrganizer() (checked below).
+  "lib/organizer/invites.ts": 2,
 };
+
+/** Files that may select email because only organizers reach them. */
+const ORGANIZER_ONLY = new Set(["lib/organizer/invites.ts"]);
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -41,7 +47,11 @@ describe("attendee data access", () => {
       const reads = text.match(/\.from\(\s*["'`](?:attendees|attendee_directory)["'`]\s*\)[\s\S]{0,300}?\.(?:select|update|eq|in|order)\(/g) ?? [];
       for (const read of reads) {
         const selected = read.match(/\.select\(\s*["'`]([^"'`]*)["'`]/)?.[1] ?? "";
-        expect(selected, rel).not.toMatch(/\b(email|badge_code|user_id)\b/);
+        if (ORGANIZER_ONLY.has(rel)) {
+          expect(selected, rel).not.toMatch(/\b(badge_code|user_id)\b/);
+        } else {
+          expect(selected, rel).not.toMatch(/\b(email|badge_code|user_id)\b/);
+        }
       }
     }
   });
@@ -51,6 +61,21 @@ describe("attendee data access", () => {
     expect(directory).toBeDefined();
     expect(directory?.text).toContain('"attendee_directory"');
     expect(directory?.text).not.toMatch(/\.from\(\s*["'`]attendees["'`]\s*\)/);
+  });
+
+  it("keeps every organizer-only reader behind requireOrganizer", () => {
+    const layout = files.find((f) => f.rel === "app/(app)/organize/layout.tsx");
+    expect(layout?.text).toContain("requireOrganizer()");
+    for (const rel of ORGANIZER_ONLY) {
+      const importName = rel.replace(/\.ts$/, "");
+      const callers = files.filter((f) => f.rel !== rel && f.text.includes(`@/${importName}`));
+      expect(callers.length, rel).toBeGreaterThan(0);
+      // Pages are covered by organize/layout.tsx; server actions must check themselves.
+      for (const caller of callers) {
+        expect(caller.rel, `${rel} is imported outside organize/`).toMatch(/^app\/\(app\)\/organize\//);
+        if (/(^|\/)actions\.tsx?$/.test(caller.rel)) expect(caller.text, caller.rel).toContain("requireOrganizer()");
+      }
+    }
   });
 
   it("does not use the service role key in app code", () => {
