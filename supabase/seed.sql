@@ -262,6 +262,16 @@ insert into networking.contacts (event_id, owner_attendee_id, contact_attendee_i
   ('e0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000002',
    'Follow up on sample pricing next week.', 'meeting');
 
+-- Sponsor leads (NET-08-5): Sample Attendee 05 and 10 are in the Sponsor group and scanned badges.
+-- Attendee 05 shares the note on 03 and keeps the one on 04 private; 10 scanned 06 without a note.
+insert into networking.contacts (event_id, owner_attendee_id, contact_attendee_id, note, note_shared, source) values
+  ('e0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000005', 'c0000000-0000-4000-8000-000000000003',
+   'Interested in sample cloud credits; send the pricing sheet.', true, 'qr'),
+  ('e0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000005', 'c0000000-0000-4000-8000-000000000004',
+   'Private sample reminder: ask about their budget.', false, 'qr'),
+  ('e0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000010', 'c0000000-0000-4000-8000-000000000006',
+   null, false, 'qr');
+
 insert into networking.recommendation_actions (event_id, attendee_id, other_attendee_id, action) values
   ('e0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000004', 'saved'),
   ('e0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000008', 'skipped');

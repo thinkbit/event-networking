@@ -59,8 +59,9 @@ describe("server actions under /organize", () => {
 describe("route handlers under /organize", () => {
   const routeFiles = files.filter((file) => path.basename(file) === "route.ts");
 
-  it("finds the export route", () => {
+  it("finds the export routes", () => {
     expect(routeFiles.map(rel)).toContain(rel(path.join(ORGANIZE, "meetings/export/[kind]/route.ts")));
+    expect(routeFiles.map(rel)).toContain(rel(path.join(ORGANIZE, "leads/export/route.ts")));
   });
 
   for (const file of routeFiles) {
@@ -87,11 +88,13 @@ describe("route handlers under /organize", () => {
 
 describe("the organizer module never prints raw error text", () => {
   const moduleFiles = [
-    ...files.filter((file) => /organize\/(meetings\/|page\.tsx)/.test(file.split(path.sep).join("/"))),
+    ...files.filter((file) => /organize\/(meetings\/|leads\/|page\.tsx)/.test(file.split(path.sep).join("/"))),
     ...walk(path.join(process.cwd(), "src/components/meetings")),
     ...walk(path.join(process.cwd(), "src/components/dashboard")),
     ...walk(path.join(process.cwd(), "src/lib/meetings")),
     ...walk(path.join(process.cwd(), "src/lib/dashboard")),
+    ...walk(path.join(process.cwd(), "src/components/leads")),
+    ...walk(path.join(process.cwd(), "src/lib/leads")),
   ].filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file));
 
   it("scans the module's files", () => {
@@ -102,14 +105,14 @@ describe("the organizer module never prints raw error text", () => {
     for (const file of moduleFiles) {
       const source = code(file);
       expect(source, rel(file)).not.toMatch(/\b(?:error|err|e)\.(?:stack|details|hint)\b|SQLSTATE/);
-      // `error.message` is allowed only as a log argument in the export route (our own short text).
+      // `error.message` is allowed only as a log argument in the export routes (our own short text).
       const uses = source.match(/\b(?:error|err|e)\.message\b/g) ?? [];
-      if (uses.length > 0) expect(rel(file), "raw error.message outside a log call").toMatch(/export\/\[kind\]\/route\.ts$/);
+      if (uses.length > 0) expect(rel(file), "raw error.message outside a log call").toMatch(/(export\/\[kind\]\/route|lib\/leads\/csv-response)\.ts$/);
     }
   });
 
   it("error boundaries show fixed text and the error object only goes to the console", () => {
-    // The boundary is a thin wrapper around RouteError, which logs the error and shows only fixed text.
+    // The meetings boundary is a thin wrapper around RouteError, which logs the error and shows only fixed text.
     const boundary = read(path.join(ORGANIZE, "meetings/error.tsx"));
     expect(boundary).toContain("RouteError");
     // Handing the object to RouteError (error={error}) is fine; rendering it or its properties is not.
@@ -117,5 +120,9 @@ describe("the organizer module never prints raw error text", () => {
     const shared = read(path.join(process.cwd(), "src/components/error-state.tsx"));
     expect(shared).toContain("console.error(error)");
     expect(shared).not.toMatch(/\{error[.}]/);
+    // The leads boundary logs the error itself and renders fixed text only.
+    const leads = read(path.join(ORGANIZE, "leads/error.tsx"));
+    expect(leads).toContain("console.error(error)");
+    expect(leads).not.toMatch(/\{error[.}]/);
   });
 });

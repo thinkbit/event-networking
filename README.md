@@ -53,6 +53,7 @@ For organizers (any org role). Details, tests and checks: `docs/modules/NET-08.m
 - **Meetings table** (`/organize/meetings`): every meeting of the event with both attendees, group, location and status, in the event time zone; filter by day, status, location and attendee group, 25 per page. It scrolls sideways inside its card on a phone.
 - **No-shows**: owners, admins and staff mark a meeting *Held* or *No-show* in the table (`mark_meeting_outcome()`, each change is audited; corrections between the two are allowed, cancelled meetings cannot be marked). Only *Held* counts in the dashboard figure "Meetings held"; a no-show stays in "Meetings booked" and shows as its status in the table.
 - **Exports** (owners and admins only): CSV for attendees, meetings and feedback, streamed in pages of 1,000 rows. Each export writes one audit row and the files never contain messages, notes or badge codes. Cells that start with `=`, `+`, `-` or `@` are neutralized.
+- **Sponsor lead reports** (`/organize/leads`, NET-08-5): for each sponsor or exhibitor (an attendee in a group named *Sponsor* or *Exhibitor*), the people they **scanned** (badge QR) or **met** (a meeting marked held), with name, job title, company, how met and the note they chose to share. Any org role reads the report; owners and admins download it as CSV (audited, never an email address). A sponsor opens `/leads` ("My leads") to see and download only their own list, and decides per contact whether the note is shared (`contacts.note_shared`, off by default, switched off again when the note text changes). Database: `sponsor_lead_summary()`, `sponsor_leads()`, `export_sponsor_leads()`.
 
 ## UI consistency (NET-UI)
 
@@ -139,8 +140,8 @@ Sidebar sections come from `src/config/navigation.ts`; each item names the modul
 
 | Section | Pages (module) |
 |---|---|
-| Networking (everyone) | `/` My events (NET-02), `/profile` (NET-02, NET-03), `/directory` (NET-02), `/recommendations` (NET-04), `/requests` (NET-06), `/agenda` (NET-06), `/availability` (NET-05), `/messages` (NET-07), `/contacts` (NET-07) |
-| Organize (any org role) | `/organize` dashboard (NET-08), `/organize/events` (NET-01), `/organize/attendees` (NET-01), `/organize/interests` (NET-03), `/organize/schedule` (NET-05), `/organize/matchmaking` (NET-04), `/organize/meetings` (NET-08), `/organize/reports` (NET-02) |
+| Networking (everyone) | `/` My events (NET-02), `/profile` (NET-02, NET-03), `/directory` (NET-02), `/recommendations` (NET-04), `/requests` (NET-06), `/agenda` (NET-06), `/availability` (NET-05), `/messages` (NET-07), `/contacts` (NET-07), `/leads` (NET-08, sponsors and exhibitors) |
+| Organize (any org role) | `/organize` dashboard (NET-08), `/organize/events` (NET-01), `/organize/attendees` (NET-01), `/organize/interests` (NET-03), `/organize/schedule` (NET-05), `/organize/matchmaking` (NET-04), `/organize/meetings` (NET-08), `/organize/leads` (NET-08), `/organize/reports` (NET-02) |
 | Platform (platform admin) | `/admin` organizations overview, read-only (NET-01) |
 
 Current event: a user can attend or manage several events. Pages agree on the cookie `nw_event` and `pickActiveEventId()` in `src/lib/active-event.ts` (validate against an RLS-filtered `events` query; never trust the cookie alone).
@@ -172,7 +173,7 @@ All tables live in schema `networking` (migrations: `20261207000000_init_network
 | `meetings` | `request_id` (null for organizer bookings), `slot_id`, `location_id`, `attendee_a`, `attendee_b`, `status` `scheduled`/`cancelled`/`held`/`no_show` |
 | `meeting_participants` | One row per (meeting, attendee), **written only by a trigger** on `meetings`; carries the per-attendee double-booking index |
 | `messages` | Chat between two attendees; `read_at` for unread counts. Private to the two attendees |
-| `contacts` | Owner's saved contacts, `note` private to the owner, `source` `qr`/`meeting` |
+| `contacts` | Owner's saved contacts, `note` private to the owner (unless the owner sets `note_shared`, NET-08-5: then it appears in their sponsor lead report), `source` `qr`/`meeting` |
 | `meeting_feedback` | Per attendee per meeting: `useful`, `happened`, `note` |
 | `attendee_blocks` | Blocker ↔ blocked never see each other, cannot request, message or save each other. The blocked person cannot see the block |
 | `attendee_reports` | Reported profiles: `reason`, `details`, `status` `open`/`dismissed`/`actioned`, organizer review fields |
