@@ -72,10 +72,12 @@ select tests.ok((select count(*) from networking.sponsor_leads('e0000000-0000-40
 rollback;
 
 begin;
--- Both ways at once: 05 scanned 01 and also held a meeting with them.
-update networking.meetings set status = 'held' where request_id = '92000000-0000-4000-8000-000000000003';
+-- Both ways at once: 05 scanned 01 and also held a meeting with them. The scan comes first: marking a
+-- meeting held saves the pair as a 'meeting' contact itself (NET-07-2) and a pair has one contact row,
+-- so a scan after the meeting would be a duplicate; the held meeting keeps the existing scanned contact.
 insert into networking.contacts (event_id, owner_attendee_id, contact_attendee_id, note, source)
 values ('e0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000005', 'c0000000-0000-4000-8000-000000000001', null, 'qr');
+update networking.meetings set status = 'held' where request_id = '92000000-0000-4000-8000-000000000003';
 select tests.login('b0000000-0000-4000-8000-000000000001');
 select tests.ok((select met_via from networking.sponsor_leads('e0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000005')
                  where name = 'Sample Attendee 01') = 'both',

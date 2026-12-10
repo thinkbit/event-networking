@@ -122,12 +122,14 @@ begin;
 select tests.login('b0000000-0000-4000-8000-000000000001'); -- organizer
 select networking.mark_meeting_outcome(:'meeting0501', 'no_show');
 select tests.login('b0000000-0000-4000-8000-000000000015'); -- 05
-select tests.ok((select count(*) from networking.my_contacts('e0000000-0000-4000-8000-000000000001')) = 0, 'a no-show does not add contacts');
+select tests.ok((select count(*) from networking.my_contacts('e0000000-0000-4000-8000-000000000001') where attendee_id = 'c0000000-0000-4000-8000-000000000001') = 0,
+  'a no-show does not add the other person to 05''s contacts');
 select tests.login('b0000000-0000-4000-8000-000000000001');
 select networking.mark_meeting_outcome(:'meeting0501', 'held');
 select tests.login('b0000000-0000-4000-8000-000000000015'); -- 05
-select tests.ok((select count(*) = 1 and bool_and(attendee_id = 'c0000000-0000-4000-8000-000000000001' and source = 'meeting' and note is null)
-  from networking.my_contacts('e0000000-0000-4000-8000-000000000001')), 'a held meeting adds the other person to 05''s contacts');
+select tests.ok((select count(*) = 1 and bool_and(source = 'meeting' and note is null)
+  from networking.my_contacts('e0000000-0000-4000-8000-000000000001') where attendee_id = 'c0000000-0000-4000-8000-000000000001'),
+  'a held meeting adds the other person to 05''s contacts');
 select tests.login('b0000000-0000-4000-8000-000000000011'); -- 01
 select tests.ok(exists (select 1 from networking.my_contacts('e0000000-0000-4000-8000-000000000001') where attendee_id = 'c0000000-0000-4000-8000-000000000005' and source = 'meeting'),
   'and adds 05 to 01''s contacts');
@@ -157,6 +159,21 @@ insert into networking.attendee_blocks (event_id, blocker_attendee_id, blocked_a
   values ('e0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000005', 'c0000000-0000-4000-8000-000000000001');
 select tests.login('b0000000-0000-4000-8000-000000000001');
 select networking.mark_meeting_outcome(:'meeting0501', 'held');
-select tests.ok((select count(*) from networking.contacts where contact_attendee_id in ('c0000000-0000-4000-8000-000000000005')
-  or (owner_attendee_id = 'c0000000-0000-4000-8000-000000000005')) = 0, 'a held meeting between blocked people adds no contacts');
+-- Read the table itself (organizers cannot read contacts, so a count as the organizer would always be 0).
+reset role;
+select tests.ok(not exists (select 1 from networking.contacts
+  where (owner_attendee_id = 'c0000000-0000-4000-8000-000000000001' and contact_attendee_id = 'c0000000-0000-4000-8000-000000000005')
+     or (owner_attendee_id = 'c0000000-0000-4000-8000-000000000005' and contact_attendee_id = 'c0000000-0000-4000-8000-000000000001')),
+  'a held meeting between blocked people adds no contacts');
+rollback;
+
+-- Control for the check above: without the block the same meeting adds both contacts.
+begin;
+select tests.login('b0000000-0000-4000-8000-000000000001');
+select networking.mark_meeting_outcome(:'meeting0501', 'held');
+reset role;
+select tests.ok((select count(*) from networking.contacts
+  where (owner_attendee_id = 'c0000000-0000-4000-8000-000000000001' and contact_attendee_id = 'c0000000-0000-4000-8000-000000000005')
+     or (owner_attendee_id = 'c0000000-0000-4000-8000-000000000005' and contact_attendee_id = 'c0000000-0000-4000-8000-000000000001')) = 2,
+  'without a block the same held meeting adds both contacts (control)');
 rollback;
