@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { Ban } from "lucide-react";
 
 import { blockPerson, type SafetyFormState } from "@/app/(app)/directory/[id]/actions";
+import { FormMessage } from "@/components/forms/form";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -15,6 +16,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { ACTIONS } from "@/config/copy";
 
 const initialState: SafetyFormState = {};
 
@@ -42,13 +44,11 @@ export function BlockDialog({ eventId, attendeeId, name }: { eventId: string; at
               or send messages. {name} is not told. You can unblock them any time from your Blocked list.
             </DialogDescription>
           </DialogHeader>
-          <div aria-live="polite" className="text-sm text-destructive">
-            {state.error}
-          </div>
+          <FormMessage error={state.error} />
           <DialogFooter>
             <DialogClose asChild>
               <Button type="button" variant="outline">
-                Cancel
+                {ACTIONS.cancel}
               </Button>
             </DialogClose>
             <Button type="submit" variant="destructive" disabled={pending}>

@@ -55,7 +55,7 @@ test("owner opens the dashboard and the meetings table, then downloads the meeti
   await page.getByLabel("Status").selectOption({ label: "Held" });
   await page.getByRole("button", { name: "Apply filters" }).click();
   await expect(page.getByRole("heading", { name: "No meetings match these filters" })).toBeVisible();
-  await page.getByRole("link", { name: "Clear filters" }).click();
+  await page.getByRole("link", { name: "Clear filters" }).first().click();
   await expect(table.getByRole("row")).toHaveCount(3);
 
   // Download the meetings CSV (owners and admins only).

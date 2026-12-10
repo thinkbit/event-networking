@@ -4,6 +4,7 @@ import { CalendarClock, CalendarX2, CircleCheck } from "lucide-react";
 
 import { AgendaList } from "@/components/agenda/agenda-list";
 import { EmptyState } from "@/components/empty-state";
+import { Page, PageHeader } from "@/components/page/page";
 import { Button } from "@/components/ui/button";
 import { getActiveAttendance, type Attendance } from "@/lib/attendee/attendance";
 import { groupAgendaByDay, splitAgenda } from "@/lib/domain/agenda";
@@ -26,15 +27,15 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
   const notice = noticeFor(NOTICES, result);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-8">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">My agenda</h1>
-        <p className="text-sm text-muted-foreground">
-          {active
+    <Page width="narrow">
+      <PageHeader
+        title="My agenda"
+        description={
+          active
             ? `Your confirmed meetings at ${active.event.name}, with the time and table.`
-            : "Your agenda belongs to an event. Join an event to book meetings."}
-        </p>
-      </div>
+            : "Your agenda belongs to an event. Join an event to book meetings."
+        }
+      />
 
       {notice && (
         <p role="status" className="flex items-center gap-2 rounded-md border border-brand/30 bg-accent px-3 py-2 text-sm">
@@ -57,7 +58,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
           }
         />
       )}
-    </div>
+    </Page>
   );
 }
 

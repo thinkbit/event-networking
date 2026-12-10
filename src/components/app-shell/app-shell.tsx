@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { APP_NAME, APP_SHORT_NAME } from "@/config/app";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 import type { CurrentUser } from "@/lib/auth/session";
 import { MobileNav } from "./mobile-nav";
 import { SidebarNav } from "./sidebar-nav";
@@ -32,7 +33,8 @@ export function AppShell({ user, children }: { user: CurrentUser; children: Reac
           <span className="hidden sm:inline">{APP_NAME}</span>
           <span className="sm:hidden">{APP_SHORT_NAME}</span>
         </Link>
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center gap-1">
+          <ThemeToggle />
           <UserMenu
             name={user.name}
             email={user.email}

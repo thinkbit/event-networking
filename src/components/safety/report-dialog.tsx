@@ -1,10 +1,12 @@
 "use client";
 
 import { useActionState, useState, useTransition, type FormEvent } from "react";
-import { CircleCheck, Flag } from "lucide-react";
+import { Flag } from "lucide-react";
 
 import { reportPerson, type SafetyFormState } from "@/app/(app)/directory/[id]/actions";
+import { FormMessage } from "@/components/forms/form";
 import { Button } from "@/components/ui/button";
+import { Notice } from "@/components/ui/notice";
 import {
   Dialog,
   DialogClose,
@@ -16,6 +18,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { ACTIONS } from "@/config/copy";
 import { Textarea } from "@/components/ui/textarea";
 import { REPORT_NOTE_MAX, REPORT_REASONS, REPORT_REASON_LABELS, type ReportReason } from "@/lib/domain/reports";
 
@@ -71,10 +74,7 @@ function ReportForm({ eventId, attendeeId, name }: { eventId: string; attendeeId
             Thank you. The event organizers will review it. {name} is not told that you reported them.
           </DialogDescription>
         </DialogHeader>
-        <p role="status" className="flex items-center gap-2 text-sm">
-          <CircleCheck aria-hidden="true" className="size-4 shrink-0 text-brand" />
-          If you do not want to see or hear from {name}, you can also block them.
-        </p>
+        <Notice variant="success">If you do not want to see or hear from {name}, you can also block them.</Notice>
         <DialogFooter>
           <DialogClose asChild>
             <Button type="button">Done</Button>
@@ -136,14 +136,12 @@ function ReportForm({ eventId, attendeeId, name }: { eventId: string; attendeeId
         </p>
       </div>
 
-      <div aria-live="polite" className="text-sm text-destructive">
-        {state.error}
-      </div>
+      <FormMessage error={state.error} />
 
       <DialogFooter>
         <DialogClose asChild>
           <Button type="button" variant="outline">
-            Cancel
+            {ACTIONS.cancel}
           </Button>
         </DialogClose>
         <Button type="submit" disabled={pending}>

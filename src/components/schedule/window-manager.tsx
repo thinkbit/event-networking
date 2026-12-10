@@ -4,13 +4,20 @@ import { useId, useMemo, useState, useTransition } from "react";
 import { CalendarClock, Lock, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
-import { deleteWindow, saveWindow } from "@/app/(app)/organize/schedule/actions";
+import {
+  deleteWindow,
+  saveWindow,
+} from "@/app/(app)/organize/schedule/actions";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { EmptyState } from "@/components/empty-state";
+import { Field } from "@/components/forms/form";
+import { Section } from "@/components/page/section";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Notice } from "@/components/ui/notice";
+import { ACTIONS } from "@/config/copy";
 import {
   checkWindowTimes,
   eventDays,
@@ -35,14 +42,26 @@ type Props = {
   windows: ScheduleWindow[];
 };
 
-type Draft = { windowId: string | null; day: string; startTime: string; endTime: string; slotMinutes: string };
+type Draft = {
+  windowId: string | null;
+  day: string;
+  startTime: string;
+  endTime: string;
+  slotMinutes: string;
+};
 
-const SELECT_CLASS =
-  "h-9 w-full rounded-md border border-input bg-background px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
+const toRange = (startAt: string, endAt: string) => ({
+  startsAt: new Date(startAt),
+  endsAt: new Date(endAt),
+});
 
-const toRange = (startAt: string, endAt: string) => ({ startsAt: new Date(startAt), endsAt: new Date(endAt) });
-
-export function WindowManager({ eventId, timeZone, startsOn, endsOn, windows }: Props) {
+export function WindowManager({
+  eventId,
+  timeZone,
+  startsOn,
+  endsOn,
+  windows,
+}: Props) {
   const days = useMemo(() => eventDays(startsOn, endsOn), [startsOn, endsOn]);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [lockedNotice, setLockedNotice] = useState<string | null>(null);
@@ -55,8 +74,15 @@ export function WindowManager({ eventId, timeZone, startsOn, endsOn, windows }: 
 
   function startAdd() {
     setLockedNotice(null);
-    const day = days.find((d) => !windows.some((w) => w.day === d)) ?? days[0] ?? "";
-    setDraft({ windowId: null, day, startTime: "09:00", endTime: "12:00", slotMinutes: "15" });
+    const day =
+      days.find((d) => !windows.some((w) => w.day === d)) ?? days[0] ?? "";
+    setDraft({
+      windowId: null,
+      day,
+      startTime: "09:00",
+      endTime: "12:00",
+      slotMinutes: "15",
+    });
   }
 
   function startEdit(w: ScheduleWindow) {
@@ -77,66 +103,72 @@ export function WindowManager({ eventId, timeZone, startsOn, endsOn, windows }: 
   }
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1.5">
-          <CardTitle>
-            <h2 className="text-lg font-semibold">Meeting windows</h2>
-          </CardTitle>
-          <CardDescription>
-            When meetings can happen on each event day. Each window is split into bookable slots of {WINDOW_MIN_SLOT_MINUTES}–
-            {WINDOW_MAX_SLOT_MINUTES} minutes. Times are in the event time zone ({timeZone}).
-          </CardDescription>
-        </div>
-        {!draft && (
+    <Section
+      title="Meeting windows"
+      description={
+        <>
+          When meetings can happen on each event day. Each window is split into
+          bookable slots of {WINDOW_MIN_SLOT_MINUTES}–{WINDOW_MAX_SLOT_MINUTES}{" "}
+          minutes. Times are in the event time zone ({timeZone}).
+        </>
+      }
+      actions={
+        !draft && (
           <Button onClick={startAdd} disabled={days.length === 0}>
             <Plus aria-hidden="true" />
             Add window
           </Button>
-        )}
-      </CardHeader>
-      <CardContent className="space-y-6">
-        {draft && (
-          <WindowForm
-            eventId={eventId}
-            timeZone={timeZone}
-            days={days}
-            draft={draft}
-            windows={windows}
-            onChange={setDraft}
-            onDone={() => setDraft(null)}
-          />
-        )}
+        )
+      }
+      contentClassName="space-y-6"
+    >
+      {draft && (
+        <WindowForm
+          eventId={eventId}
+          timeZone={timeZone}
+          days={days}
+          draft={draft}
+          windows={windows}
+          onChange={setDraft}
+          onDone={() => setDraft(null)}
+        />
+      )}
 
-        {windows.length === 0 && !draft ? (
-          <EmptyState
-            icon={CalendarClock}
-            headingLevel="h3"
-            title="No meeting windows yet"
-            description="Add a window, e.g. 09:00–12:00 in 15-minute slots, so attendees can request meetings."
-          />
-        ) : (
-          byDay.map(([day, list]) => (
-            <section key={day} aria-labelledby={`day-${day}`} className="space-y-3">
-              <h3 id={`day-${day}`} className="text-sm font-semibold text-muted-foreground">
-                {formatDayLabel(day)}
-              </h3>
-              <ul className="space-y-3">
-                {list.map((w) => (
-                  <WindowRow
-                    key={w.id}
-                    window={w}
-                    timeZone={timeZone}
-                    showLockedNotice={lockedNotice === w.id}
-                    onEdit={() => startEdit(w)}
-                  />
-                ))}
-              </ul>
-            </section>
-          ))
-        )}
-      </CardContent>
-    </Card>
+      {windows.length === 0 && !draft ? (
+        <EmptyState
+          icon={CalendarClock}
+          headingLevel="h3"
+          title="No meeting windows yet"
+          description="Add a window, e.g. 09:00–12:00 in 15-minute slots, so attendees can request meetings."
+        />
+      ) : (
+        byDay.map(([day, list]) => (
+          <section
+            key={day}
+            aria-labelledby={`day-${day}`}
+            className="space-y-3"
+          >
+            <h3
+              id={`day-${day}`}
+              className="text-sm font-semibold text-muted-foreground"
+            >
+              {formatDayLabel(day)}
+            </h3>
+            <ul className="space-y-3">
+              {list.map((w) => (
+                <WindowRow
+                  key={w.id}
+                  window={w}
+                  timeZone={timeZone}
+                  showLockedNotice={lockedNotice === w.id}
+                  onEdit={() => startEdit(w)}
+                />
+              ))}
+            </ul>
+          </section>
+        ))
+      )}
+    </Section>
   );
 }
 
@@ -151,7 +183,6 @@ function WindowRow({
   showLockedNotice: boolean;
   onEdit: () => void;
 }) {
-  const [confirming, setConfirming] = useState(false);
   const [pending, startTransition] = useTransition();
   const label = formatSlotLabel(toRange(w.startAt, w.endAt), timeZone);
   const bookedCount = w.slots.filter((s) => s.booked).length;
@@ -159,13 +190,15 @@ function WindowRow({
   function remove() {
     if (w.locked) {
       toast.error(SCHEDULE_ERRORS.windowLocked);
-      return;
+      return Promise.resolve();
     }
-    startTransition(async () => {
-      const result = await deleteWindow({ id: w.id });
-      if (result.ok) toast.success(result.message);
-      else toast.error(result.message);
-      setConfirming(false);
+    return new Promise<void>((resolve) => {
+      startTransition(async () => {
+        const result = await deleteWindow({ id: w.id });
+        if (result.ok) toast.success(result.message);
+        else toast.error(result.message);
+        resolve();
+      });
     });
   }
 
@@ -175,7 +208,8 @@ function WindowRow({
         <div className="space-y-1">
           <p className="font-medium tabular-nums">{label}</p>
           <p className="text-sm text-muted-foreground">
-            {w.slots.length} slots of {w.slotMinutes} min{w.hasBreaks ? " · includes a break" : ""}
+            {w.slots.length} slots of {w.slotMinutes} min
+            {w.hasBreaks ? " · includes a break" : ""}
           </p>
           <div className="flex flex-wrap gap-1.5">
             {w.locked ? (
@@ -189,58 +223,75 @@ function WindowRow({
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={onEdit} aria-label={`Edit window ${label}`}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onEdit}
+            aria-label={`Edit window ${label}`}
+          >
             <Pencil aria-hidden="true" />
             Edit
           </Button>
-          {confirming ? (
-            <>
-              <Button variant="destructive" size="sm" onClick={remove} disabled={pending}>
-                {pending ? "Deleting…" : "Confirm delete"}
-              </Button>
-              <Button variant="ghost" size="sm" onClick={() => setConfirming(false)} disabled={pending}>
-                Keep
-              </Button>
-            </>
-          ) : (
+          {w.locked ? (
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => (w.locked ? remove() : setConfirming(true))}
+              onClick={remove}
               aria-label={`Delete window ${label}`}
             >
               <Trash2 aria-hidden="true" />
-              Delete
+              {ACTIONS.delete}
             </Button>
+          ) : (
+            <ConfirmDialog
+              title={`Delete window ${label}?`}
+              description="Its slots are deleted too. Nobody has booked a slot in this window, so no meeting is affected."
+              confirmLabel={ACTIONS.delete}
+              pendingLabel={ACTIONS.deleting}
+              pending={pending}
+              onConfirm={remove}
+              trigger={
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={`Delete window ${label}`}
+                >
+                  <Trash2 aria-hidden="true" />
+                  {ACTIONS.delete}
+                </Button>
+              }
+            />
           )}
         </div>
       </div>
 
       {(showLockedNotice || w.locked) && (
-        <p
-          role={showLockedNotice ? "alert" : undefined}
-          className={
-            showLockedNotice
-              ? "mt-3 rounded-md border border-destructive/40 bg-destructive/5 p-2 text-sm text-destructive"
-              : "mt-3 text-xs text-muted-foreground"
-          }
-        >
+        <Notice variant={showLockedNotice ? "error" : "info"} className="mt-3">
           {SCHEDULE_ERRORS.windowLocked}
-        </p>
+        </Notice>
       )}
 
       <details className="mt-3">
         <summary className="cursor-pointer text-sm text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm w-fit">
           Show slots
         </summary>
-        <ul className="mt-2 flex flex-wrap gap-1.5" aria-label={`Slots of ${label}`}>
+        <ul
+          className="mt-2 flex flex-wrap gap-1.5"
+          aria-label={`Slots of ${label}`}
+        >
           {w.slots.map((s) => (
             <li key={s.id}>
-              <Badge variant={s.booked ? "secondary" : "outline"} className="tabular-nums">
+              <Badge
+                variant={s.booked ? "secondary" : "outline"}
+                className="tabular-nums"
+              >
                 {formatSlotLabel(toRange(s.startsAt, s.endsAt), timeZone)}
                 {s.booked && <span className="sr-only"> (booked)</span>}
                 {s.booked && (
-                  <span aria-hidden="true" className="size-1.5 rounded-full bg-brand" />
+                  <span
+                    aria-hidden="true"
+                    className="size-1.5 rounded-full bg-brand"
+                  />
                 )}
               </Badge>
             </li>
@@ -273,8 +324,13 @@ function WindowForm({
   const [serverError, setServerError] = useState<string | null>(null);
 
   const slotMinutes = Number(draft.slotMinutes);
-  const timesComplete = /^\d{2}:\d{2}$/.test(draft.startTime) && /^\d{2}:\d{2}$/.test(draft.endTime) && draft.day !== "";
-  const issue = timesComplete ? checkWindowTimes(draft.startTime, draft.endTime, slotMinutes) : null;
+  const timesComplete =
+    /^\d{2}:\d{2}$/.test(draft.startTime) &&
+    /^\d{2}:\d{2}$/.test(draft.endTime) &&
+    draft.day !== "";
+  const issue = timesComplete
+    ? checkWindowTimes(draft.startTime, draft.endTime, slotMinutes)
+    : null;
 
   const overlap = useMemo(() => {
     if (!timesComplete || issue) return null;
@@ -287,10 +343,16 @@ function WindowForm({
   }, [draft, slotMinutes, issue, timesComplete, timeZone, windows]);
 
   const preview = useMemo(
-    () => (timesComplete && !issue ? previewWindowSlots({ ...draft, slotMinutes }, timeZone) : []),
+    () =>
+      timesComplete && !issue
+        ? previewWindowSlots({ ...draft, slotMinutes }, timeZone)
+        : [],
     [draft, slotMinutes, issue, timesComplete, timeZone],
   );
-  const fitting = timesComplete && issue === "slot_does_not_fit" ? fittingSlotLengths(draft.startTime, draft.endTime) : [];
+  const fitting =
+    timesComplete && issue === "slot_does_not_fit"
+      ? fittingSlotLengths(draft.startTime, draft.endTime)
+      : [];
 
   const clientError = !timesComplete
     ? null
@@ -331,34 +393,39 @@ function WindowForm({
   const message = serverError ?? clientError;
 
   return (
-    <form onSubmit={submit} className="space-y-4 rounded-lg border bg-muted/30 p-3 sm:p-4" aria-describedby={message ? errorId : undefined}>
-      <h3 className="font-medium">{draft.windowId ? "Edit window" : "New window"}</h3>
+    <form
+      onSubmit={submit}
+      className="space-y-4 rounded-lg border bg-muted/30 p-3 sm:p-4"
+      aria-describedby={message ? errorId : undefined}
+    >
+      <h3 className="font-medium">
+        {draft.windowId ? "Edit window" : "New window"}
+      </h3>
       <div className="grid gap-3 sm:grid-cols-4">
-        <div className="grid gap-1.5">
-          <Label htmlFor={`${id}-day`}>Day</Label>
-          <select id={`${id}-day`} className={SELECT_CLASS} value={draft.day} onChange={(e) => set({ day: e.target.value })} required>
+        <Field id={`${id}-day`} label="Day">
+          <NativeSelect
+            value={draft.day}
+            onChange={(e) => set({ day: e.target.value })}
+            required
+          >
             {days.map((d) => (
               <option key={d} value={d}>
                 {formatDayLabel(d)}
               </option>
             ))}
-          </select>
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor={`${id}-start`}>Start</Label>
+          </NativeSelect>
+        </Field>
+        <Field id={`${id}-start`} label="Start">
           <Input
-            id={`${id}-start`}
             type="time"
             step={60}
             value={draft.startTime}
             onChange={(e) => set({ startTime: e.target.value.slice(0, 5) })}
             required
           />
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor={`${id}-end`}>End</Label>
+        </Field>
+        <Field id={`${id}-end`} label="End">
           <Input
-            id={`${id}-end`}
             type="time"
             step={60}
             value={draft.endTime}
@@ -366,11 +433,9 @@ function WindowForm({
             aria-invalid={issue === "end_before_start" || undefined}
             required
           />
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor={`${id}-slot`}>Slot length (min)</Label>
+        </Field>
+        <Field id={`${id}-slot`} label="Slot length (min)">
           <Input
-            id={`${id}-slot`}
             type="number"
             inputMode="numeric"
             min={WINDOW_MIN_SLOT_MINUTES}
@@ -378,32 +443,54 @@ function WindowForm({
             step={1}
             value={draft.slotMinutes}
             onChange={(e) => set({ slotMinutes: e.target.value })}
-            aria-invalid={issue === "slot_out_of_range" || issue === "slot_does_not_fit" || undefined}
+            aria-invalid={
+              issue === "slot_out_of_range" ||
+              issue === "slot_does_not_fit" ||
+              undefined
+            }
             required
           />
-        </div>
+        </Field>
       </div>
 
       <div aria-live="polite" className="space-y-1 text-sm">
         {message ? (
           <p id={errorId} className="text-destructive">
             {message}
-            {fitting.length > 0 && !serverError && ` Lengths that fit: ${fitting.join(", ")} min.`}
+            {fitting.length > 0 &&
+              !serverError &&
+              ` Lengths that fit: ${fitting.join(", ")} min.`}
           </p>
         ) : preview.length > 0 ? (
           <p className="text-muted-foreground">
             {preview.length} slots: {formatSlotLabel(preview[0], timeZone)}
-            {preview.length > 1 && <> … {formatSlotLabel(preview[preview.length - 1], timeZone)}</>}
+            {preview.length > 1 && (
+              <> … {formatSlotLabel(preview[preview.length - 1], timeZone)}</>
+            )}
           </p>
         ) : null}
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={pending || Boolean(clientError)}>
-          {pending ? "Saving…" : draft.windowId ? "Save and regenerate slots" : "Add window"}
+        <Button
+          type="submit"
+          disabled={pending || Boolean(clientError)}
+          className="w-full sm:w-auto"
+        >
+          {pending
+            ? ACTIONS.saving
+            : draft.windowId
+              ? "Save and regenerate slots"
+              : "Add window"}
         </Button>
-        <Button type="button" variant="ghost" onClick={onDone} disabled={pending}>
-          Cancel
+        <Button
+          type="button"
+          variant="outline"
+          onClick={onDone}
+          disabled={pending}
+          className="w-full sm:w-auto"
+        >
+          {ACTIONS.cancel}
         </Button>
       </div>
     </form>

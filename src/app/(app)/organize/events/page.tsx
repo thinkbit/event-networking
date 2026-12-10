@@ -3,6 +3,8 @@ import Link from "next/link";
 import { CalendarDays, Globe, MapPin, Plus, UsersRound } from "lucide-react";
 
 import { EmptyState } from "@/components/empty-state";
+import { CardGrid } from "@/components/item-list";
+import { Page, PageHeader } from "@/components/page/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,31 +22,29 @@ export default async function OrganizerEventsPage() {
   const showOrg = orgs.length > 1;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Events</h1>
-          <p className="text-sm text-muted-foreground">
-            Events of {showOrg ? "your organizations" : (orgs[0]?.orgName ?? "your organization")}. New events start as drafts.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button asChild variant="outline">
-            <Link href="/organize/events/organizers">
-              <UsersRound aria-hidden="true" />
-              Organizers
-            </Link>
-          </Button>
-          {canCreate && (
-            <Button asChild>
-              <Link href="/organize/events/new">
-                <Plus aria-hidden="true" />
-                New event
+    <Page>
+      <PageHeader
+        title="Events"
+        description={`Events of ${showOrg ? "your organizations" : (orgs[0]?.orgName ?? "your organization")}. New events start as drafts.`}
+        actions={
+          <>
+            <Button asChild variant="outline">
+              <Link href="/organize/events/organizers">
+                <UsersRound aria-hidden="true" />
+                Organizers
               </Link>
             </Button>
-          )}
-        </div>
-      </div>
+            {canCreate && (
+              <Button asChild>
+                <Link href="/organize/events/new">
+                  <Plus aria-hidden="true" />
+                  New event
+                </Link>
+              </Button>
+            )}
+          </>
+        }
+      />
 
       {events.length === 0 ? (
         <EmptyState
@@ -55,7 +55,6 @@ export default async function OrganizerEventsPage() {
               ? "Create your first event. It stays a draft until you open it."
               : "When an owner or admin creates an event, it shows here."
           }
-          className="max-w-none"
           action={
             canCreate ? (
               <Button asChild>
@@ -65,7 +64,7 @@ export default async function OrganizerEventsPage() {
           }
         />
       ) : (
-        <ul className="grid gap-3 lg:grid-cols-2">
+        <CardGrid label="Events">
           {events.map((event) => (
             <li key={event.id}>
               <Card className="relative h-full transition-colors focus-within:border-ring hover:border-ring">
@@ -104,8 +103,8 @@ export default async function OrganizerEventsPage() {
               </Card>
             </li>
           ))}
-        </ul>
+        </CardGrid>
       )}
-    </div>
+    </Page>
   );
 }

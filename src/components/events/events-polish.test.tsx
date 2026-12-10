@@ -36,7 +36,8 @@ describe("EventForm", () => {
   it("marks the required fields and explains the star", () => {
     expect(html).toContain("are required.");
     expect((html.match(/aria-hidden="true" class="text-destructive">\*/g) ?? []).length).toBeGreaterThanOrEqual(4); // 3 labels + the note
-    expect(html).toMatch(/id="event-name"[^>]*required/);
+    // Attribute order is not significant (Field adds the id after the control's own props).
+    expect(html).toMatch(/<input(?=[^>]*\bid="event-name")(?=[^>]*\brequired)/);
   });
 
   it("shows no error summary before anything is submitted", () => {

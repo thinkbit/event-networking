@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarDays, EyeOff, SearchX, Users } from "lucide-react";
+import { CalendarDays, SearchX, Users } from "lucide-react";
 
 import { DirectoryFilterSheet } from "@/components/directory/directory-filter-sheet";
 import {
@@ -12,8 +12,12 @@ import {
 import { PersonCard } from "@/components/directory/person-card";
 import { EmptyState } from "@/components/empty-state";
 import { TagChips } from "@/components/interests/tag-chips";
+import { Page, PageHeader } from "@/components/page/page";
+import { Pagination } from "@/components/pagination";
 import type { TagSelection } from "@/lib/domain/tags";
 import { Button } from "@/components/ui/button";
+import { Notice } from "@/components/ui/notice";
+import { ACTIONS } from "@/config/copy";
 import { getActiveAttendance, getPhotoUrls } from "@/lib/attendee/attendance";
 import { loadDirectory } from "@/lib/attendee/directory";
 import {
@@ -34,8 +38,8 @@ export default async function DirectoryPage({ searchParams }: PageProps<"/direct
 
   if (!active) {
     return (
-      <div className="space-y-6">
-        <h1 className="text-2xl font-semibold tracking-tight">People</h1>
+      <Page>
+        <PageHeader title="People" />
         <EmptyState
           icon={CalendarDays}
           title="Join an event to see who is there"
@@ -46,7 +50,7 @@ export default async function DirectoryPage({ searchParams }: PageProps<"/direct
             </Button>
           }
         />
-      </div>
+      </Page>
     );
   }
 
@@ -72,24 +76,18 @@ export default async function DirectoryPage({ searchParams }: PageProps<"/direct
   const pageHref = (n: number) => `/directory${directoryQuery(filters, n)}`;
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">People</h1>
-        <p className="text-sm text-muted-foreground">{event.name}</p>
-      </div>
+    <Page>
+      <PageHeader title="People" description={event.name} />
 
       {profile.visibility !== "everyone" && (
-        <p role="status" className="flex items-start gap-2 rounded-md border bg-muted/50 px-3 py-2 text-sm">
-          <EyeOff aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-          <span>
-            {profile.visibility === "hidden"
-              ? "Your profile is hidden: other attendees do not see you here."
-              : "Your profile is visible only to people you match with."}{" "}
-            <Link href="/profile" className="font-medium underline underline-offset-4">
-              Change who can see you
-            </Link>
-          </span>
-        </p>
+        <Notice variant="info">
+          {profile.visibility === "hidden"
+            ? "Your profile is hidden: other attendees do not see you here."
+            : "Your profile is visible only to people you match with."}{" "}
+          <Link href="/profile" className="font-medium underline underline-offset-4">
+            Change who can see you
+          </Link>
+        </Notice>
       )}
 
       <div className="lg:grid lg:grid-cols-[16rem_minmax(0,1fr)] lg:items-start lg:gap-8">
@@ -126,7 +124,7 @@ export default async function DirectoryPage({ searchParams }: PageProps<"/direct
               description="Try a different spelling or fewer filters, or start over."
               action={
                 <Button asChild variant="outline">
-                  <Link href="/directory">Clear filters</Link>
+                  <Link href="/directory">{ACTIONS.clearFilters}</Link>
                 </Button>
               }
             />
@@ -157,35 +155,11 @@ export default async function DirectoryPage({ searchParams }: PageProps<"/direct
                 ))}
               </ul>
 
-              {page.pageCount > 1 && (
-                <nav aria-label="Pages" className="flex items-center justify-between gap-3">
-                  {page.page > 1 ? (
-                    <Button asChild variant="outline">
-                      <Link href={pageHref(page.page - 1)} rel="prev">
-                        Previous
-                      </Link>
-                    </Button>
-                  ) : (
-                    <span />
-                  )}
-                  <span className="text-sm text-muted-foreground">
-                    Page {page.page} of {page.pageCount}
-                  </span>
-                  {page.page < page.pageCount ? (
-                    <Button asChild variant="outline">
-                      <Link href={pageHref(page.page + 1)} rel="next">
-                        Next
-                      </Link>
-                    </Button>
-                  ) : (
-                    <span />
-                  )}
-                </nav>
-              )}
+              <Pagination label="Pages" page={page.page} pageCount={page.pageCount} hrefFor={pageHref} />
             </section>
           )}
         </div>
       </div>
-    </div>
+    </Page>
   );
 }

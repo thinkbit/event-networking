@@ -1,14 +1,18 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
-import { CalendarDays, CircleCheck, Flag, ShieldCheck, TriangleAlert } from "lucide-react";
+import { CalendarDays, Flag, ShieldCheck } from "lucide-react";
 
 import { EmptyState } from "@/components/empty-state";
+import { ErrorBlock } from "@/components/error-block";
+import { EventPicker } from "@/components/event-picker";
+import { FilterNav } from "@/components/filter-nav";
+import { Page, PageHeader } from "@/components/page/page";
 import { ReviewForm } from "@/components/reports/review-form";
-import { ScheduleEventPicker } from "@/components/schedule/event-picker";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Notice } from "@/components/ui/notice";
 import { ACTIVE_EVENT_COOKIE, pickActiveEventId } from "@/lib/active-event";
 import {
   REPORT_REASON_LABELS,
@@ -52,8 +56,8 @@ export default async function ReportsPage({ searchParams }: PageProps<"/organize
 
   if (!found) {
     return (
-      <div className="space-y-6">
-        <h1 className="text-2xl font-semibold tracking-tight">Reports</h1>
+      <Page>
+        <PageHeader title="Reports" />
         <EmptyState
           icon={CalendarDays}
           title="No events yet"
@@ -64,7 +68,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/organize
             </Button>
           }
         />
-      </div>
+      </Page>
     );
   }
 
@@ -88,42 +92,35 @@ export default async function ReportsPage({ searchParams }: PageProps<"/organize
   const when = new Intl.DateTimeFormat("en-PH", { timeZone: event.timeZone, dateStyle: "medium", timeStyle: "short" });
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Reports</h1>
-          <p className="text-sm text-muted-foreground">
+    <Page>
+      <PageHeader
+        title="Reports"
+        description={
+          <>
             Profiles attendees of <span className="font-medium text-foreground">{event.name}</span> reported. The
             reported person is never told.
-          </p>
-        </div>
-        <ScheduleEventPicker events={events} selectedId={event.id} action="/organize/reports" />
-      </div>
+          </>
+        }
+        actions={<EventPicker events={events} selectedId={event.id} action="/organize/reports" />}
+      />
 
-      {notice && (
-        <p role="status" className="flex items-center gap-2 rounded-md border border-brand/30 bg-accent px-3 py-2 text-sm">
-          <CircleCheck aria-hidden="true" className="size-4 shrink-0 text-brand" />
-          {notice}
-        </p>
-      )}
+      {notice && <Notice variant="success">{notice}</Notice>}
 
-      <nav aria-label="Filter by status" className="flex flex-wrap gap-2">
-        {FILTERS.map((s) => (
-          <Button key={s} asChild size="sm" variant={s === filter ? "default" : "outline"}>
-            <Link href={hrefFor(s)} aria-current={s === filter ? "page" : undefined}>
-              {FILTER_LABEL[s]}
-              {data && <span className="tabular-nums opacity-80">({data.counts[s]})</span>}
-            </Link>
-          </Button>
-        ))}
-      </nav>
+      <FilterNav
+        label="Filter by status"
+        items={FILTERS.map((s) => ({
+          key: s,
+          label: FILTER_LABEL[s],
+          href: hrefFor(s),
+          active: s === filter,
+          count: data?.counts[s],
+        }))}
+      />
 
       {!data ? (
-        <EmptyState
-          icon={TriangleAlert}
+        <ErrorBlock
           title="Could not load the reports"
           description="Something went wrong while loading this event's reports. Refresh the page to try again."
-          className="max-w-none"
         />
       ) : data.items.length === 0 ? (
         <EmptyState
@@ -136,7 +133,6 @@ export default async function ReportsPage({ searchParams }: PageProps<"/organize
                 : "Every report has been reviewed. Check the Dismissed and Actioned tabs for past ones."
               : `No ${filter === "all" ? "" : `${FILTER_LABEL[filter].toLowerCase()} `}reports in this event.`
           }
-          className="max-w-none"
           action={
             filter !== "open" ? (
               <Button asChild variant="outline">
@@ -152,7 +148,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/organize
           ))}
         </ul>
       )}
-    </div>
+    </Page>
   );
 }
 

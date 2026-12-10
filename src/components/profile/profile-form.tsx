@@ -1,13 +1,15 @@
 "use client";
 
 import { useActionState, useEffect, useId, useRef, useState } from "react";
-import { Loader2, Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 
 import { saveProfile, type ProfileFormState } from "@/app/(app)/profile/actions";
+import { Field, FormActions, FormMessage, SubmitButton } from "@/components/forms/form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { ACTIONS } from "@/config/copy";
 import { PROFILE_LIMITS, charLength, normalizeNewlines, type ProfileLink } from "@/lib/domain/profile-input";
 
 type ProfileFormProps = {
@@ -51,6 +53,7 @@ export function ProfileForm({ attendeeId, initial }: ProfileFormProps) {
 
   const errors = state.errors ?? {};
   const fieldId = (name: string) => `${uid}-${name}`;
+  const overLimit = bioLength > PROFILE_LIMITS.bio;
 
   useEffect(() => {
     const target = focusAfterRender.current;
@@ -66,81 +69,63 @@ export function ProfileForm({ attendeeId, initial }: ProfileFormProps) {
     if (first) document.getElementById(`${uid}-${first}`)?.focus();
     else if (e.links) document.querySelector<HTMLInputElement>(`[id^="${uid}-link-url-"]`)?.focus();
   }, [state.errors, uid]);
-  const describedBy = (name: keyof typeof errors) => (errors[name] ? `${fieldId(name)}-error` : undefined);
 
   return (
     <form action={formAction} className="space-y-5" noValidate>
       <input type="hidden" name="attendeeId" value={attendeeId} />
 
-      <div className="space-y-1.5">
-        <Label htmlFor={fieldId("name")}>
-          Display name <span className="font-normal text-muted-foreground">(required)</span>
-        </Label>
+      <Field id={fieldId("name")} label="Display name" error={errors.name}>
         <Input
-          id={fieldId("name")}
           name="name"
           value={name}
           onChange={(event) => setName(event.target.value)}
           maxLength={PROFILE_LIMITS.name * 2}
           autoComplete="name"
           required
-          aria-invalid={errors.name ? true : undefined}
-          aria-describedby={describedBy("name")}
         />
-        <FieldError id={`${fieldId("name")}-error`} message={errors.name} />
-      </div>
+      </Field>
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <div className="space-y-1.5">
-          <Label htmlFor={fieldId("jobTitle")}>Job title</Label>
+        <Field id={fieldId("jobTitle")} label="Job title" optional error={errors.jobTitle}>
           <Input
-            id={fieldId("jobTitle")}
             name="jobTitle"
             value={jobTitle}
             onChange={(event) => setJobTitle(event.target.value)}
             maxLength={PROFILE_LIMITS.jobTitle * 2}
             autoComplete="organization-title"
-            aria-invalid={errors.jobTitle ? true : undefined}
-            aria-describedby={describedBy("jobTitle")}
           />
-          <FieldError id={`${fieldId("jobTitle")}-error`} message={errors.jobTitle} />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor={fieldId("company")}>Company</Label>
+        </Field>
+        <Field id={fieldId("company")} label="Company" optional error={errors.company}>
           <Input
-            id={fieldId("company")}
             name="company"
             value={company}
             onChange={(event) => setCompany(event.target.value)}
             maxLength={PROFILE_LIMITS.company * 2}
             autoComplete="organization"
-            aria-invalid={errors.company ? true : undefined}
-            aria-describedby={describedBy("company")}
           />
-          <FieldError id={`${fieldId("company")}-error`} message={errors.company} />
-        </div>
+        </Field>
       </div>
 
-      <div className="space-y-1.5">
-        <Label htmlFor={fieldId("bio")}>Short bio</Label>
+      <Field
+        id={fieldId("bio")}
+        label="Short bio"
+        optional
+        error={errors.bio}
+        hint={
+          <span className={overLimit ? "text-destructive" : undefined}>
+            {bioLength}/{PROFILE_LIMITS.bio} characters. At least 20 characters count towards completeness.
+          </span>
+        }
+      >
         <Textarea
-          id={fieldId("bio")}
           name="bio"
           value={bio}
           rows={4}
           className="max-w-full"
           onChange={(event) => setBio(event.target.value)}
-          aria-invalid={errors.bio || bioLength > PROFILE_LIMITS.bio ? true : undefined}
-          aria-describedby={`${fieldId("bio")}-hint${errors.bio ? ` ${fieldId("bio")}-error` : ""}`}
+          aria-invalid={overLimit ? true : undefined}
         />
-        <p
-          id={`${fieldId("bio")}-hint`}
-          className={bioLength > PROFILE_LIMITS.bio ? "text-xs text-destructive" : "text-xs text-muted-foreground"}
-        >
-          {bioLength}/{PROFILE_LIMITS.bio} characters. At least 20 characters count towards completeness.
-        </p>
-        <FieldError id={`${fieldId("bio")}-error`} message={errors.bio} />
-      </div>
+      </Field>
 
       <fieldset className="space-y-3">
         <legend className="text-sm font-medium">Links (website, LinkedIn, portfolio)</legend>
@@ -192,7 +177,6 @@ export function ProfileForm({ attendeeId, initial }: ProfileFormProps) {
             </div>
           </div>
         ))}
-        <FieldError id={`${fieldId("links")}-error`} message={errors.links} />
         <Button
           type="button"
           variant="outline"
@@ -210,25 +194,18 @@ export function ProfileForm({ attendeeId, initial }: ProfileFormProps) {
         </Button>
       </fieldset>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={pending}>
-          {pending && <Loader2 aria-hidden="true" className="animate-spin motion-reduce:animate-none" />}
-          {pending ? "Saving…" : "Save profile"}
-        </Button>
-        <div aria-live="polite" className="text-sm">
-          {state.ok && !pending && <span className="text-brand">Profile saved.</span>}
-          {state.error && <span className="text-destructive">{state.error}</span>}
-        </div>
-      </div>
-    </form>
-  );
-}
+      {errors.links && (
+        <p id={`${fieldId("links")}-error`} role="alert" className="text-sm text-destructive">
+          {errors.links}
+        </p>
+      )}
 
-function FieldError({ id, message }: { id: string; message?: string }) {
-  if (!message) return null;
-  return (
-    <p id={id} role="alert" className="text-sm text-destructive">
-      {message}
-    </p>
+      <FormActions>
+        <SubmitButton pending={pending} pendingLabel={ACTIONS.saving}>
+          Save profile
+        </SubmitButton>
+        <FormMessage error={state.error} success={state.ok && !pending ? "Profile saved." : null} />
+      </FormActions>
+    </form>
   );
 }

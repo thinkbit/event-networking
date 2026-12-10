@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarDays, TriangleAlert } from "lucide-react";
+import { CalendarDays } from "lucide-react";
 
 import { EmptyState } from "@/components/empty-state";
-import { ScheduleEventPicker } from "@/components/schedule/event-picker";
+import { ErrorBlock } from "@/components/error-block";
+import { EventPicker } from "@/components/event-picker";
+import { Page, PageHeader } from "@/components/page/page";
 import { LocationManager } from "@/components/schedule/location-manager";
 import { WindowManager } from "@/components/schedule/window-manager";
 import { Button } from "@/components/ui/button";
@@ -12,7 +14,7 @@ import { getManagedEvents, loadSchedule } from "@/lib/schedule/data";
 
 export const metadata: Metadata = { title: "Slots & locations" };
 
-export default async function Page({ searchParams }: PageProps<"/organize/schedule">) {
+export default async function SchedulePage({ searchParams }: PageProps<"/organize/schedule">) {
   const user = await requireOrganizer();
   const { event } = await searchParams;
   const { events, eventId } = await getManagedEvents(user.id, typeof event === "string" ? event : null);
@@ -20,8 +22,8 @@ export default async function Page({ searchParams }: PageProps<"/organize/schedu
 
   if (!current) {
     return (
-      <div className="space-y-6">
-        <h1 className="text-2xl font-semibold tracking-tight">Slots & locations</h1>
+      <Page>
+        <PageHeader title="Slots & locations" />
         <EmptyState
           icon={CalendarDays}
           title="No events yet"
@@ -32,7 +34,7 @@ export default async function Page({ searchParams }: PageProps<"/organize/schedu
             </Button>
           }
         />
-      </div>
+      </Page>
     );
   }
 
@@ -41,21 +43,20 @@ export default async function Page({ searchParams }: PageProps<"/organize/schedu
   const activeLocations = locations.filter((l) => l.active).length;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Slots & locations</h1>
-          <p className="text-sm text-muted-foreground">
+    <Page>
+      <PageHeader
+        title="Slots & locations"
+        description={
+          <>
             When and where meetings happen at <span className="font-medium text-foreground">{current.name}</span>. Times
             are shown in {current.timeZone}.
-          </p>
-        </div>
-        <ScheduleEventPicker events={events} selectedId={current.id} action="/organize/schedule" />
-      </div>
+          </>
+        }
+        actions={<EventPicker events={events} selectedId={current.id} action="/organize/schedule" />}
+      />
 
       {error ? (
-        <EmptyState
-          icon={TriangleAlert}
+        <ErrorBlock
           title="Could not load the schedule"
           description="Something went wrong while loading this event's windows and locations. Refresh the page to try again."
         />
@@ -86,6 +87,6 @@ export default async function Page({ searchParams }: PageProps<"/organize/schedu
           <LocationManager key={`loc-${current.id}`} eventId={current.id} locations={locations} />
         </>
       )}
-    </div>
+    </Page>
   );
 }
