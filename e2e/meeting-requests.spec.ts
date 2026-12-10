@@ -45,21 +45,23 @@ test("a buyer requests a meeting, the speaker accepts, and both see it on their 
   await openPerson(page, RECEIVER);
   await page.getByRole("link", { name: "Request meeting" }).click();
   await expect(page).toHaveURL(/\/requests\?to=/);
-  await expect(page.getByRole("heading", { name: `Request a meeting with ${RECEIVER}` })).toBeVisible();
+  // The request dialog (NET-06-4).
+  const requestDialog = page.getByRole("dialog", { name: `Request a meeting with ${RECEIVER}` });
+  await expect(requestDialog).toBeVisible();
 
   // Free times are radio buttons; take the last one, the one furthest in the future.
-  const radios = page.getByRole("radio");
-  await expect(radios.first(), "no free time left in the seed: run `npm run db:reset` before the seed's dates are over").toBeVisible();
-  const lastSlot = page.locator("label").filter({ has: radios.last() });
-  const timeLabel = ((await lastSlot.textContent()) ?? "").trim(); // for example "14:40–15:00"
-  expect(timeLabel).toMatch(/^\d{2}:\d{2}–\d{2}:\d{2}$/);
+  const radios = requestDialog.getByRole("radio");
+  await expect(radios.first(), "no free time left in the seed: run `npm run db:reset` before the seed's dates are over").toBeAttached();
+  const lastSlot = requestDialog.locator('[data-slot="slot-picker-scroll"] label').last();
+  const timeLabel = ((await lastSlot.textContent()) ?? "").trim(); // for example "2:40–3:00 PM"
+  expect(timeLabel).toMatch(/^\d{1,2}:\d{2}(?: [AP]M)?–\d{1,2}:\d{2} [AP]M$/);
   await lastSlot.click();
-  await page.getByLabel("Message (optional)").fill(HOSTILE_MESSAGE);
-  await page.getByRole("button", { name: `Send request to ${RECEIVER}` }).click();
+  await requestDialog.getByLabel("Message (optional)").fill(HOSTILE_MESSAGE);
+  await requestDialog.getByRole("button", { name: `Send request to ${RECEIVER}` }).click();
 
   // The Sent list shows it as pending, with the message as plain text.
   await expect(page).toHaveURL(/\/requests\?result=sent/);
-  await expect(page.getByRole("status")).toContainText("Request sent.");
+  await expect(page.getByRole("status").filter({ hasText: "Request sent." })).toBeVisible();
   const sent = page.getByRole("list", { name: "Requests you sent" }).getByRole("listitem").filter({ hasText: marker });
   await expect(sent).toHaveCount(1);
   await expect(sent.getByText("Pending")).toBeVisible();
@@ -79,7 +81,7 @@ test("a buyer requests a meeting, the speaker accepts, and both see it on their 
   await received.getByRole("button", { name: `Accept the request from ${SENDER}` }).click();
 
   await expect(page).toHaveURL(/\/requests\?result=accepted/);
-  await expect(page.getByRole("status")).toContainText("Accepted.");
+  await expect(page.getByRole("status").filter({ hasText: "Accepted." })).toBeVisible();
   const accepted = page.getByRole("list", { name: "Requests you received" }).getByRole("listitem").filter({ hasText: marker });
   await expect(accepted.getByText("Accepted", { exact: true })).toBeVisible();
   const table = ((await accepted.getByText(/^Meeting at /).textContent()) ?? "").replace("Meeting at ", "").trim();
@@ -99,7 +101,7 @@ test("a buyer requests a meeting, the speaker accepts, and both see it on their 
   await expect(buyerEntry).toHaveCount(1);
   await expect(buyerEntry).toContainText(table);
   await expect(buyerEntry.getByRole("button", { name: `Cancel the meeting with ${RECEIVER}` })).toBeVisible();
-  await expect(buyerEntry.getByRole("link", { name: `Propose a new time for the meeting with ${RECEIVER}` })).toBeVisible();
+  await expect(buyerEntry.getByRole("link", { name: `Propose new time for the meeting with ${RECEIVER}` })).toBeVisible();
 
   // 5. Cleanup, and the cancel flow: the buyer cancels; the speaker sees it as cancelled.
   await buyerEntry.getByRole("button", { name: `Cancel the meeting with ${RECEIVER}` }).click();
@@ -112,7 +114,8 @@ test("a buyer requests a meeting, the speaker accepts, and both see it on their 
   await switchUser(page, RECEIVER_EMAIL);
   await page.goto("/agenda");
   await expect(meetingWith(page, SENDER).filter({ hasText: timeLabel })).toHaveCount(0);
-  await expect(page.getByRole("list", { name: "Cancelled meetings" }).getByText(new RegExp(`${SENDER}.*${timeLabel}`))).toBeVisible();
+  // Earlier runs (and the NET-06-4 polish spec) leave cancelled meetings at the same time: any one will do.
+  await expect(page.getByRole("list", { name: "Cancelled meetings" }).getByText(new RegExp(`${SENDER}.*${timeLabel}`)).first()).toBeVisible();
   await expectNothingRan(page);
   expect(dialogs).toEqual([]);
 });
