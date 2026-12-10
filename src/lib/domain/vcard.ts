@@ -14,11 +14,16 @@ export type VCardInput = {
   links?: readonly ProfileLink[];
 };
 
-/** Escapes a TEXT value (RFC 6350 section 3.4): backslash, comma, semicolon and line breaks. */
+/**
+ * Escapes a TEXT value (RFC 6350 section 3.4): backslash, comma, semicolon and line breaks. The
+ * Unicode line breaks NEL (U+0085), LINE SEPARATOR (U+2028) and PARAGRAPH SEPARATOR (U+2029) count
+ * as line breaks too: parsers that split lines the Unicode way (JavaScript regex `^`/`$`, Python
+ * `splitlines()`) would otherwise read the rest of the value as a new property.
+ */
 export function escapeVCardText(value: string): string {
   return value
     .replace(/\\/g, "\\\\")
-    .replace(/\r\n|\r|\n/g, "\\n")
+    .replace(/\r\n|[\r\n\u0085\u2028\u2029]/g, "\\n")
     .replace(/;/g, "\\;")
     .replace(/,/g, "\\,");
 }
