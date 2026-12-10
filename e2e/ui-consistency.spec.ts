@@ -109,7 +109,7 @@ for (const theme of ["light", "dark"] as const) {
       // reschedule page for one meeting.
       await checkPages(page, [["conversation", "/messages/c0000000-0000-4000-8000-000000000002"]], theme, info);
       await page.goto("/agenda");
-      await page.getByRole("link", { name: /Propose a new time for the meeting/ }).first().click();
+      await page.getByRole("link", { name: /Propose new time for the meeting/ }).first().click();
       await page.waitForURL(/\/agenda\/[0-9a-f-]{36}\/reschedule/);
       await checkPages(page, [["reschedule", new URL(page.url()).pathname]], theme, info);
     });

@@ -36,7 +36,7 @@ export function AgendaList({ days }: { days: AgendaDay[] }) {
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <Button asChild variant="outline" size="sm">
-                      <Link href={`/agenda/${meeting.id}/reschedule`} aria-label={`Propose a new time for the meeting with ${meeting.otherName}`}>
+                      <Link href={`/agenda/${meeting.id}/reschedule`} aria-label={`Propose new time for the meeting with ${meeting.otherName}`}>
                         <CalendarClock aria-hidden="true" />
                         Propose new time
                       </Link>

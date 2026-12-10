@@ -37,7 +37,7 @@ describe("AgendaList", () => {
   it("offers Cancel and Propose new time on every meeting, with labels that name the other person", () => {
     const html = renderToStaticMarkup(<AgendaList days={groupAgendaByDay([meeting()], "Asia/Manila")} />);
     expect(html).toContain('aria-label="Cancel the meeting with Sample Attendee 02"');
-    expect(html).toContain('aria-label="Propose a new time for the meeting with Sample Attendee 02"');
+    expect(html).toContain('aria-label="Propose new time for the meeting with Sample Attendee 02"');
     expect(html).toContain('href="/agenda/20000000-0000-4000-8000-000000000001/reschedule"');
   });
 
