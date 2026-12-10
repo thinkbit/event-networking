@@ -74,7 +74,7 @@ export default async function OrganizerDashboardPage({ searchParams }: PageProps
         title="Organizer dashboard"
         description={
           <>
-            <span className="font-medium text-foreground">{event.name}</span> ·{" "}
+            <h2 className="inline text-base font-medium text-foreground">{event.name}</h2> ·{" "}
             {event.startsOn === event.endsOn
               ? formatDayLabel(event.startsOn)
               : `${formatDayLabel(event.startsOn)} – ${formatDayLabel(event.endsOn)}`}
