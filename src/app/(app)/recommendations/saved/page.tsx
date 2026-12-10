@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, Bookmark, CalendarDays } from "lucide-react";
+import { Bookmark, CalendarDays } from "lucide-react";
 
 import { EmptyState } from "@/components/empty-state";
+import { Page, PageHeader } from "@/components/page/page";
 import { RecommendationCard } from "@/components/recommendations/recommendation-card";
 import { PAGE_TITLE_ID, TOUCH_TARGET } from "@/components/recommendations/styles";
 import { Button } from "@/components/ui/button";
@@ -17,8 +18,8 @@ export default async function SavedPage() {
 
   if (!active) {
     return (
-      <div className="space-y-6">
-        <h1 id={PAGE_TITLE_ID} tabIndex={-1} className="text-2xl font-semibold tracking-tight outline-none">Saved people</h1>
+      <Page>
+        <PageHeader breadcrumbs={[{ label: "Recommended for you", href: "/recommendations" }, { label: "Saved people" }]} title="Saved people" titleId={PAGE_TITLE_ID} />
         <EmptyState
           icon={CalendarDays}
           title="Join an event to save people"
@@ -29,7 +30,7 @@ export default async function SavedPage() {
             </Button>
           }
         />
-      </div>
+      </Page>
     );
   }
 
@@ -42,24 +43,18 @@ export default async function SavedPage() {
   ]);
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-3">
-        <Button asChild variant="ghost" size="sm" className={`${TOUCH_TARGET} -ml-3`}>
-          <Link href="/recommendations">
-            <ArrowLeft aria-hidden="true" />
-            Recommended for you
-          </Link>
-        </Button>
-        <div className="space-y-1">
-          <h1 id={PAGE_TITLE_ID} tabIndex={-1} className="text-2xl font-semibold tracking-tight outline-none">
-            Saved people
-          </h1>
-          <p className="text-sm text-muted-foreground">
+    <Page>
+      <PageHeader
+        breadcrumbs={[{ label: "Recommended for you", href: "/recommendations" }, { label: "Saved people" }]}
+        title="Saved people"
+        titleId={PAGE_TITLE_ID}
+        description={
+          <>
             {event.name}
             {people.length > 0 && ` · ${people.length} saved`}
-          </p>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {people.length === 0 ? (
         <EmptyState
@@ -89,6 +84,6 @@ export default async function SavedPage() {
           </ul>
         </section>
       )}
-    </div>
+    </Page>
   );
 }

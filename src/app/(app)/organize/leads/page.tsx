@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 
 import { EmptyState } from "@/components/empty-state";
 import { SponsorTable } from "@/components/leads/sponsor-table";
-import { ScheduleEventPicker } from "@/components/schedule/event-picker";
+import { EventPicker } from "@/components/event-picker";
+import { Page, PageHeader } from "@/components/page/page";
 import { Button } from "@/components/ui/button";
 import { requireOrganizer } from "@/lib/auth/session";
 import { parseLeadsQuery } from "@/lib/domain/leads";
@@ -29,8 +30,8 @@ export default async function SponsorLeadsPage({ searchParams }: PageProps<"/org
 
   if (resolved.kind === "none") {
     return (
-      <div className="space-y-6">
-        <h1 className="text-2xl font-semibold tracking-tight">Sponsor leads</h1>
+      <Page>
+        <PageHeader title="Sponsor leads" />
         <EmptyState
           icon={CalendarX2}
           title="No events yet"
@@ -41,7 +42,7 @@ export default async function SponsorLeadsPage({ searchParams }: PageProps<"/org
             </Button>
           }
         />
-      </div>
+      </Page>
     );
   }
 
@@ -50,18 +51,18 @@ export default async function SponsorLeadsPage({ searchParams }: PageProps<"/org
   if (!list.ok && list.forbidden) redirect("/forbidden");
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Sponsor leads</h1>
-          <p className="max-w-2xl text-sm text-muted-foreground">
+    <Page>
+      <PageHeader
+        title="Sponsor leads"
+        description={
+          <>
             The people each sponsor or exhibitor of <span className="font-medium text-foreground">{event.name}</span>{" "}
             scanned or met in a meeting that was held. A contact note appears in a report only when the sponsor chose
             to share it, and email addresses are never included.
-          </p>
-        </div>
-        <ScheduleEventPicker events={events} selectedId={event.id} action="/organize/leads" />
-      </div>
+          </>
+        }
+        actions={<EventPicker events={events} selectedId={event.id} action="/organize/leads" />}
+      />
 
       {!list.ok ? (
         <EmptyState
@@ -83,6 +84,6 @@ export default async function SponsorLeadsPage({ searchParams }: PageProps<"/org
       ) : (
         <SponsorTable eventId={event.id} sponsors={list.sponsors} />
       )}
-    </div>
+    </Page>
   );
 }

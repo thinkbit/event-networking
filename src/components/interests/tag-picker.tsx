@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { saveMyTags } from "@/app/(app)/profile/tag-actions";
 import { Button } from "@/components/ui/button";
+import { ACTIONS } from "@/config/copy";
 import {
   conflictingKind,
   diffSelection,
@@ -157,7 +158,7 @@ export function TagPicker({ eventId, categories, initial }: TagPickerProps) {
 
       <div className="flex flex-wrap items-center gap-3">
         <Button type="button" onClick={save} disabled={!dirty || pending}>
-          {pending ? "Saving…" : "Save tags"}
+          {pending ? ACTIONS.saving : "Save tags"}
         </Button>
         {dirty && <span className="text-sm text-muted-foreground">You have unsaved changes.</span>}
       </div>

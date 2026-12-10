@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef, useTransition } from "react";
 import { Trash2 } from "lucide-react";
 
 import {
@@ -10,12 +10,14 @@ import {
   type OrganizerFormState,
   type OrganizerRowState,
 } from "@/app/(app)/organize/events/organizers/actions";
-import { ConfirmAction } from "@/components/events/confirm-action";
-import { NativeSelect } from "@/components/events/native-select";
-import { RequiredMark } from "@/components/events/required-mark";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { Field, FormActions, FormMessage, SubmitButton } from "@/components/forms/form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
+import { ACTIONS } from "@/config/copy";
+import { RequiredMark } from "@/components/events/required-mark";
 import { ORG_ROLE_LABEL } from "@/lib/domain/events";
 import type { OrgRole } from "@/lib/supabase/types";
 
@@ -35,68 +37,29 @@ export function AddOrganizerForm({ orgId, roles }: { orgId: string; roles: OrgRo
   return (
     <form ref={formRef} action={formAction} className="space-y-4" noValidate>
       <input type="hidden" name="orgId" value={orgId} />
-      <div className="space-y-1.5">
-        <Label htmlFor="organizer-email">
-          Email <RequiredMark />
-        </Label>
-        <Input
-          id="organizer-email"
-          name="email"
-          type="email"
-          autoComplete="off"
-          required
-          placeholder="name@example.com"
-          aria-invalid={errors.email ? true : undefined}
-          aria-describedby={errors.email ? "organizer-email-error" : "organizer-email-hint"}
-        />
-        <p id="organizer-email-hint" className="text-xs text-muted-foreground">
-          They need to have signed in to this app once.
-        </p>
-        {errors.email && (
-          <p id="organizer-email-error" className="text-sm text-destructive">
-            {errors.email}
-          </p>
-        )}
-      </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="organizer-role">
-          Role <RequiredMark />
-        </Label>
-        <NativeSelect
-          id="organizer-role"
-          name="role"
-          defaultValue={roles.includes("staff") ? "staff" : roles[0]}
-          aria-invalid={errors.role ? true : undefined}
-          aria-describedby={errors.role ? "organizer-role-error" : "organizer-role-hint"}
-        >
+      <Field id="organizer-email" label={<>Email <RequiredMark /></>} error={errors.email} hint="They need to have signed in to this app once.">
+        <Input name="email" type="email" autoComplete="off" required placeholder="name@example.com" />
+      </Field>
+      <Field
+        id="organizer-role"
+        label={<>Role <RequiredMark /></>}
+        error={errors.role}
+        hint="What each role can do is listed under Roles."
+      >
+        <NativeSelect name="role" defaultValue={roles.includes("staff") ? "staff" : roles[0]}>
           {roles.map((role) => (
             <option key={role} value={role}>
               {ORG_ROLE_LABEL[role]}
             </option>
           ))}
         </NativeSelect>
-        <p id="organizer-role-hint" className="text-xs text-muted-foreground">
-          What each role can do is listed under Roles.
-        </p>
-        {errors.role && (
-          <p id="organizer-role-error" className="text-sm text-destructive">
-            {errors.role}
-          </p>
-        )}
-      </div>
-      {state.error && (
-        <p role="alert" className="text-sm text-destructive">
-          {state.error}
-        </p>
-      )}
-      {state.ok && (
-        <p role="status" className="text-sm text-muted-foreground">
-          Organizer added.
-        </p>
-      )}
-      <Button type="submit" disabled={pending} className="w-full sm:w-auto">
-        {pending ? "Adding…" : "Add organizer"}
-      </Button>
+      </Field>
+      <FormActions>
+        <SubmitButton pending={pending} pendingLabel={ACTIONS.adding}>
+          Add organizer
+        </SubmitButton>
+        <FormMessage error={state.error} success={state.ok ? "Organizer added." : null} />
+      </FormActions>
     </form>
   );
 }
@@ -116,8 +79,15 @@ export function OrganizerRowActions({
 }) {
   const [changeState, changeAction, changing] = useActionState(changeOrganizerRole, emptyRow);
   const [removeState, removeAction, removing] = useActionState(removeOrganizer, emptyRow);
+  const [, startTransition] = useTransition();
   const error = removeState.error ?? changeState.error;
   const selectId = `role-${roleId}`;
+
+  function remove() {
+    const data = new FormData();
+    data.set("roleId", roleId);
+    startTransition(() => removeAction(data));
+  }
 
   return (
     <div className="space-y-2">
@@ -137,31 +107,26 @@ export function OrganizerRowActions({
             </NativeSelect>
           </div>
           <Button type="submit" variant="outline" size="sm" disabled={changing}>
-            {changing ? "Saving…" : "Save role"}
+            {changing ? ACTIONS.saving : "Save role"}
             <span className="sr-only"> for {name}</span>
           </Button>
         </form>
-        <ConfirmAction
-          action={removeAction}
-          fields={<input type="hidden" name="roleId" value={roleId} />}
+        <ConfirmDialog
           trigger={
-            <>
+            <Button type="button" variant="ghost" size="sm" disabled={removing} aria-label={`${ACTIONS.remove} ${name}`}>
               <Trash2 aria-hidden="true" className="size-4" />
-              <span className="hidden sm:inline">Remove</span>
-            </>
+              <span className="hidden sm:inline">{ACTIONS.remove}</span>
+            </Button>
           }
-          triggerProps={{ variant: "ghost", size: "sm", disabled: removing, "aria-label": `Remove ${name}` }}
-          title={`Remove ${name}?`}
-          description={`${name} can no longer open this organization's events. You can add them again later.`}
-          confirmLabel="Remove organizer"
-          confirmVariant="destructive"
+          title={`Remove ${name} as an organizer?`}
+          description="They lose access to this organization's events straight away. You can add them again later."
+          confirmLabel={ACTIONS.remove}
+          pendingLabel={ACTIONS.removing}
+          pending={removing}
+          onConfirm={remove}
         />
       </div>
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
+      <FormMessage error={error} />
     </div>
   );
 }

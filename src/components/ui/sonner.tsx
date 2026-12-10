@@ -2,12 +2,15 @@
 
 import { Toaster as Sonner, type ToasterProps } from "sonner";
 
-// shadcn/ui sonner wrapper. Uses the app's CSS variables so toasts match the theme.
-// (The upstream version reads the theme from next-themes; this app is light-only for now.)
+import { useResolvedTheme } from "@/components/theme/use-theme";
+
+// shadcn/ui sonner wrapper. Uses the app's CSS variables so toasts match the theme, and follows the
+// light/dark choice (src/components/theme).
 function Toaster(props: ToasterProps) {
+  const theme = useResolvedTheme();
   return (
     <Sonner
-      theme="light"
+      theme={theme}
       className="toaster group"
       style={
         {
