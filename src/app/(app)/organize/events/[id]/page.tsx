@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EVENT_STATUS_LABEL, ORG_ROLE_LABEL, canEditEvents, timeZoneOptions } from "@/lib/domain/events";
-import { formatEventDates } from "@/lib/format";
+import { formatEventDateTime, formatEventDayRange } from "@/lib/format";
 import { loadOrganizerEvent } from "@/lib/organizer/events";
 
 export const metadata: Metadata = { title: "Event" };
@@ -42,8 +42,11 @@ export default async function OrganizerEventPage({ params, searchParams }: PageP
           <Badge variant={event.status === "open" ? "default" : "outline"}>{EVENT_STATUS_LABEL[event.status]}</Badge>
         </div>
         <p className="text-sm text-muted-foreground">
-          {orgName} · {formatEventDates(event.startsOn, event.endsOn)} · {event.timeZone}
+          {orgName} · {formatEventDayRange(event.startsOn, event.endsOn)} · {event.timeZone}
           {event.venue ? ` · ${event.venue}` : ""}
+        </p>
+        <p className="text-xs text-muted-foreground">
+          Created {formatEventDateTime(event.createdAt, event.timeZone)} ({event.timeZone.replaceAll("_", " ")} time)
         </p>
         {created === "1" && (
           <p role="status" className="text-sm text-muted-foreground">
@@ -83,7 +86,7 @@ export default async function OrganizerEventPage({ params, searchParams }: PageP
               <dl className="grid gap-4 text-sm sm:grid-cols-2">
                 <div>
                   <dt className="text-muted-foreground">Dates</dt>
-                  <dd>{formatEventDates(event.startsOn, event.endsOn)}</dd>
+                  <dd>{formatEventDayRange(event.startsOn, event.endsOn)}</dd>
                 </div>
                 <div>
                   <dt className="text-muted-foreground">Time zone</dt>

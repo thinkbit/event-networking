@@ -26,7 +26,7 @@ export async function loadInvites(eventId: string): Promise<InviteListItem[]> {
   const [{ data, error }, groups] = await Promise.all([
     supabase
       .from("attendees")
-      .select("id, name, email, company, group_id, status")
+      .select("id, name, email, company, group_id, status, joined_at")
       .eq("event_id", eventId)
       .order("created_at")
       .order("name")
@@ -42,6 +42,7 @@ export async function loadInvites(eventId: string): Promise<InviteListItem[]> {
     company: row.company,
     groupName: row.group_id ? (groupName.get(row.group_id) ?? null) : null,
     status: row.status,
+    joinedAt: row.joined_at,
   }));
 }
 

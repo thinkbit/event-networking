@@ -23,9 +23,9 @@ import {
   type InviteListItem,
   type InviteStatusFilter,
 } from "@/lib/domain/invite-import";
+import { formatEventDateTime } from "@/lib/format";
 import { getMyOrgs, loadOrganizerEvent, loadOrganizerEvents } from "@/lib/organizer/events";
 import { loadEventGroups, loadInvites } from "@/lib/organizer/invites";
-import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Attendees & invites" };
 
@@ -154,10 +154,10 @@ export default async function AttendeesPage({ searchParams }: PageProps<"/organi
               </Button>
             ))}
           </nav>
-          <form action="/organize/attendees" method="get" role="search" className="flex items-end gap-2">
+          <form action="/organize/attendees" method="get" role="search" className="flex w-full items-end gap-2 md:w-auto">
             <input type="hidden" name="event" value={event.id} />
             {status !== "all" && <input type="hidden" name="status" value={status} />}
-            <div className="grid gap-1.5">
+            <div className="grid min-w-0 flex-1 gap-1.5 md:flex-none">
               <Label htmlFor="invite-search">Search</Label>
               <Input id="invite-search" name="q" type="search" defaultValue={query} placeholder="Name, email or company" className="w-full md:w-64" maxLength={100} />
             </div>
@@ -197,34 +197,43 @@ export default async function AttendeesPage({ searchParams }: PageProps<"/organi
           <div className="space-y-2">
             <p className="text-sm text-muted-foreground" aria-live="polite">
               {filtered.length === counts.all ? `${filtered.length} people` : `${filtered.length} of ${counts.all} people`}
-              {filtered.length > shown.length && `, showing the first ${shown.length}. Search to narrow it down.`}
+              {filtered.length > shown.length ? `, showing the first ${shown.length}. Search to narrow it down.` : "."}
+              {counts.joined > 0 && ` Join times are in ${event.timeZone.replaceAll("_", " ")}.`}
             </p>
             <div className="overflow-hidden rounded-xl border bg-card">
-              <table className="w-full text-sm">
+              <table className="w-full table-fixed text-sm md:table-auto">
                 <caption className="sr-only">Invite list of {event.name}</caption>
-                <thead className="hidden bg-muted/50 text-left text-xs text-muted-foreground md:table-header-group">
+                <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
                   <tr>
                     <th scope="col" className="px-4 py-2 font-medium">Name</th>
-                    <th scope="col" className="px-4 py-2 font-medium">Email</th>
-                    <th scope="col" className="px-4 py-2 font-medium">Company</th>
-                    <th scope="col" className="px-4 py-2 font-medium">Group</th>
-                    <th scope="col" className="px-4 py-2 font-medium">Status</th>
+                    <th scope="col" className="hidden px-4 py-2 font-medium md:table-cell">Email</th>
+                    <th scope="col" className="hidden px-4 py-2 font-medium md:table-cell">Company</th>
+                    <th scope="col" className="hidden px-4 py-2 font-medium md:table-cell">Group</th>
+                    <th scope="col" className="w-28 px-4 py-2 font-medium md:w-auto">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
                   {shown.map((item) => (
-                    <tr key={item.id} className="grid grid-cols-[1fr_auto] gap-x-3 px-4 py-3 md:table-row md:p-0">
-                      <td className="font-medium md:px-4 md:py-3">{item.name}</td>
-                      <td className="row-start-2 truncate text-muted-foreground md:px-4 md:py-3">{item.email}</td>
-                      <td className="row-start-3 text-muted-foreground md:px-4 md:py-3">
-                        <span className="md:hidden">{[item.company, item.groupName].filter(Boolean).join(" · ")}</span>
-                        <span className="hidden md:inline">{item.company ?? "—"}</span>
-                      </td>
-                      <td className="hidden text-muted-foreground md:table-cell md:px-4 md:py-3">{item.groupName ?? "—"}</td>
-                      <td className="col-start-2 row-span-3 row-start-1 md:px-4 md:py-3">
-                        <Badge variant={item.status === "joined" ? "default" : "outline"} className={cn(item.status === "invited" && "text-muted-foreground")}>
+                    <tr key={item.id}>
+                      <th scope="row" className="px-4 py-3 text-left align-top font-medium break-words">
+                        {item.name}
+                        <span className="block text-xs font-normal break-all text-muted-foreground md:hidden">{item.email}</span>
+                        {(item.company || item.groupName) && (
+                          <span className="block text-xs font-normal break-words text-muted-foreground md:hidden">
+                            {[item.company, item.groupName].filter(Boolean).join(" · ")}
+                          </span>
+                        )}
+                      </th>
+                      <td className="hidden px-4 py-3 align-top break-all text-muted-foreground md:table-cell">{item.email}</td>
+                      <td className="hidden px-4 py-3 align-top text-muted-foreground md:table-cell">{item.company ?? "—"}</td>
+                      <td className="hidden px-4 py-3 align-top text-muted-foreground md:table-cell">{item.groupName ?? "—"}</td>
+                      <td className="px-4 py-3 align-top">
+                        <Badge variant={item.status === "joined" ? "default" : "outline"}>
                           {item.status === "joined" ? "Joined" : "Invited"}
                         </Badge>
+                        {item.status === "joined" && item.joinedAt && (
+                          <span className="mt-1 block text-xs text-muted-foreground">{formatEventDateTime(item.joinedAt, event.timeZone)}</span>
+                        )}
                       </td>
                     </tr>
                   ))}
