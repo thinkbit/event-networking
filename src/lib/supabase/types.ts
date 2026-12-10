@@ -1484,6 +1484,26 @@ export type Database = {
         Args: { event: string; interest_ids: string[]; offer_ids: string[]; seek_ids: string[] };
         Returns: undefined;
       };
+      /** NET-02-5: the caller's own Blocked list for an event (name, company, title only; empty for non-attendees). */
+      my_blocked_attendees: {
+        Args: { p_event: string };
+        Returns: {
+          attendee_id: string;
+          name: string;
+          company: string | null;
+          job_title: string | null;
+          blocked_at: string;
+        }[];
+      };
+      /**
+       * NET-02-5: organizers dismiss or action an open report; remove_attendee (only with 'actioned')
+       * sets the reported attendee to removed. Errors NW003, NW005 (missing or not yours), NW012 (already
+       * reviewed), 22023 (bad status, removal without actioned, note over 2000).
+       */
+      review_attendee_report: {
+        Args: { p_report: string; p_status: string; p_note?: string | null; p_remove_attendee?: boolean };
+        Returns: undefined;
+      };
       /** Storage policy helpers of the profile-photos bucket (path <event_id>/<attendee_id>/<file>). */
       photo_path_event: { Args: { object_name: string }; Returns: string | null };
       photo_path_attendee: { Args: { object_name: string }; Returns: string | null };
