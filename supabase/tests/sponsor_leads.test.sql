@@ -71,11 +71,14 @@ select tests.ok((select count(*) from networking.sponsor_leads('e0000000-0000-40
   'a no-show meeting is not a lead');
 rollback;
 
+select badge_code as code01 from networking.attendees where id = 'c0000000-0000-4000-8000-000000000001' \gset
 begin;
--- Both ways at once: 05 scanned 01 and also held a meeting with them.
+-- Both ways at once: 05 scanned 01 and also held a meeting with them. The meeting is held first: that
+-- saves the pair as a 'meeting' contact (NET-07-2), and the scan (through the real function, as the
+-- sponsor) must still count as a scan.
 update networking.meetings set status = 'held' where request_id = '92000000-0000-4000-8000-000000000003';
-insert into networking.contacts (event_id, owner_attendee_id, contact_attendee_id, note, source)
-values ('e0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000005', 'c0000000-0000-4000-8000-000000000001', null, 'qr');
+select tests.login('b0000000-0000-4000-8000-000000000015');
+select networking.save_contact_by_badge(:'code01');
 select tests.login('b0000000-0000-4000-8000-000000000001');
 select tests.ok((select met_via from networking.sponsor_leads('e0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000005')
                  where name = 'Sample Attendee 01') = 'both',

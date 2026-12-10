@@ -28,4 +28,39 @@ Chat between two attendees opens once they share a meeting that is not cancelled
 - SQL: `supabase/tests/messaging.test.sql` (43 checks: sending, trimming, NW003 for no meeting / self / unknown / invited / null / organizer / third party / block both ways / cancelled meeting, anon denied, 1,000-character limit with emoji, empty and whitespace-only bodies, thread list order / last message / unread / can_send, only the recipient marks read, privacy).
 
 ### Not in this stage
-Contacts, QR badge and notes (`/contacts`), organizer-side tools, notifications and an unread badge in the sidebar.
+Organizer-side tools, notifications and an unread badge in the sidebar. (Contacts, the badge QR, notes and vCards came in stage 2, below.)
+
+## Stage 2: Complete (badge, contacts, vCard)
+
+Builds on stage 1 (`feat/net-07-1`). Migration `20261210162907_contacts_complete.sql`: no new tables, so no new RLS policies (the `contacts` table already has owner-only select / insert / update / delete and a guard that lets only `note` change).
+
+### Screens
+- **`/contacts/badge`** (My badge): the attendee's name and title, a **QR code** and, under it, the badge code in text for people who cannot scan. The QR encodes a link, `<site>/contacts/add?code=<badge code>`, so any phone camera opens it. The site is `NEXT_PUBLIC_SITE_URL`, or the request's own origin when it is unset. The QR is inline SVG drawn from the module matrix of the `qrcode` library (MIT), always dark on light so it scans in dark mode (the `qr-ink` / `qr-paper` tokens in `globals.css` have the same value in light and dark on purpose; the UI guard forbids literal colours). Pages use the shared `Page` / `PageHeader` (NET-UI). States: no event joined, badge not found.
+- **`/contacts/add`** (Add contact): one field, "Badge code or link" (the bare 32-character code or the whole link, any case). Opened from a scanned QR the field is pre-filled and the page asks "Save this contact?"; **nothing is saved until the button is pressed**, so opening a link never adds anybody. A bad or unknown code is explained in plain words (`NW005`), saving yourself or someone who blocked you (either way) says "You cannot save this person" without saying why (`NW003`). Saving the same badge twice changes nothing and never duplicates (unique `(owner, contact)` plus the upsert in `save_contact_by_badge()`; a rescan without a note keeps the note). If the badge is for another event the caller joined, that event becomes the current one.
+- **`/contacts`** (My contacts): people the caller saved, by name, with photo or initials, title, company, a **source** badge (Scanned badge / Met in a meeting), safe http(s) links, a **private note** and a **vCard** button. Notes are edited in place (up to 2,000 characters, plain text, empty clears it, a failed save keeps what was typed). Empty states: no event joined; no contacts yet (links to Add contact). `loading.tsx` and `error.tsx` cover the three screens.
+
+### Rules
+- **Private notes**: `contacts` is readable, editable and deletable only by its owner (RLS). The saved person, other attendees, organizers and platform admins read nothing (SQL tests).
+- **vCard** (`/contacts/<attendee id>/vcard`, a route handler): vCard 3.0 with `FN`, `N`, `ORG`, `TITLE` and one `URL` per http(s) link. There is **no email parameter in the builder** and the contact list comes from `my_contacts()`, which never returns one, so an email cannot be in a download; the owner's note is not included either. Text is escaped and URLs are re-serialized (`new URL().href`), so no stored value can add a property; lines are folded at 75 octets; the file name is ASCII. The id must be in the caller's own contact list for the current event (otherwise a plain 404; 401 signed out); the response is `no-store`.
+- **Held meetings add contacts**: trigger `meetings_add_contacts` (on insert or when `status` becomes `held`, for example through `mark_meeting_outcome()`) saves each attendee for the other with source `meeting`. It keeps an existing contact and its note, skips blocked or removed people, does nothing for `no_show` or `cancelled`, and holds meetings that already exist get their contacts in a one-time backfill in the migration.
+- **Visibility**: scanning in person overrides directory visibility (a `hidden` attendee can be saved by badge), so `my_contacts()` is SECURITY DEFINER, answers only for the caller's own contacts and returns name, company, title, photo path and links only. Blocked and removed people leave the list.
+- **Own badge code**: `my_badge_code(event)` answers only for the caller. The app never reads `attendees` for it (it holds emails and badge codes; `data-access.test.ts` enforces this).
+
+### Server code
+- `src/lib/domain/contacts.ts` (`extractBadgeCode`, `badgeLink`, `saveContactInput`, `updateNoteInput`, `normalizeNote`, `saveContactErrorMessage`, `toContact`), `src/lib/domain/vcard.ts` (`buildVCard`, `escapeVCardText`, `foldLine`, `vcardFilename`).
+- `src/lib/attendee/contacts.ts` (`loadMyBadgeCode`, `loadContacts`), `src/app/(app)/contacts/actions.ts` (`saveContactByCode`, `updateContactNote`), `src/app/(app)/contacts/[id]/vcard/route.ts`, `src/components/contacts/` (`qr-code`, `note-editor`, `add-contact-form`).
+- Dependency: `qrcode` (MIT; its dependencies `dijkstrajs`, `pngjs` and `yargs` are MIT too) and `@types/qrcode` (dev, MIT).
+
+### Tests
+- Unit: `src/lib/domain/contacts.test.ts`, `src/lib/domain/vcard.test.ts` (fields, no email, escaping and injection, folding, file names), `src/components/contacts/contacts.test.tsx` (QR markup, plain-text notes, form), `src/app/(app)/contacts/[id]/vcard/route.test.ts` (download, 401, 404, 500).
+- SQL: `supabase/tests/contacts.test.sql` (60 checks: own badge code only; save by badge, no duplicates, notes kept, NW005 / NW003 cases, hidden attendee; private notes, safe columns, note limit, guard; blocked and removed people; held meeting adds both contacts, keeps notes, no-show / blocked add none, with a control that the same meeting does add both without the block; scan after a held meeting becomes `qr`, keeps its note and is "both" in sponsor leads, scan before a held meeting stays `qr`, the source cannot be edited by users).
+- The QR was also decoded back to its link in a one-off check with `jsqr` (not a project dependency).
+
+### Not in this stage
+Scanning with the in-app camera (phones scan the QR with their camera app, which opens the link), removing a contact, exporting all contacts at once, organizer-side tools.
+
+### Interaction with sponsor leads (NET-08-5)
+A held meeting saves the pair as a `meeting` contact, and a pair has one contact row (`contacts_pair_key`). Sponsor leads count a scan only for source `qr` (the held meeting itself is read from `networking.meetings`), so the two ways in must not hide each other:
+- **Scan, then meeting held:** the existing `qr` contact is kept (the trigger does nothing on conflict).
+- **Meeting held, then scan:** `save_contact_by_badge()` (replaced in the stage-2 migration) now sets `source = 'qr'` on conflict and keeps the note, so the scan counts. The other person's contact stays `meeting`. The guard trigger only restricts `authenticated`/`anon`; this function is SECURITY DEFINER, and users still cannot edit `source` themselves.
+Either way the sponsor leads report shows the person once, as "both". The "both ways at once" case in `supabase/tests/sponsor_leads.test.sql` keeps its original order (meeting first) and makes the scan through `save_contact_by_badge()` as the sponsor instead of inserting a row directly; `contacts.test.sql` covers both orders.
