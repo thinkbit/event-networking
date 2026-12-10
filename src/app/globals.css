@@ -36,6 +36,9 @@
   --warning: oklch(0.75 0.16 75);
   --warning-foreground: oklch(0.3 0.06 75);
   --overlay: oklch(0 0 0 / 50%);
+  /* Badge QR: dark on light in every theme, a scanner needs the contrast. Same value in .dark on purpose. */
+  --qr-ink: oklch(0 0 0);
+  --qr-paper: oklch(1 0 0);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: var(--brand);
@@ -81,6 +84,8 @@
   --warning: oklch(0.82 0.15 80);
   --warning-foreground: oklch(0.95 0.05 80);
   --overlay: oklch(0 0 0 / 70%);
+  --qr-ink: oklch(0 0 0);
+  --qr-paper: oklch(1 0 0);
   --border: oklch(1 0 0 / 14%);
   --input: oklch(1 0 0 / 20%);
   --sidebar: oklch(0.205 0 0);
@@ -120,6 +125,8 @@
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
   --color-overlay: var(--overlay);
+  --color-qr-ink: var(--qr-ink);
+  --color-qr-paper: var(--qr-paper);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);

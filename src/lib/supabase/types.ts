@@ -1793,6 +1793,27 @@ export type Database = {
           can_send: boolean;
         }[];
       };
+      /** NET-07-2: the caller's own badge code in an event (for their badge QR), or null when they have not joined it. */
+      my_badge_code: { Args: { p_event: string }; Returns: string | null };
+      /**
+       * NET-07-2: the caller's saved contacts in an event with name, company, title, photo path, links, their
+       * private note and source. Never an email, badge code, user id or bio. Empty for anyone who has not joined.
+       */
+      my_contacts: {
+        Args: { p_event: string };
+        Returns: {
+          contact_id: string;
+          attendee_id: string;
+          name: string;
+          company: string | null;
+          job_title: string | null;
+          photo_path: string | null;
+          links: Json;
+          note: string | null;
+          source: "qr" | "meeting";
+          saved_at: string;
+        }[];
+      };
       /**
        * NET-04-3: the caller saves ('saved'), skips ('skipped'), unsaves ('unsaved') or undoes a skip
        * ('unskipped') for another attendee of the same event. A target in another event, unknown, not joined, blocked or hidden raises
