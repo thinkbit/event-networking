@@ -11,12 +11,14 @@ import {
   setLocationActive,
   type ActionResult,
 } from "@/app/(app)/organize/schedule/actions";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { EmptyState } from "@/components/empty-state";
+import { Field } from "@/components/forms/form";
+import { Section } from "@/components/page/section";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { ACTIONS } from "@/config/copy";
 import { LOCATION_NAME_MAX } from "@/lib/domain/schedule";
 import type { ScheduleLocation } from "@/lib/schedule/data";
 
@@ -49,63 +51,50 @@ export function LocationManager({ eventId, locations }: Props) {
   }
 
   return (
-    <Card>
-      <CardHeader className="space-y-1.5">
-        <CardTitle>
-          <h2 className="text-lg font-semibold">Locations</h2>
-        </CardTitle>
-        <CardDescription>
-          Tables or rooms where meetings happen. Each location hosts one meeting per slot; accepted meetings get a free
-          location automatically.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <form onSubmit={add} className="flex flex-wrap items-end gap-2">
-          <div className="grid min-w-48 flex-1 gap-1.5">
-            <Label htmlFor={`${id}-name`}>New location name</Label>
-            <Input
-              id={`${id}-name`}
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value);
-                setError(null);
-              }}
-              placeholder="e.g. Table 6 or Meeting Room A"
-              maxLength={LOCATION_NAME_MAX}
-              aria-invalid={error ? true : undefined}
-              aria-describedby={error ? `${id}-error` : undefined}
-              required
-            />
-          </div>
-          <Button type="submit" disabled={pending || name.trim() === ""}>
-            <Plus aria-hidden="true" />
-            {pending ? "Adding…" : "Add location"}
-          </Button>
-        </form>
-        <div aria-live="polite">
-          {error && (
-            <p id={`${id}-error`} className="text-sm text-destructive">
-              {error}
-            </p>
-          )}
-        </div>
-
-        {locations.length === 0 ? (
-          <EmptyState
-            icon={MapPin}
-            headingLevel="h3"
-            title="No locations yet"
-            description="Add the tables or rooms where attendees meet. Meetings can only be accepted when a location is free."
+    <Section
+      title="Locations"
+      description="Tables or rooms where meetings happen. Each location hosts one meeting per slot; accepted meetings get a free location automatically."
+      contentClassName="space-y-4"
+    >
+      <form onSubmit={add} className="flex flex-wrap items-end gap-2">
+        <Field
+          id={`${id}-name`}
+          label="New location name"
+          error={error}
+          className="min-w-48 flex-1"
+        >
+          <Input
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value);
+              setError(null);
+            }}
+            placeholder="e.g. Table 6 or Meeting Room A"
+            maxLength={LOCATION_NAME_MAX}
+            required
           />
-        ) : (
-          <ul className="divide-y rounded-lg border">
-            {locations.map((l) => (
-              <LocationRow key={l.id} location={l} />
-            ))}
-          </ul>
-        )}
-      </CardContent>
-    </Card>
+        </Field>
+        <Button type="submit" disabled={pending || name.trim() === ""}>
+          <Plus aria-hidden="true" />
+          {pending ? ACTIONS.adding : "Add location"}
+        </Button>
+      </form>
+
+      {locations.length === 0 ? (
+        <EmptyState
+          icon={MapPin}
+          headingLevel="h3"
+          title="No locations yet"
+          description="Add the tables or rooms where attendees meet. Meetings can only be accepted when a location is free."
+        />
+      ) : (
+        <ul className="divide-y rounded-lg border">
+          {locations.map((l) => (
+            <LocationRow key={l.id} location={l} />
+          ))}
+        </ul>
+      )}
+    </Section>
   );
 }
 
@@ -113,7 +102,6 @@ function LocationRow({ location: l }: { location: ScheduleLocation }) {
   const id = useId();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(l.name);
-  const [confirming, setConfirming] = useState(false);
   const [pending, startTransition] = useTransition();
 
   const run = (action: () => Promise<ActionResult>, after?: () => void) =>
@@ -134,23 +122,31 @@ function LocationRow({ location: l }: { location: ScheduleLocation }) {
             );
           }}
         >
-          <div className="grid min-w-48 flex-1 gap-1.5">
-            <Label htmlFor={`${id}-rename`}>Name</Label>
-            <Input id={`${id}-rename`} value={name} onChange={(e) => setName(e.target.value)} maxLength={LOCATION_NAME_MAX} required />
-          </div>
-          <Button type="submit" size="sm" disabled={pending || name.trim() === ""}>
-            Save
+          <Field id={`${id}-rename`} label="Name" className="min-w-48 flex-1">
+            <Input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              maxLength={LOCATION_NAME_MAX}
+              required
+            />
+          </Field>
+          <Button
+            type="submit"
+            size="sm"
+            disabled={pending || name.trim() === ""}
+          >
+            {ACTIONS.save}
           </Button>
           <Button
             type="button"
             size="sm"
-            variant="ghost"
+            variant="outline"
             onClick={() => {
               setName(l.name);
               setEditing(false);
             }}
           >
-            Cancel
+            {ACTIONS.cancel}
           </Button>
         </form>
       </li>
@@ -163,50 +159,56 @@ function LocationRow({ location: l }: { location: ScheduleLocation }) {
         <p className="font-medium">{l.name}</p>
         <div className="flex flex-wrap gap-1.5">
           {!l.active && <Badge variant="secondary">Inactive</Badge>}
-          {l.reservedGroupName && <Badge variant="outline">Reserved: {l.reservedGroupName}</Badge>}
+          {l.reservedGroupName && (
+            <Badge variant="outline">Reserved: {l.reservedGroupName}</Badge>
+          )}
           <Badge variant="outline">
-            {l.scheduledMeetings} {l.scheduledMeetings === 1 ? "meeting" : "meetings"} booked
+            {l.scheduledMeetings}{" "}
+            {l.scheduledMeetings === 1 ? "meeting" : "meetings"} booked
           </Badge>
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" size="sm" onClick={() => setEditing(true)} aria-label={`Rename ${l.name}`}>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setEditing(true)}
+          aria-label={`Rename ${l.name}`}
+        >
           <Pencil aria-hidden="true" />
-          Rename
+          {ACTIONS.rename}
         </Button>
         <Button
           variant="outline"
           size="sm"
           disabled={pending}
-          onClick={() => run(() => setLocationActive({ id: l.id, active: !l.active }))}
+          onClick={() =>
+            run(() => setLocationActive({ id: l.id, active: !l.active }))
+          }
         >
           {l.active ? "Deactivate" : "Activate"}
         </Button>
-        {confirming ? (
-          <>
-            <Button
-              variant="destructive"
-              size="sm"
-              disabled={pending}
-              onClick={() =>
-                startTransition(async () => {
-                  report(await deleteLocation({ id: l.id }));
-                  setConfirming(false);
-                })
-              }
-            >
-              {pending ? "Deleting…" : "Confirm delete"}
+        <ConfirmDialog
+          title={`Delete ${l.name}?`}
+          description="This cannot be undone. A location with booked meetings cannot be deleted; deactivate it instead."
+          confirmLabel={ACTIONS.delete}
+          pendingLabel={ACTIONS.deleting}
+          pending={pending}
+          onConfirm={() =>
+            new Promise<void>((resolve) => {
+              startTransition(async () => {
+                report(await deleteLocation({ id: l.id }));
+                resolve();
+              });
+            })
+          }
+          trigger={
+            <Button variant="ghost" size="sm" aria-label={`Delete ${l.name}`}>
+              <Trash2 aria-hidden="true" />
+              {ACTIONS.delete}
             </Button>
-            <Button variant="ghost" size="sm" onClick={() => setConfirming(false)} disabled={pending}>
-              Keep
-            </Button>
-          </>
-        ) : (
-          <Button variant="ghost" size="sm" onClick={() => setConfirming(true)} aria-label={`Delete ${l.name}`}>
-            <Trash2 aria-hidden="true" />
-            Delete
-          </Button>
-        )}
+          }
+        />
       </div>
     </li>
   );

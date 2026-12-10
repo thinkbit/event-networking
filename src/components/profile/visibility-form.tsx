@@ -3,7 +3,8 @@
 import { useActionState, useState } from "react";
 
 import { saveVisibility, type VisibilityFormState } from "@/app/(app)/profile/actions";
-import { Button } from "@/components/ui/button";
+import { FormActions, FormMessage, SubmitButton } from "@/components/forms/form";
+import { ACTIONS } from "@/config/copy";
 import { VISIBILITY_OPTIONS } from "@/lib/domain/directory";
 import type { Visibility } from "@/lib/supabase/types";
 
@@ -39,15 +40,12 @@ export function VisibilityForm({ attendeeId, initial }: { attendeeId: string; in
           </label>
         ))}
       </fieldset>
-      <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={pending}>
-          {pending ? "Saving…" : "Save visibility"}
-        </Button>
-        <div aria-live="polite" className="text-sm">
-          {state.ok && !pending && <span className="text-brand">Visibility saved.</span>}
-          {state.error && <span className="text-destructive">{state.error}</span>}
-        </div>
-      </div>
+      <FormActions>
+        <SubmitButton pending={pending} pendingLabel={ACTIONS.saving}>
+          Save visibility
+        </SubmitButton>
+        <FormMessage error={state.error} success={state.ok && !pending ? "Visibility saved." : null} />
+      </FormActions>
     </form>
   );
 }

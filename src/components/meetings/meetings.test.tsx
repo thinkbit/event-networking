@@ -6,7 +6,7 @@ import { ExportPanel } from "./export-panel";
 import { MeetingsFilters } from "./meetings-filters";
 import { MeetingsTable } from "./meetings-table";
 import { OutcomeButtons } from "./outcome-buttons";
-import { Pagination } from "./pagination";
+import { MeetingsPagination } from "./meetings-pagination";
 
 const EVENT = "e0000000-0000-4000-8000-000000000001";
 const LOC = "91000000-0000-4000-8000-000000000001";
@@ -109,10 +109,10 @@ describe("MeetingsFilters", () => {
     expect(html).toContain("No-show");
     expect(html).toContain("Table 1");
     expect(html).toContain("Buyer");
-    expect(html).not.toContain(">Clear<");
+    expect(html).not.toContain(">Clear filters<");
   });
 
-  it("keeps the chosen filters selected and offers Clear", () => {
+  it("keeps the chosen filters selected and offers Clear filters", () => {
     const html = renderToStaticMarkup(
       <MeetingsFilters
         eventId={EVENT}
@@ -124,7 +124,7 @@ describe("MeetingsFilters", () => {
     expect(html).toMatch(/<option value="2026-12-10" selected/);
     expect(html).toMatch(/<option value="held" selected/);
     expect(html).toMatch(new RegExp(`<option value="${LOC}" selected`));
-    expect(html).toContain(">Clear<");
+    expect(html).toContain(">Clear filters<");
   });
 });
 
@@ -160,11 +160,11 @@ describe("ExportPanel", () => {
   });
 });
 
-describe("Pagination", () => {
+describe("MeetingsPagination", () => {
   const filters = { day: "2026-12-10", status: null, location: null, group: null, page: 2 } as const;
 
   it("says which meetings are shown and links to the neighbouring pages with the filters", () => {
-    const html = renderToStaticMarkup(<Pagination eventId={EVENT} filters={filters} total={61} />);
+    const html = renderToStaticMarkup(<MeetingsPagination eventId={EVENT} filters={filters} total={61} />);
     expect(html).toContain("Showing 26–50 of 61 meetings");
     expect(html).toContain("Page 2 of 3");
     expect(html).toContain(`href="/organize/meetings?event=${EVENT}&amp;day=2026-12-10"`);
@@ -172,13 +172,13 @@ describe("Pagination", () => {
   });
 
   it("writes the counts with thousands separators", () => {
-    const html = renderToStaticMarkup(<Pagination eventId={EVENT} filters={{ ...filters, page: 41 }} total={2002} />);
+    const html = renderToStaticMarkup(<MeetingsPagination eventId={EVENT} filters={{ ...filters, page: 41 }} total={2002} />);
     expect(html).toContain("Showing 1,001–1,025 of 2,002 meetings");
     expect(html).toContain("Page 41 of 81");
   });
 
   it("shows no page links for a single page", () => {
-    const html = renderToStaticMarkup(<Pagination eventId={EVENT} filters={{ ...filters, page: 1 }} total={1} />);
+    const html = renderToStaticMarkup(<MeetingsPagination eventId={EVENT} filters={{ ...filters, page: 1 }} total={1} />);
     expect(html).toContain("Showing 1–1 of 1 meeting");
     expect(html).not.toContain("Next");
   });

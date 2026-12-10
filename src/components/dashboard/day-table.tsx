@@ -1,4 +1,4 @@
-import { ScrollRegion } from "@/components/scroll-region";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { formatDayLabel, formatPercent, type DashboardFigures } from "@/lib/domain/dashboard";
 import { formatCount } from "@/lib/domain/numbers";
@@ -13,44 +13,42 @@ type DayTableProps = {
 /** The same figures for every event day, side by side. */
 export function DayTable({ total, days, selectedDay }: DayTableProps) {
   const rows = [...days, total];
+  const num = "text-right";
   return (
-    <ScrollRegion label="Dashboard figures by event day">
-      <table className="w-full min-w-[640px] text-sm">
-        <caption className="sr-only">Dashboard figures by event day</caption>
-        <thead className="border-b bg-muted/50 text-left text-xs text-muted-foreground">
-          <tr>
-            <th scope="col" className="px-4 py-3 font-medium">Day</th>
-            <th scope="col" className="px-4 py-3 text-right font-medium">Attendees joined</th>
-            <th scope="col" className="px-4 py-3 text-right font-medium">Profiles completed</th>
-            <th scope="col" className="px-4 py-3 text-right font-medium">Requests sent</th>
-            <th scope="col" className="px-4 py-3 text-right font-medium">Acceptance rate</th>
-            <th scope="col" className="px-4 py-3 text-right font-medium">Meetings booked</th>
-            <th scope="col" className="px-4 py-3 text-right font-medium">Meetings held</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y">
-          {rows.map((row) => {
-            const selected = row.day === selectedDay;
-            return (
-              <tr
-                key={row.day ?? "all"}
-                aria-current={selected ? "true" : undefined}
-                className={cn("tabular-nums", selected && "bg-accent", row.day === null && "font-medium")}
-              >
-                <th scope="row" className="px-4 py-3 text-left font-medium">
-                  {row.day ? formatDayLabel(row.day) : "All days"}
-                </th>
-                <td className="px-4 py-3 text-right">{formatCount(row.attendeesJoined)}</td>
-                <td className="px-4 py-3 text-right">{formatCount(row.profilesCompleted)}</td>
-                <td className="px-4 py-3 text-right">{formatCount(row.requestsSent)}</td>
-                <td className="px-4 py-3 text-right">{formatPercent(row.acceptanceRate)}</td>
-                <td className="px-4 py-3 text-right">{formatCount(row.meetingsBooked)}</td>
-                <td className="px-4 py-3 text-right">{formatCount(row.meetingsHeld)}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </ScrollRegion>
+    <Table label="Dashboard figures by event day" minWidth={640}>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Day</TableHead>
+          <TableHead className={num}>Attendees joined</TableHead>
+          <TableHead className={num}>Profiles completed</TableHead>
+          <TableHead className={num}>Requests sent</TableHead>
+          <TableHead className={num}>Acceptance rate</TableHead>
+          <TableHead className={num}>Meetings booked</TableHead>
+          <TableHead className={num}>Meetings held</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map((row) => {
+          const selected = row.day === selectedDay;
+          return (
+            <TableRow
+              key={row.day ?? "all"}
+              aria-current={selected ? "true" : undefined}
+              className={cn("tabular-nums", selected && "bg-accent", row.day === null && "font-medium")}
+            >
+              <TableHead scope="row" className="text-left">
+                {row.day ? formatDayLabel(row.day) : "All days"}
+              </TableHead>
+              <TableCell className={num}>{formatCount(row.attendeesJoined)}</TableCell>
+              <TableCell className={num}>{formatCount(row.profilesCompleted)}</TableCell>
+              <TableCell className={num}>{formatCount(row.requestsSent)}</TableCell>
+              <TableCell className={num}>{formatPercent(row.acceptanceRate)}</TableCell>
+              <TableCell className={num}>{formatCount(row.meetingsBooked)}</TableCell>
+              <TableCell className={num}>{formatCount(row.meetingsHeld)}</TableCell>
+            </TableRow>
+          );
+        })}
+      </TableBody>
+    </Table>
   );
 }

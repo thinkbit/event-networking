@@ -15,11 +15,12 @@ import {
   type ActionResult,
 } from "@/app/(app)/organize/interests/actions";
 import { EmptyState } from "@/components/empty-state";
+import { Field } from "@/components/forms/form";
+import { ACTIONS } from "@/config/copy";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { TAG_NAME_MAX } from "@/lib/domain/tags";
 import type { CategoryView, TagView } from "@/lib/interests/tags";
 
@@ -261,10 +262,10 @@ function EditableName({
         className="h-8 w-48 font-normal"
       />
       <Button type="submit" size="sm" disabled={pending}>
-        Save
+        {ACTIONS.save}
       </Button>
-      <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
-        Cancel
+      <Button type="button" size="sm" variant="outline" onClick={() => setEditing(false)}>
+        {ACTIONS.cancel}
       </Button>
     </form>
   );
@@ -293,17 +294,9 @@ function AddNameForm({
         run(() => onSubmit(value), () => setValue(""));
       }}
     >
-      <div className="grid min-w-0 flex-1 gap-1.5">
-        <Label htmlFor={id}>{label}</Label>
-        <Input
-          id={id}
-          value={value}
-          placeholder={placeholder}
-          maxLength={TAG_NAME_MAX}
-          required
-          onChange={(e) => setValue(e.target.value)}
-        />
-      </div>
+      <Field id={id} label={label} className="min-w-0 flex-1">
+        <Input value={value} placeholder={placeholder} maxLength={TAG_NAME_MAX} required onChange={(e) => setValue(e.target.value)} />
+      </Field>
       <Button type="submit" variant="secondary" disabled={pending || value.trim() === ""}>
         <Plus aria-hidden="true" />
         {submitLabel}

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { ScrollRegion } from "@/components/scroll-region";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { LEAD_MET_VIA_LABEL, type Lead } from "@/lib/domain/leads";
 
 type LeadsTableProps = {
@@ -17,34 +17,31 @@ type LeadsTableProps = {
  */
 export function LeadsTable({ rows, label, noteColumn }: LeadsTableProps) {
   return (
-    <ScrollRegion label={label}>
-      <table className="w-full min-w-[720px] text-sm">
-        <caption className="sr-only">{label}</caption>
-        <thead className="border-b bg-muted/50 text-left text-xs text-muted-foreground">
-          <tr>
-            <th scope="col" className="px-4 py-3 font-medium">Name</th>
-            <th scope="col" className="px-4 py-3 font-medium">Job title</th>
-            <th scope="col" className="px-4 py-3 font-medium">Company</th>
-            <th scope="col" className="px-4 py-3 font-medium">How met</th>
-            <th scope="col" className="px-4 py-3 font-medium">Shared note</th>
-            {noteColumn && <th scope="col" className="px-4 py-3 font-medium">{noteColumn.header}</th>}
-          </tr>
-        </thead>
-        <tbody className="divide-y">
-          {rows.map((lead) => (
-            <tr key={lead.id} className="align-top">
-              <th scope="row" className="px-4 py-3 text-left font-medium">{lead.name}</th>
-              <td className="px-4 py-3">{lead.jobTitle || <span className="text-muted-foreground">Not given</span>}</td>
-              <td className="px-4 py-3">{lead.company || <span className="text-muted-foreground">Not given</span>}</td>
-              <td className="px-4 py-3">{LEAD_MET_VIA_LABEL[lead.metVia]}</td>
-              <td className="max-w-xs px-4 py-3 break-words whitespace-pre-wrap">
-                {lead.sharedNote ?? <span className="text-muted-foreground">No note shared</span>}
-              </td>
-              {noteColumn && <td className="max-w-xs px-4 py-3">{noteColumn.cell(lead)}</td>}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </ScrollRegion>
+    <Table label={label} minWidth={720}>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Name</TableHead>
+          <TableHead>Job title</TableHead>
+          <TableHead>Company</TableHead>
+          <TableHead>How met</TableHead>
+          <TableHead>Shared note</TableHead>
+          {noteColumn && <TableHead>{noteColumn.header}</TableHead>}
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map((lead) => (
+          <TableRow key={lead.id} className="align-top">
+            <TableCell className="font-medium">{lead.name}</TableCell>
+            <TableCell>{lead.jobTitle || <span className="text-muted-foreground">Not given</span>}</TableCell>
+            <TableCell>{lead.company || <span className="text-muted-foreground">Not given</span>}</TableCell>
+            <TableCell>{LEAD_MET_VIA_LABEL[lead.metVia]}</TableCell>
+            <TableCell className="max-w-xs break-words whitespace-pre-wrap">
+              {lead.sharedNote ?? <span className="text-muted-foreground">No note shared</span>}
+            </TableCell>
+            {noteColumn && <TableCell className="max-w-xs">{noteColumn.cell(lead)}</TableCell>}
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
   );
 }

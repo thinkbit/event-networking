@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, Contact, SearchX, TriangleAlert } from "lucide-react";
+import { Contact, SearchX, TriangleAlert } from "lucide-react";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 
@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/empty-state";
 import { LeadExportForm } from "@/components/leads/lead-export-form";
 import { LeadsPagination } from "@/components/leads/leads-pagination";
 import { LeadsTable } from "@/components/leads/leads-table";
+import { Page, PageHeader } from "@/components/page/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { requireOrganizer } from "@/lib/auth/session";
@@ -51,47 +52,43 @@ export default async function SponsorLeadReportPage({ params, searchParams }: Pa
   const backHref = `/organize/leads?event=${event.id}`;
 
   return (
-    <div className="space-y-6">
-      <Button asChild variant="ghost" size="sm" className="-ml-2">
-        <Link href={backHref}>
-          <ArrowLeft aria-hidden="true" />
-          All sponsors
-        </Link>
-      </Button>
-
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Leads of {title}</h1>
-          <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-            {summary && <Badge variant="secondary">{summary.groupName}</Badge>}
+    <Page>
+      <PageHeader
+        title={`Leads of ${title}`}
+        breadcrumbs={[{ label: "Sponsor leads", href: backHref }, { label: title }]}
+        badges={summary && <Badge variant="secondary">{summary.groupName}</Badge>}
+        description={
+          <>
             <span>
               {summary?.company?.trim() ? `${summary.name} · ` : ""}
               {event.name}
             </span>
-          </p>
-          {summary && (
-            <p className="text-sm text-muted-foreground">
-              {formatCount(summary.leads)} {summary.leads === 1 ? "lead" : "leads"}: {formatCount(summary.scanned)}{" "}
-              scanned, {formatCount(summary.met)} met in a held meeting, {formatCount(summary.sharedNotes)} shared{" "}
-              {summary.sharedNotes === 1 ? "note" : "notes"}.
-            </p>
-          )}
-        </div>
-        {canExport && (
-          <div className="space-y-1">
-            <LeadExportForm
-              action="/organize/leads/export"
-              eventId={event.id}
-              sponsorId={sponsorId}
-              label={`Download CSV of the leads of ${title}`}
-              describedBy="lead-export-help"
-            />
-            <p id="lead-export-help" className="max-w-56 text-xs text-muted-foreground">
-              Name, job title, company, how met and shared notes. No email. The download is recorded in the audit log.
-            </p>
-          </div>
-        )}
-      </div>
+            {summary && (
+              <span className="mt-1 block">
+                {formatCount(summary.leads)} {summary.leads === 1 ? "lead" : "leads"}: {formatCount(summary.scanned)}{" "}
+                scanned, {formatCount(summary.met)} met in a held meeting, {formatCount(summary.sharedNotes)} shared{" "}
+                {summary.sharedNotes === 1 ? "note" : "notes"}.
+              </span>
+            )}
+          </>
+        }
+        actions={
+          canExport ? (
+            <div className="space-y-1">
+              <LeadExportForm
+                action="/organize/leads/export"
+                eventId={event.id}
+                sponsorId={sponsorId}
+                label={`Download CSV of the leads of ${title}`}
+                describedBy="lead-export-help"
+              />
+              <p id="lead-export-help" className="max-w-56 text-xs text-muted-foreground">
+                Name, job title, company, how met and shared notes. No email. The download is recorded in the audit log.
+              </p>
+            </div>
+          ) : undefined
+        }
+      />
 
       {!canExport && (
         <p className="text-sm text-muted-foreground">
@@ -133,6 +130,6 @@ export default async function SponsorLeadReportPage({ params, searchParams }: Pa
           <LeadsPagination page={page} total={list.total} hrefFor={(p) => leadsHref(event.id, sponsorId, p)} />
         </div>
       )}
-    </div>
+    </Page>
   );
 }
