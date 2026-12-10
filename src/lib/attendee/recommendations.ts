@@ -38,7 +38,10 @@ const LOAD_ERROR = "Could not load your recommendations.";
 
 /** The caller, their group rules and the tag names of the event, all read under RLS. */
 async function loadContext(input: { eventId: string; attendeeId: string }) {
-  const { eventId } = recommendationParamsSchema.pick({ eventId: true }).parse({ eventId: input.eventId });
+  // safeParse, not parse: a ZodError message would repeat the rejected value in an error page.
+  const params = recommendationParamsSchema.pick({ eventId: true }).safeParse({ eventId: input.eventId });
+  if (!params.success) throw new Error(LOAD_ERROR);
+  const { eventId } = params.data;
   const supabase = await createClient();
 
   // The caller's own entry comes from attendee_directory (always visible to themself); the database
