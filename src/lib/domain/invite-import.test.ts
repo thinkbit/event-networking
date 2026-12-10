@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildImportReport,
   csvSafeText,
+  describeImportRow,
   looksLikeFormula,
   countInvites,
   filterInvites,
@@ -97,7 +98,7 @@ describe("buildImportReport", () => {
       [8, "invalid"],
     ]);
     expect(rows[2].message).toMatch(/earlier row/);
-    expect(rows[3].message).toMatch(/Already/);
+    expect(rows[3].message).toMatch(/already on the event/);
   });
 
   it("adds nobody when every email is already in the event (same file twice)", () => {
@@ -175,10 +176,10 @@ describe("CSV rows: blank, malformed, duplicate (NET-01-3)", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.report.rows.map((r) => [r.line, r.status, r.message])).toEqual([
-      [2, "invalid_email", "Email is missing."],
-      [3, "invalid", "Company has characters that are not allowed."],
-      [4, "invalid", "Name must be at most 200 characters."],
-      [5, "invalid", "Company must be at most 200 characters."],
+      [2, "invalid_email", "email is missing"],
+      [3, "invalid", "company has characters that are not allowed"],
+      [4, "invalid", "name must be at most 200 characters"],
+      [5, "invalid", "company must be at most 200 characters"],
     ]);
     expect(result.report.toAdd).toEqual([]);
   });
@@ -222,8 +223,8 @@ describe("formula cells (CSV injection)", () => {
   it("refuses emails that start like a formula", () => {
     const result = buildImportReport("name,email\nSample X,=cmd@example.com\nSample Y,+y@example.com", { groups, existingEmails: [] });
     expect(result.ok && result.report.rows.map((r) => [r.status, r.message])).toEqual([
-      ["invalid_email", "Email cannot start with =, +, - or @."],
-      ["invalid_email", "Email cannot start with =, +, - or @."],
+      ["invalid_email", "email cannot start with =, +, - or @"],
+      ["invalid_email", "email cannot start with =, +, - or @"],
     ]);
   });
 
@@ -232,5 +233,41 @@ describe("formula cells (CSV injection)", () => {
     expect(csvSafeText("\tx")).toBe("'\tx");
     expect(csvSafeText("Sample")).toBe("Sample");
     expect(looksLikeFormula("a=b")).toBe(false);
+  });
+});
+
+describe("describeImportRow (plain words, names the row)", () => {
+  const ctx = { groups, existingEmails: ["taken@example.com"] };
+  const csv = [
+    "name,email,company,group",
+    "Sample A,a@example.com,,",
+    "Sample B,,,",
+    "Sample C,not-an-email,,",
+    ",d@example.com,,",
+    "Sample E,e@example.com,,Investor",
+    "Sample F,taken@example.com,,",
+    "Sample G,a@example.com,,",
+  ].join("\n");
+
+  it('says "Row 3: email is missing" and names every other problem the same way', () => {
+    const result = buildImportReport(csv, ctx);
+    expect(result.ok && result.report.rows.filter((r) => r.status !== "add").map(describeImportRow)).toEqual([
+      "Row 3: email is missing",
+      "Row 4: email is not valid",
+      "Row 5: name is missing",
+      'Row 6: no attendee group called "Investor" in this event',
+      "Row 7: this email is already on the event's list",
+      "Row 8: this email repeats an earlier row in the file",
+    ]);
+  });
+
+  it("uses the real file line when blank lines and multi-line cells come before the row", () => {
+    const text = 'name,email,notes\n\nSample M,m@example.com,"two\nlines"\nSample Late,\n';
+    const result = buildImportReport(text, ctx);
+    expect(result.ok && result.report.rows.filter((r) => r.status !== "add").map(describeImportRow)).toEqual(["Row 5: email is missing"]);
+  });
+
+  it("falls back to a generic sentence when no message is set", () => {
+    expect(describeImportRow({ line: 9 })).toBe("Row 9: this row cannot be added");
   });
 });

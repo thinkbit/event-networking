@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { Check, Copy, RefreshCw } from "lucide-react";
 
 import { regenerateJoinCode, type JoinCodeState } from "@/app/(app)/organize/attendees/actions";
+import { ConfirmAction } from "@/components/events/confirm-action";
 import { Button } from "@/components/ui/button";
 import type { EventStatus, JoinMode } from "@/lib/supabase/types";
 
@@ -23,6 +24,7 @@ const initialState: JoinCodeState = {};
 export function JoinCodeCard({ eventId, eventName, joinCode, joinMode, status, canRegenerate }: JoinCodeCardProps) {
   const [state, formAction, pending] = useActionState(regenerateJoinCode, initialState);
   const [copied, setCopied] = useState<"code" | "link" | null>(null);
+  const [copyFailed, setCopyFailed] = useState(false);
   const code = state.code ?? joinCode;
   const path = `/join/${code}`;
 
@@ -30,30 +32,33 @@ export function JoinCodeCard({ eventId, eventName, joinCode, joinMode, status, c
     const value = kind === "code" ? code : `${window.location.origin}${path}`;
     try {
       await navigator.clipboard.writeText(value);
+      setCopyFailed(false);
       setCopied(kind);
       setTimeout(() => setCopied(null), 2000);
     } catch {
       setCopied(null);
+      setCopyFailed(true);
     }
   }
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <p className="font-mono text-2xl font-semibold tracking-[0.2em]" aria-label={`Join code ${code.split("").join(" ")}`}>
-          {code}
+        <p className="font-mono text-2xl font-semibold tracking-[0.2em]">
+          <span className="sr-only">Join code: {code.split("").join(" ")}</span>
+          <span aria-hidden="true">{code}</span>
         </p>
-        <Button type="button" variant="outline" size="sm" onClick={() => copy("code")} aria-label="Copy join code">
+        <Button type="button" variant="outline" size="sm" onClick={() => copy("code")}>
           {copied === "code" ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-          <span>{copied === "code" ? "Copied" : "Copy"}</span>
+          {copied === "code" ? "Copied" : "Copy code"}
         </Button>
       </div>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="text-muted-foreground">Invite link:</span>
         <code className="rounded bg-muted px-1.5 py-0.5 text-xs break-all">{path}</code>
-        <Button type="button" variant="ghost" size="sm" onClick={() => copy("link")} aria-label="Copy invite link">
+        <Button type="button" variant="outline" size="sm" onClick={() => copy("link")}>
           {copied === "link" ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-          <span className="hidden sm:inline">{copied === "link" ? "Copied" : "Copy link"}</span>
+          {copied === "link" ? "Copied" : "Copy link"}
         </Button>
       </div>
       <p className="text-sm text-muted-foreground">
@@ -66,22 +71,29 @@ export function JoinCodeCard({ eventId, eventName, joinCode, joinMode, status, c
       <p role="status" aria-live="polite" className="sr-only">
         {copied ? `${copied === "code" ? "Join code" : "Invite link"} copied` : ""}
       </p>
+      {copyFailed && (
+        <p role="alert" className="text-sm text-destructive">
+          Could not copy automatically. Select the code and copy it by hand.
+        </p>
+      )}
 
       {canRegenerate && (
-        <form
-          action={formAction}
-          onSubmit={(e) => {
-            if (!window.confirm(`Make a new join code for "${eventName}"? The current code and invite links stop working.`)) {
-              e.preventDefault();
+        <div className="space-y-2">
+          <ConfirmAction
+            action={formAction}
+            fields={<input type="hidden" name="eventId" value={eventId} />}
+            trigger={
+              <>
+                <RefreshCw aria-hidden="true" className={pending ? "animate-spin" : undefined} />
+                {pending ? "Regenerating…" : "Regenerate code"}
+              </>
             }
-          }}
-          className="space-y-2"
-        >
-          <input type="hidden" name="eventId" value={eventId} />
-          <Button type="submit" variant="outline" size="sm" disabled={pending}>
-            <RefreshCw aria-hidden="true" className={pending ? "animate-spin" : undefined} />
-            {pending ? "Regenerating…" : "Regenerate code"}
-          </Button>
+            triggerProps={{ variant: "outline", size: "sm", disabled: pending }}
+            title="Make a new join code?"
+            description={`"${eventName}" gets a new code. The current code and every invite link already sent stop working.`}
+            confirmLabel="Make new code"
+            confirmVariant="destructive"
+          />
           {state.ok && (
             <p role="status" className="text-sm text-muted-foreground">
               New code ready. The old code no longer works.
@@ -92,7 +104,7 @@ export function JoinCodeCard({ eventId, eventName, joinCode, joinMode, status, c
               {state.error}
             </p>
           )}
-        </form>
+        </div>
       )}
     </div>
   );
