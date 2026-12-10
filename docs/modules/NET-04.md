@@ -149,11 +149,14 @@ Migration `20261210151640_unskip_recommendation.sql` replaces `networking.set_re
 | `src/lib/organizer/matchmaking.test.ts` | the preview loader (preview functions with the attendee id, weights, pins first, bad ids, fixed errors), owner/admin vs staff, directory reads without email, LIKE escaping |
 | `src/app/(app)/organize/matchmaking/actions.test.ts` | session first, bad input never queries, staff answered "only owners and admins", duplicate and foreign-key pins, unpin deleting nothing, no database text |
 | `src/app/(app)/organize/matchmaking/pages.test.tsx` | owner sees the controls; staff sees values and pins but no controls and still has the preview; preview for any organizer; empty and error states; no echo of the search term |
-| `src/components/matchmaking/matchmaking.test.tsx` | Featured label, labelled fields, 44 px buttons, staff markup |
+| `src/components/matchmaking/matchmaking.test.tsx` | Featured label, labelled fields with hints, staff markup |
 | `supabase/tests/matchmaking_controls.test.sql` (72 checks) | RLS of both tables for owner, admin, staff, attendee, other organization, platform admin and anon; limits (0-5, no update of a pin, foreign keys); `featured_people()` (group, joined, hidden, blocked, saved, group rules, tag ids); preview functions (staff yes, attendee/other org/platform admin NW003, NW005, ignores blocks, saves and skips); the refactored `recommendation_candidates()` is unchanged; privileges and `search_path` |
-| `e2e/matchmaking-controls.spec.ts` | Playwright at 375 px and 1440 px: weights saved and refused, pin, preview with Featured, the attendee sees Featured, staff cannot edit, attendees are turned away, axe on both screens, keyboard order (needs the local stack) |
+| `e2e/matchmaking-controls.spec.ts` | Playwright at 375 px and 1440 px: weights saved and refused, pin and remove, preview with Featured, the attendee sees Featured, staff cannot edit, attendees are turned away, axe on both screens, keyboard order (needs the local stack) |
 
 ### Known limits
 - The "Person to feature" list shows the first 500 attendees by name (the page says when it is cut); a name search for pins would remove the limit.
 - Pins and weights are not written to the audit log.
 
+
+### UI conventions
+The screens follow `UI.md` (merged from NET-UI while this stage was open): `Page` / `PageHeader` (the preview has the breadcrumb Matchmaking › Preview recommendations), `Section`, `Field`, `NativeSelect`, `SubmitButton` / `FormMessage` (weights and pin forms answer inline; removing a pin answers with a toast), `ItemList`, `ErrorBlock`, `RouteError` and `PageSkeleton`. Action words come from `ACTIONS` ("Remove", "Search"); "Restore defaults" puts 2 / 4 / 1 back. The preview page is also in `e2e/ui-consistency.spec.ts`.
