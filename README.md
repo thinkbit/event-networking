@@ -54,6 +54,24 @@ For organizers (any org role). Details, tests and checks: `docs/modules/NET-08.m
 - **No-shows**: owners, admins and staff mark a meeting *Held* or *No-show* in the table (`mark_meeting_outcome()`, each change is audited; corrections between the two are allowed, cancelled meetings cannot be marked). Only *Held* counts in the dashboard figure "Meetings held"; a no-show stays in "Meetings booked" and shows as its status in the table.
 - **Exports** (owners and admins only): CSV for attendees, meetings and feedback, streamed in pages of 1,000 rows. Each export writes one audit row and the files never contain messages, notes or badge codes. Cells that start with `=`, `+`, `-` or `@` are neutralized.
 
+## UI consistency (NET-UI)
+
+Every page uses the same layout, list, form, empty/loading/error and button patterns, the ThinkBIT brand colours come only from the theme tokens in `src/app/globals.css`, and dark mode works everywhere (theme toggle in the header: Light, Dark, System). The patterns and the component to use for each are in [`UI.md`](UI.md); read it before building or changing a page. `src/lib/ui-guard.test.ts` (part of `npm test`) fails on hard-coded colours, off-list button wording and hand-built tables, selects or page titles.
+
+Check every page with axe at 375 px and 1440 px, light and dark (needs the local stack; axe-core is MPL-2.0, so it is not a dependency, see `e2e/a11y.spec.ts`):
+
+```bash
+AXE_CORE_PATH=/path/to/axe.min.js npm run test:e2e -- e2e/ui-consistency.spec.ts
+```
+
+Before and after (1440 px, fake seed data). The last column is the same page in dark mode.
+
+| Page | Before | After | After, dark |
+| --- | --- | --- | --- |
+| Slots & locations (`/organize/schedule`) | ![Slots and locations before](docs/screenshots/schedule-before.png) | ![Slots and locations after](docs/screenshots/schedule-after.png) | ![Slots and locations after, dark](docs/screenshots/schedule-after-dark.png) |
+| Meetings (`/organize/meetings`) | ![Meetings before](docs/screenshots/meetings-before.png) | ![Meetings after](docs/screenshots/meetings-after.png) | ![Meetings after, dark](docs/screenshots/meetings-after-dark.png) |
+| My profile (`/profile`) | ![My profile before](docs/screenshots/profile-before.png) | ![My profile after](docs/screenshots/profile-after.png) | ![My profile after, dark](docs/screenshots/profile-after-dark.png) |
+
 ## Scripts
 
 | Command | Does |
