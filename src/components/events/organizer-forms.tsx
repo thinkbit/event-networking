@@ -10,11 +10,13 @@ import {
   type OrganizerFormState,
   type OrganizerRowState,
 } from "@/app/(app)/organize/events/organizers/actions";
+import { ConfirmAction } from "@/components/events/confirm-action";
 import { NativeSelect } from "@/components/events/native-select";
+import { RequiredMark } from "@/components/events/required-mark";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ORG_ROLE_DESCRIPTION, ORG_ROLE_LABEL } from "@/lib/domain/events";
+import { ORG_ROLE_LABEL } from "@/lib/domain/events";
 import type { OrgRole } from "@/lib/supabase/types";
 
 const emptyForm: OrganizerFormState = {};
@@ -34,7 +36,9 @@ export function AddOrganizerForm({ orgId, roles }: { orgId: string; roles: OrgRo
     <form ref={formRef} action={formAction} className="space-y-4" noValidate>
       <input type="hidden" name="orgId" value={orgId} />
       <div className="space-y-1.5">
-        <Label htmlFor="organizer-email">Email</Label>
+        <Label htmlFor="organizer-email">
+          Email <RequiredMark />
+        </Label>
         <Input
           id="organizer-email"
           name="email"
@@ -55,20 +59,25 @@ export function AddOrganizerForm({ orgId, roles }: { orgId: string; roles: OrgRo
         )}
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="organizer-role">Role</Label>
+        <Label htmlFor="organizer-role">
+          Role <RequiredMark />
+        </Label>
         <NativeSelect
           id="organizer-role"
           name="role"
           defaultValue={roles.includes("staff") ? "staff" : roles[0]}
           aria-invalid={errors.role ? true : undefined}
-          aria-describedby={errors.role ? "organizer-role-error" : undefined}
+          aria-describedby={errors.role ? "organizer-role-error" : "organizer-role-hint"}
         >
           {roles.map((role) => (
             <option key={role} value={role}>
-              {ORG_ROLE_LABEL[role]}: {ORG_ROLE_DESCRIPTION[role]}
+              {ORG_ROLE_LABEL[role]}
             </option>
           ))}
         </NativeSelect>
+        <p id="organizer-role-hint" className="text-xs text-muted-foreground">
+          What each role can do is listed under Roles.
+        </p>
         {errors.role && (
           <p id="organizer-role-error" className="text-sm text-destructive">
             {errors.role}
@@ -132,18 +141,21 @@ export function OrganizerRowActions({
             <span className="sr-only"> for {name}</span>
           </Button>
         </form>
-        <form
+        <ConfirmAction
           action={removeAction}
-          onSubmit={(e) => {
-            if (!window.confirm(`Remove ${name} as an organizer?`)) e.preventDefault();
-          }}
-        >
-          <input type="hidden" name="roleId" value={roleId} />
-          <Button type="submit" variant="ghost" size="sm" disabled={removing} aria-label={`Remove ${name}`}>
-            <Trash2 aria-hidden="true" className="size-4" />
-            <span className="hidden sm:inline">Remove</span>
-          </Button>
-        </form>
+          fields={<input type="hidden" name="roleId" value={roleId} />}
+          trigger={
+            <>
+              <Trash2 aria-hidden="true" className="size-4" />
+              <span className="hidden sm:inline">Remove</span>
+            </>
+          }
+          triggerProps={{ variant: "ghost", size: "sm", disabled: removing, "aria-label": `Remove ${name}` }}
+          title={`Remove ${name}?`}
+          description={`${name} can no longer open this organization's events. You can add them again later.`}
+          confirmLabel="Remove organizer"
+          confirmVariant="destructive"
+        />
       </div>
       {error && (
         <p role="alert" className="text-sm text-destructive">

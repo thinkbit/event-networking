@@ -85,3 +85,53 @@ Creating an organization from the UI, attendee invites / CSV import / join code 
 ### Notes
 - Removed attendees still count as duplicates on import (the unique index covers every status), so re-inviting a removed person needs their row restored, not a new import.
 - Known gaps tracked as issues: a client that calls the `join_event` RPC directly (not through the app) is not counted by the limit (#54), and `add_org_role` answers differently for emails with and without an account (#55).
+
+## Stage 4: Polish (NET-01-4)
+
+A UX and accessibility pass over the whole module at 375 px and 1440 px. No new tables, migrations or RLS changes.
+
+### What changed
+| Area | Before | Now |
+|---|---|---|
+| Import report | A three-column table that made the page scroll sideways at 375 px (415 px wide); problems like "Email is missing." in a separate column | A list: "Row 4: email is missing" plus a label (Invalid email, Duplicate, ...) and the name and email. Row numbers are file lines, so they match a spreadsheet (header = row 1). `describeImportRow()` builds the sentence; the messages in `invite-import.ts` are lower-case fragments written to follow "Row N: " |
+| Focus after an action | Fell to the page body after "Check file", "Add N invites" and a failed save | Moves to the "Validation report" heading, to the result message, to the file field after a file error, and to the error summary of the event form |
+| Event form | Errors only next to the fields, a screen-reader-only "Check the highlighted fields." | A visible summary ("3 things need fixing...") whose links focus each field, "*" on required fields with a note, field errors unchanged |
+| Confirm steps | `window.confirm` (close event, regenerate code, remove organizer) | One `ConfirmAction` dialog (`src/components/events/confirm-action.tsx`): focus goes into it, Escape or Cancel puts focus back on the button, nothing is submitted until confirm |
+| Join code card | "Copy invite link" button whose visible text was "Copy link" (axe serious `label-content-name-mismatch`), `aria-label` on a plain `<p>` | Visible, matching button text ("Copy code", "Copy link"), the code spelled out for screen readers, a message when copying fails |
+| Invite list | Rows were `display: grid` on a table (loses table semantics on some screen readers), 5 columns | A real table at every width: Name and Status at 375 px (email, company and group under the name), all columns from 768 px; names are row headers |
+| Organizer role picker | Option text held each role's whole description (clipped on a phone) | Role names only, with a hint pointing to the Roles list |
+| Dates | "Dec 10, 2026"; no times anywhere | Day first: "10 – 11 Dec 2026"; times as "10 Dec 2026, 9:00 AM" in the event's time zone: the event page shows when it was created, the invite list when each person joined |
+
+### Rules and code
+- `src/lib/format.ts` (added, nothing existing changed): `formatEventDay`, `formatEventDayRange`, `formatEventDateTime(instant, timeZone)`. The time is built from `Intl` parts so it never holds a narrow no-break space. `formatEventDates()` is unchanged because the attendee pages of other modules still use it.
+- `loadInvites()` also returns `joinedAt`; `InviteListItem.joinedAt` is optional.
+- New shared building blocks: `ConfirmAction` and `RequiredMark` (`src/components/events/`).
+
+### Tests
+- Unit: `src/lib/format.test.ts` (day ranges, times in Asia/Manila and America/Los_Angeles, midnight and noon, bad input), `src/lib/domain/invite-import.test.ts` (`describeImportRow`: "Row 3: email is missing", real file lines after blank lines and multi-line cells), `src/components/events/events-polish.test.tsx` (labels tied to every field, required marks, copy buttons, no `aria-label` on plain text, problem list is a list and not a table).
+- End-to-end: `e2e/events-accessibility.spec.ts` (local stack, both viewports): axe on the events list, new event form (also with errors), event page, organizers, invite list (three states) and import report; no sideways scroll and no clipped controls on the form, event page, invite list and report; import by keyboard only (focus ring visible, focus lands on the report and on the result); dates and times in the event time zone; copy buttons and the regenerate dialog by keyboard.
+
+### Checked by hand
+Rendered every page of the module at 375 px and 1440 px with a stub of the Supabase API (fake data), ran axe 4.14 (wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa, best-practice) on each: 0 violations after the fixes (before: 1 serious on the join code card, plus sideways scrolling and lost focus in the import report).
+
+## Stage 5: Stretch (NET-01-5)
+
+### Screen
+- **Duplicate event** (`/organize/events/[id]/duplicate`, linked from the event page for owners and admins): name of the new event (prefilled "<name> (copy)"), start and end dates (blank; typing a start date fills the end date with the original length), a live note on where the meeting windows land, and lists of what is copied and what is not. Staff who open the URL see the lists and a note instead of the form. After saving, the copy's event page says it was duplicated, and how many meeting windows were outside the new dates, if any.
+
+### Rules
+- Owners and admins of the source event's org only (`canEditEvents`). `duplicateEvent` (`src/app/(app)/organize/events/duplicate-actions.ts`) returns `status: 403` with no database call for staff, other orgs and unknown ids; a database NW003 or NW005 also maps to 403.
+- Name and dates are validated with zod on the server (`parseDuplicateInput` in `src/lib/domain/event-duplicate.ts`): name required, single line, at most 120 characters; both dates required and real; the end not before the start.
+- **Copied**: name (as entered; blank means "<name> (copy)"), description, venue, time zone, join mode, settings, tag categories, tags (archived tags are left out: they were retired), attendee groups, group rules, locations (name, active, order, reserved group mapped to the copied group) and meeting windows.
+- **Dates**: each window's day moves by (new start − old start) days and keeps its local start time, length, slot length and breaks; a window whose new day is outside the new dates is left out and counted (`windows_skipped`). `generate_slots()` then builds the copy's slots from its own windows.
+- **Not copied**: attendees and their tags, availability, meeting requests, meetings, messages, contacts, blocks, reports, recommendation actions, meeting feedback, outbox rows and the join code (the copy gets a new one). Status is always **draft**.
+- The slug comes from the new name (`eventSlug`); if it is taken in the org, the function adds a short suffix.
+
+### Database (`20261210174457_duplicate_event.sql`)
+- `networking.duplicate_event(source_event, new_name, new_slug, new_starts_on, new_ends_on) → jsonb` (SECURITY DEFINER, `search_path = ''`, authenticated only): one transaction; returns `{event_id, tag_categories, tags, groups, group_rules, locations, windows, windows_skipped, slots}` and writes `event.duplicated` to the audit log. Errors: NW003 (staff), NW005 (unknown event or another org, same answer), 23514 (dates). No new table.
+
+### Tests
+- SQL `supabase/tests/net01_duplicate.test.sql` (54 checks): what is copied (counts, names, rule pairs, reserved location, shifted windows and breaks, 17 new slots on the new dates, new join code, draft), what is left out (attendees, tags, availability, requests, meetings, participants, messages, contacts, blocks, reports, recommendation actions, feedback, outbox, archived tags), the source untouched, the audit row, name/slug/date handling and windows outside the dates, and who may call it (staff NW003, other org and attendee NW005, anon 42501, admin allowed).
+- Unit `src/lib/domain/event-duplicate.test.ts`: copy name and length limit, date shift helpers, the window-day plan, form validation, the copied/left-out lists.
+- Action `src/app/(app)/organize/events/duplicate-actions.test.ts`: 403 with no call for staff and other orgs, validation before any call, the RPC arguments, the redirect, no database text.
+- End-to-end `e2e/events-duplicate.spec.ts`: axe (blank, errors, filled) on the duplicate screen, blank dates, the end date following the start, and the copy as a draft with a new code and nobody invited. Run with `npm run test:e2e` on the local stack.
