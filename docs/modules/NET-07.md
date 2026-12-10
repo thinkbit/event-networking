@@ -53,11 +53,14 @@ Builds on stage 1 (`feat/net-07-1`). Migration `20261210162907_contacts_complete
 
 ### Tests
 - Unit: `src/lib/domain/contacts.test.ts`, `src/lib/domain/vcard.test.ts` (fields, no email, escaping and injection, folding, file names), `src/components/contacts/contacts.test.tsx` (QR markup, plain-text notes, form), `src/app/(app)/contacts/[id]/vcard/route.test.ts` (download, 401, 404, 500).
-- SQL: `supabase/tests/contacts.test.sql` (49 checks: own badge code only; save by badge, no duplicates, notes kept, NW005 / NW003 cases, hidden attendee; private notes, safe columns, note limit, guard; blocked and removed people; held meeting adds both contacts, keeps notes, no-show / blocked add none, with a control that the same meeting does add both without the block).
+- SQL: `supabase/tests/contacts.test.sql` (60 checks: own badge code only; save by badge, no duplicates, notes kept, NW005 / NW003 cases, hidden attendee; private notes, safe columns, note limit, guard; blocked and removed people; held meeting adds both contacts, keeps notes, no-show / blocked add none, with a control that the same meeting does add both without the block; scan after a held meeting becomes `qr`, keeps its note and is "both" in sponsor leads, scan before a held meeting stays `qr`, the source cannot be edited by users).
 - The QR was also decoded back to its link in a one-off check with `jsqr` (not a project dependency).
 
 ### Not in this stage
 Scanning with the in-app camera (phones scan the QR with their camera app, which opens the link), removing a contact, exporting all contacts at once, organizer-side tools.
 
 ### Interaction with sponsor leads (NET-08-5)
-A held meeting now saves the pair as a `meeting` contact, and a pair has one contact row (`contacts_pair_key`). A sponsor who scanned someone and then held a meeting with them keeps the scanned (`qr`) contact, which the sponsor leads report shows as "both". The "both ways at once" case in `supabase/tests/sponsor_leads.test.sql` therefore inserts the scan first and then marks the meeting held (the reverse order would insert a duplicate pair).
+A held meeting saves the pair as a `meeting` contact, and a pair has one contact row (`contacts_pair_key`). Sponsor leads count a scan only for source `qr` (the held meeting itself is read from `networking.meetings`), so the two ways in must not hide each other:
+- **Scan, then meeting held:** the existing `qr` contact is kept (the trigger does nothing on conflict).
+- **Meeting held, then scan:** `save_contact_by_badge()` (replaced in the stage-2 migration) now sets `source = 'qr'` on conflict and keeps the note, so the scan counts. The other person's contact stays `meeting`. The guard trigger only restricts `authenticated`/`anon`; this function is SECURITY DEFINER, and users still cannot edit `source` themselves.
+Either way the sponsor leads report shows the person once, as "both". The "both ways at once" case in `supabase/tests/sponsor_leads.test.sql` keeps its original order (meeting first) and makes the scan through `save_contact_by_badge()` as the sponsor instead of inserting a row directly; `contacts.test.sql` covers both orders.

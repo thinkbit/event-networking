@@ -119,6 +119,51 @@ where m.status = 'held'
   )
 on conflict (owner_attendee_id, contact_attendee_id) do nothing;
 
+-- A scan after a meeting still counts as a scan. ------------------------------------------------
+-- A held meeting saves the pair as a 'meeting' contact (above) and a pair has one contact row. If the
+-- caller then scans that person's badge, the row used to keep source 'meeting', so the scan was lost:
+-- sponsor_leads counts a scan only for source 'qr' ("met, then scanned" was no longer 'both'). Scanning
+-- now sets the source to 'qr' on conflict. Whether a meeting was held is read from networking.meetings
+-- by sponsor_leads, so nothing else is lost. Same body as the data-foundation version otherwise:
+-- the guard trigger only restricts `authenticated`/`anon`, and this function is SECURITY DEFINER.
+create or replace function networking.save_contact_by_badge(code text, note text default null)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_target networking.attendees%rowtype;
+  v_me uuid;
+  v_id uuid;
+begin
+  select * into v_target from networking.attendees a where a.badge_code = btrim(coalesce(code, ''));
+  if not found or v_target.status <> 'joined' then
+    raise exception 'unknown badge' using errcode = 'NW005';
+  end if;
+
+  v_me := networking.my_attendee_id(v_target.event_id);
+  if v_me is null then
+    raise exception 'unknown badge' using errcode = 'NW005';
+  end if;
+  if v_me = v_target.id or networking._is_blocked_between(v_me, v_target.id) then
+    raise exception 'cannot save this contact' using errcode = 'NW003';
+  end if;
+
+  insert into networking.contacts (event_id, owner_attendee_id, contact_attendee_id, note, source)
+  values (v_target.event_id, v_me, v_target.id, nullif(btrim(note), ''), 'qr')
+  on conflict (owner_attendee_id, contact_attendee_id)
+    do update set note = coalesce(excluded.note, networking.contacts.note),
+                  source = 'qr'
+  returning id into v_id;
+
+  return v_id;
+end;
+$$;
+
+comment on function networking.save_contact_by_badge(text, text) is
+  'Caller saves the attendee whose badge_code was scanned as a contact (source qr; a contact that came from a held meeting becomes qr, keeping its note). Returns the contact id. Errors: NW003, NW005.';
+
 -- Grants: signed-in users only; the trigger function is never called by clients. -----------------
 revoke all on function networking.my_badge_code(uuid) from public, anon;
 grant execute on function networking.my_badge_code(uuid) to authenticated, service_role;

@@ -30,8 +30,11 @@ export async function saveContactByCode(_prev: SaveContactState, formData: FormD
   const { data: contactId, error } = await supabase.rpc("save_contact_by_badge", { code: parsed.data.code });
   if (error) return { error: saveContactErrorMessage(error) };
 
-  const { data: row } = await supabase.from("contacts").select("event_id").eq("id", contactId).maybeSingle();
-  if (row?.event_id) await setActiveEventCookie(row.event_id);
+  // The contact is saved at this point; the cookie is a convenience, so a missing id or row just skips it.
+  if (contactId) {
+    const { data: row } = await supabase.from("contacts").select("event_id").eq("id", contactId).maybeSingle();
+    if (row?.event_id) await setActiveEventCookie(row.event_id);
+  }
 
   revalidatePath("/contacts");
   redirect("/contacts?result=saved");

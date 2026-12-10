@@ -177,3 +177,58 @@ select tests.ok((select count(*) from networking.contacts
      or (owner_attendee_id = 'c0000000-0000-4000-8000-000000000005' and contact_attendee_id = 'c0000000-0000-4000-8000-000000000001')) = 2,
   'without a block the same held meeting adds both contacts (control)');
 rollback;
+
+-- A scan after a meeting still counts as a scan (sponsor leads read source 'qr').
+begin;
+-- Meeting held first (saves a 'meeting' contact for both), then 05 scans 01's badge.
+select tests.login('b0000000-0000-4000-8000-000000000001');
+select networking.mark_meeting_outcome(:'meeting0501', 'held');
+select tests.login('b0000000-0000-4000-8000-000000000015'); -- 05
+select tests.ok((select source from networking.my_contacts('e0000000-0000-4000-8000-000000000001') where attendee_id = 'c0000000-0000-4000-8000-000000000001') = 'meeting',
+  'before the scan the contact from the held meeting has source meeting');
+select networking.save_contact_by_badge(:'code01', 'Scanned at the booth');
+select tests.ok((select source from networking.my_contacts('e0000000-0000-4000-8000-000000000001') where attendee_id = 'c0000000-0000-4000-8000-000000000001') = 'qr',
+  'scanning after a held meeting makes the contact a scanned one (source qr)');
+select tests.ok((select count(*) from networking.my_contacts('e0000000-0000-4000-8000-000000000001') where attendee_id = 'c0000000-0000-4000-8000-000000000001') = 1,
+  '... and it is still one contact, not two');
+select networking.save_contact_by_badge(:'code01'); -- a repeat scan without a note
+select tests.ok((select note from networking.my_contacts('e0000000-0000-4000-8000-000000000001') where attendee_id = 'c0000000-0000-4000-8000-000000000001') = 'Scanned at the booth',
+  'a repeat scan keeps the note');
+select tests.ok((select source from networking.my_contacts('e0000000-0000-4000-8000-000000000001') where attendee_id = 'c0000000-0000-4000-8000-000000000001') = 'qr',
+  'a repeat scan keeps source qr');
+-- The other side is not touched by 05 scanning.
+select tests.login('b0000000-0000-4000-8000-000000000011'); -- 01
+select tests.ok((select source from networking.my_contacts('e0000000-0000-4000-8000-000000000001') where attendee_id = 'c0000000-0000-4000-8000-000000000005') = 'meeting',
+  'the other person''s contact stays a meeting contact');
+-- What the sponsor-leads report sees: met and scanned is "both".
+select tests.login('b0000000-0000-4000-8000-000000000001');
+select tests.ok((select met_via from networking.sponsor_leads('e0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000005')
+                 where name = 'Sample Attendee 01') = 'both',
+  'sponsor leads: held meeting then scan is reported as both');
+rollback;
+
+begin;
+-- Scan first, meeting held later: the scanned contact stays a scanned one.
+select tests.login('b0000000-0000-4000-8000-000000000015'); -- 05
+select networking.save_contact_by_badge(:'code01');
+select tests.login('b0000000-0000-4000-8000-000000000001');
+select networking.mark_meeting_outcome(:'meeting0501', 'held');
+select tests.login('b0000000-0000-4000-8000-000000000015');
+select tests.ok((select source from networking.my_contacts('e0000000-0000-4000-8000-000000000001') where attendee_id = 'c0000000-0000-4000-8000-000000000001') = 'qr',
+  'a held meeting after a scan leaves the contact as qr');
+select tests.ok((select count(*) from networking.my_contacts('e0000000-0000-4000-8000-000000000001') where attendee_id = 'c0000000-0000-4000-8000-000000000001') = 1,
+  '... still one contact');
+select tests.login('b0000000-0000-4000-8000-000000000001');
+select tests.ok((select met_via from networking.sponsor_leads('e0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000005')
+                 where name = 'Sample Attendee 01') = 'both',
+  'sponsor leads: scan then held meeting is reported as both');
+rollback;
+
+begin;
+-- The source column is still not editable by users; only the scan function changes it.
+select tests.login('b0000000-0000-4000-8000-000000000015'); -- 05
+select networking.save_contact_by_badge(:'code01');
+select tests.throws($$update networking.contacts set source = 'meeting'
+  where owner_attendee_id = 'c0000000-0000-4000-8000-000000000005' and contact_attendee_id = 'c0000000-0000-4000-8000-000000000001'$$,
+  '42501', 'a user cannot change a contact''s source directly');
+rollback;
