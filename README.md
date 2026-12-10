@@ -228,6 +228,7 @@ Internal helpers (`_group_pair_allowed`, `_is_blocked_between`, `_have_meeting_l
 | `propose_new_time(p_meeting, p_slot, p_message?)` | Either attendee asks for a new slot: a pending request linked by `reschedules_meeting_id`; accepting it moves the meeting (NET-06-2) | NW003–NW006, 22023, 23505 |
 | `attendee_busy_slots(attendee)` | Slot ids where a visible attendee is busy (meeting or blocked availability), without saying why. For "pick a free slot" | – |
 | `save_contact_by_badge(code, note?)` | Saves the attendee whose badge QR was scanned (same event, not blocked); upserts the note. Returns contact id | NW003, NW005 |
+| `record_badge_failure()` | Records one wrong badge code for the caller; the app calls it after `save_contact_by_badge()` answers NW005. After 10 in 15 minutes `save_contact_by_badge()` answers NW015 (NET-07-3) | NW003 |
 | `my_blocked_attendees(p_event)` | The caller's own Blocked list for an event (attendee id, name, company, title, when); empty for anyone who is not a joined attendee of it. Never returns an email | - |
 | `recommendation_candidates(p_event)` | The people the caller may meet in an event (joined, visible, not blocked, groups may meet, something in common, not saved or skipped) with their tag ids per kind. The app scores and ranks them. See [Matchmaking (NET-04)](#matchmaking-net-04) | NW003 |
 | `saved_people(p_event)` | The caller's saved people who may still be shown, with tag ids per kind | NW003 |
@@ -252,6 +253,8 @@ RPCs and triggers raise SQLSTATE codes; supabase-js puts them in `error.code`. M
 | `NW008` | Slot layout conflicts with slots that already have bookings |
 | `NW012` | Too many join attempts: 10 failed joins in 15 minutes (NET-01-3, see `docs/modules/NET-01.md`) |
 | `NW013` | The report was already reviewed (dismissed or actioned) |
+| `NW014` | Too many messages: an attendee sent 20 messages in the last minute (NET-07-3, see `docs/modules/NET-07.md`) |
+| `NW015` | Too many wrong badge codes: 10 in 15 minutes, then every code is refused for a while (NET-07-3) |
 
 Plain Postgres codes you will also see: `42501` (RLS/privilege or a guard trigger), `23505` (unique, e.g. a lost double-booking race), `23503` (composite FK, e.g. cross-event reference), `23P01` (overlapping slots), `23514` (check).
 

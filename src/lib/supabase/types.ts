@@ -1387,6 +1387,25 @@ export type Database = {
         };
         Relationships: [];
       };
+      /** NET-07-3: wrong badge codes per user (rate limit). Written only by record_badge_failure(). */
+      badge_failures: {
+        Row: {
+          id: number;
+          user_id: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: never;
+          user_id: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: never;
+          user_id?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       attendee_directory: {
@@ -1467,7 +1486,7 @@ export type Database = {
       cancel_meeting_request: { Args: { p_request: string }; Returns: undefined };
       /** Slot ids where the attendee is busy (meeting or blocked availability). */
       attendee_busy_slots: { Args: { attendee: string }; Returns: string[] };
-      /** Saves the scanned attendee as a contact. Returns the contact id. Errors NW003, NW005. */
+      /** Saves the scanned attendee as a contact. Returns the contact id. Errors NW003, NW005, NW015 (NET-07-3). */
       save_contact_by_badge: { Args: { code: string; note?: string | null }; Returns: string };
       /**
        * Organizer dashboard (NET-08-1). Organizers of the event's org only (NW003 otherwise).
@@ -1771,7 +1790,8 @@ export type Database = {
       /**
        * NET-07-1: sends a chat message from the caller (derived from the session) to `p_recipient`. Needs a
        * non-cancelled meeting between them and no block. Error NW003 for every not-allowed case; 23514 when
-       * the trimmed body is not 1-1000 characters. Returns the message id.
+       * the trimmed body is not 1-1000 characters; NW014 after 20 messages in a minute (NET-07-3). Returns
+       * the message id.
        */
       send_message: { Args: { p_recipient: string; p_body: string }; Returns: string };
       /**
@@ -1814,6 +1834,12 @@ export type Database = {
           saved_at: string;
         }[];
       };
+      /**
+       * NET-07-3. Signed-in users: records one wrong badge code for the caller (the app calls it after
+       * save_contact_by_badge answers NW005). save_contact_by_badge raises NW015 after 10 in 15 minutes.
+       * Error NW003.
+       */
+      record_badge_failure: { Args: Record<PropertyKey, never>; Returns: undefined };
       /**
        * NET-04-3: the caller saves ('saved'), skips ('skipped'), unsaves ('unsaved') or undoes a skip
        * ('unskipped') for another attendee of the same event. A target in another event, unknown, not joined, blocked or hidden raises
