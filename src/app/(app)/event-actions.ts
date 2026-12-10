@@ -27,7 +27,13 @@ export async function joinEvent(_prev: JoinState, formData: FormData): Promise<J
   const before = await loadMyAttendances();
   const supabase = await createClient();
   const { data: attendeeId, error } = await supabase.rpc("join_event", { code: parsed.data });
-  if (error || !attendeeId) return { error: errorMessage(error) };
+  if (error || !attendeeId) {
+    // Count the failure towards the per-user limit (10 in 15 minutes, then NW012). join_event cannot
+    // record it itself because its error rolls back everything it wrote. Unknown, draft, closed and
+    // uninvited codes all count the same way, so the limit reveals nothing about which events exist.
+    if (error?.code !== "NW012") await supabase.rpc("record_join_failure");
+    return { error: errorMessage(error) };
+  }
 
   const { data: row, error: readError } = await supabase
     .from("attendees")
