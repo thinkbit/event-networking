@@ -224,6 +224,26 @@ export function checkPhoto(file: { type: string; size: number }, head: Uint8Arra
   return { ok: true, contentType: kind, extension: PHOTO_TYPES[kind] };
 }
 
+/** "1.4 MB", "820 KB": a file size for messages. */
+export function formatFileSize(bytes: number): string {
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+/**
+ * Quick check of a file the person just picked, before it is uploaded (type and size as the browser
+ * reports them). It only saves a round trip: the server still checks the real content in checkPhoto.
+ * Returns an error message, or null when the file may be uploaded.
+ */
+export function checkPhotoSelection(file: { type: string; size: number }): string | null {
+  if (file.size <= 0) return "This file is empty. Choose another photo.";
+  if (!(file.type.toLowerCase() in PHOTO_TYPES)) return "Use a PNG, JPG or WebP image.";
+  if (file.size > PHOTO_MAX_BYTES) {
+    return `The photo is larger than 2 MB (yours is ${formatFileSize(file.size)}). Choose a smaller one.`;
+  }
+  return null;
+}
+
 /** Storage path `<event_id>/<attendee_id>/<id>.<ext>` (the bucket policies read the first two folders). */
 export function buildPhotoPath(eventId: string, attendeeId: string, fileId: string, extension: string): string {
   return `${eventId}/${attendeeId}/${fileId}.${extension}`;
