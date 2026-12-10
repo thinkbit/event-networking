@@ -111,3 +111,44 @@ A UX and accessibility pass over the dashboard, the meetings table and the expor
 
 ### Tests
 `numbers.test.ts`, `dashboard.test.ts` (one decimal), `dashboard.test.tsx` (figures, separators, chart text, scroll region), `meetings.test.tsx` (scroll region, "Outcome", pagination, export descriptions, focus after marking), `authorization.test.tsx` ("40.0%"), and the two Playwright tests above.
+
+## Stage 5: Stretch, sponsor lead reports (NET-08-5)
+
+For each sponsor or exhibitor: the attendees they **met or scanned**, with the notes they **chose to share**, as a CSV. One migration (`sponsor_leads`), no new table (so no new policy), one new column (`contacts.note_shared`).
+
+### Who is a sponsor, what is a lead
+- **Sponsor / exhibitor** = a *joined* attendee in an attendee group named Sponsor(s) or Exhibitor(s), any case (`networking._is_sponsor_group()`, mirrored by `isSponsorGroupName()`). Groups have no type column, so the name decides; a group with any other name ("Gold Partners") is not a sponsor group..
+- **Lead** = a person the sponsor **scanned** (a contact with `source = 'qr'`, saved by `save_contact_by_badge()`) or **met** (the other attendee of a meeting with the sponsor whose status is `held`). Both is "Scanned and met", shown once. A scheduled, no-show or cancelled meeting is not a lead. Someone with a block either way, a person who has not joined, and the sponsor themself are left out.
+
+### Notes: only when the sponsor chose to share
+`contacts.note` stays private to its owner. `contacts.note_shared` (default `false`) is the owner's choice to put that one note into their lead report and CSV.
+- The sponsor sets it on their own contact row (RLS `contacts_update_owner`; the guard trigger only protects the identity columns). Nobody else can: another attendee's update matches no row.
+- **Changing the note text switches sharing off again** (a trigger), unless the same update sets `note_shared` explicitly: a new text was never agreed to be shared. This also covers a second QR scan that replaces the note. An empty note is never shared.
+- The report shows the note only when shared; for everyone else it shows "No note shared". The private text never leaves the `contacts` table (`_sponsor_leads()` returns it only when `note_shared`).
+
+### Screens
+| Route | Who | What |
+|---|---|---|
+| `/organize/leads` | any org role | Sponsors and exhibitors of the event (`?event=`) with leads, scanned, met and shared-note counts; "Open report" per sponsor. Empty state explains the group names. |
+| `/organize/leads/<attendee id>` | any org role (CSV: owner/admin) | One sponsor's leads, 25 per page (`?page=`): name, job title, company, how met, shared note. **Download CSV** for owners and admins (staff see a note instead). An id that is not a sponsor of this event is a 404, another organization's event a 403. |
+| `POST /organize/leads/export` (fields `event`, `sponsor`) | owner, admin | The CSV: `Name, Job title, Company, How met, Shared note`; UTF-8 with BOM, formula-safe cells, streamed in pages of 1,000. POST, same-origin only, one audit row (`export.sponsor_leads`). |
+| `/leads` ("My leads", attendee area) | the sponsor | Their own leads, their own notes (private unless shared) with a **Share note / Stop sharing** switch per contact, and **Download CSV** of their own list. Others see "Lead lists are for sponsors and exhibitors". |
+| `POST /leads/export` (field `event`) | the sponsor | Their own CSV. The route sends **no sponsor id**: the database resolves "me" from the session, so there is no way to ask for another sponsor's list. |
+
+Never in a report or file: email addresses, badge codes, user ids, chat messages, a note that was not shared. The CSV has exactly five columns.
+
+### Database (`supabase/migrations/*_sponsor_leads.sql`)
+| Function | Who (else `NW003`) | Does |
+|---|---|---|
+| `sponsor_lead_summary(event)` | any org role of the event's organization | Every sponsor with `leads`, `scanned`, `met`, `shared_notes`. |
+| `sponsor_leads(event, sponsor?, limit, offset)` | org role of the event, **or the sponsor themself** (`sponsor` null = me) | One page of leads and the `total`. An organizer naming an attendee who is not a sponsor of this event gets `22023`. |
+| `export_sponsor_leads(event, sponsor?, limit, offset)` | owner/admin of the organization, **or the sponsor themself** | The CSV rows. The page at offset 0 writes one `audit_log` row (`rows`, `shared_notes`, `by` = organizer or sponsor, target = the sponsor). |
+| `_sponsor_leads`, `_sponsor_leads_access`, `_is_sponsor_group` | not granted to clients | The lead query, the access rule and the group rule, in one place each. |
+
+A sponsor can never read another sponsor's list (an attendee naming someone else is not an organizer, so `NW003`); a platform admin without an org role, another organization's owner and `anon` get nothing.
+
+### Tests added
+- **Database** `supabase/tests/sponsor_leads.test.sql` (75 checks): what a lead is (scanned, held meeting, both, scheduled / no-show / blocked excluded, paging and total); notes (shared appears, private does not, text change turns sharing off, empty never shared, only the owner can change it, a second scan resets it); **who can read each sponsor's leads** (other organization, staff, owner, platform admin, a buyer, sponsor 05 vs sponsor 10, anon, internals not callable, bad targets, unknown or foreign events); the audit row (one per export, `by`, no names or notes); no email, badge or user column in any function; the sponsor group rule (renames, not joined). A mutation (sharing check removed) makes it fail.
+- **Vitest**: `leads.test.ts` (rows, query, CSV, file name), both export routes (`route.test.ts`: roles, cross-site, paging, mid-stream failure, no leaks, "own list ignores a sponsor id"), `actions.test.ts` (`setNoteShared`), the pages (`authorization.test.tsx`, `leads/page.test.tsx`), the components, and source guards (`organize/security-guard.test.ts` now covers the new files, `leads/security-guard.test.ts`).
+- **End to end** `e2e/sponsor-leads.spec.ts` (an owner opens the list and report and downloads a CSV with the shared note and no email; staff cannot download; another organization gets 403; a sponsor shares and unshares a note and downloads only their own list; a buyer gets nothing) and `e2e/sponsor-leads-accessibility.spec.ts` (**axe on every new screen at 375 and 1440 px: no critical or serious issues**; tables scroll inside their card; the page never scrolls sideways). Same setup as the earlier specs (local stack, after `npm run db:reset`); the sharing test restores the seed.
+- Seed: `supabase/seed.sql` adds three fake scanned contacts (Sample Attendee 05 and 10 are in the Sponsor group); no existing count changes.
