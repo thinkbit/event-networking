@@ -7,6 +7,7 @@ import {
   copyName,
   daysBetween,
   parseDuplicateInput,
+  parseSkippedParam,
   planWindowDays,
   sameLengthEnd,
 } from "@/lib/domain/event-duplicate";
@@ -114,5 +115,20 @@ describe("what is copied and what is left out", () => {
     for (const word of ["Attendees", "invite list", "Meeting requests", "meetings", "Messages", "contacts", "join code"]) {
       expect(text).toContain(word);
     }
+  });
+});
+
+describe("parseSkippedParam (security pass)", () => {
+  it("reads the small count the action sends", () => {
+    expect(parseSkippedParam("1")).toBe(1);
+    expect(parseSkippedParam("12")).toBe(12);
+  });
+
+  it("shows nothing for crafted values", () => {
+    for (const value of ["Infinity", "1e9", "-1", "1.5", " 2", "9999", "<b>3</b>", ""]) {
+      expect(parseSkippedParam(value), value).toBe(0);
+    }
+    expect(parseSkippedParam(["1", "2"])).toBe(0);
+    expect(parseSkippedParam(undefined)).toBe(0);
   });
 });
