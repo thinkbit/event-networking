@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Copy } from "lucide-react";
 
 import { EventForm } from "@/components/events/event-form";
 import { EventStatusControl } from "@/components/events/event-status-control";
@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "Event" };
 
 export default async function OrganizerEventPage({ params, searchParams }: PageProps<"/organize/events/[id]">) {
   const { id } = await params;
-  const { created } = await searchParams;
+  const { created, duplicated, skipped } = await searchParams;
   // Unknown ids and events of other organizations look the same: not found.
   const found = await loadOrganizerEvent(id);
   if (!found) notFound();
@@ -52,6 +52,22 @@ export default async function OrganizerEventPage({ params, searchParams }: PageP
           <p role="status" className="text-sm text-muted-foreground">
             Event created as a draft.
           </p>
+        )}
+        {duplicated === "1" && (
+          <p role="status" className="text-sm text-muted-foreground">
+            Event duplicated as a draft with a new join code. Tags, groups, rules, locations and meeting windows were copied; nobody is
+            invited yet.
+            {Number(skipped) > 0 &&
+              ` ${Number(skipped)} meeting ${Number(skipped) === 1 ? "window was" : "windows were"} outside the new dates and not copied.`}
+          </p>
+        )}
+        {canEdit && (
+          <Button asChild variant="outline" size="sm">
+            <Link href={`/organize/events/${event.id}/duplicate`}>
+              <Copy aria-hidden="true" />
+              Duplicate event
+            </Link>
+          </Button>
         )}
       </div>
 

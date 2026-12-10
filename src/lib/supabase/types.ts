@@ -1588,6 +1588,26 @@ export type Database = {
       /** NET-01-2: owners/admins replace the event's join code; returns the new code. Errors NW003, NW005. */
       regenerate_join_code: { Args: { event: string }; Returns: string };
       /**
+       * NET-01-5: owners/admins copy an event's settings, tag categories, tags, groups, group rules,
+       * locations and meeting windows (shifted to the new dates, slots regenerated) into a new draft
+       * event with a new join code. new_name null or blank means "<name> (copy)". Errors NW003 (staff),
+       * NW005 (unknown event or another org), 23514 (dates).
+       */
+      duplicate_event: {
+        Args: { source_event: string; new_name: string | null; new_slug: string; new_starts_on: string; new_ends_on: string };
+        Returns: {
+          event_id: string;
+          tag_categories: number;
+          tags: number;
+          groups: number;
+          group_rules: number;
+          locations: number;
+          windows: number;
+          windows_skipped: number;
+          slots: number;
+        };
+      };
+      /**
        * NET-04-1: the people the caller may be recommended in an event (joined, not the caller, not hidden,
        * not blocked, group pair allowed, something in common, not already saved or skipped), with their tag ids per kind. Ordered by name,
        * id; page with .range(). Ranked by the app (scoreMatch). Error NW003 when the caller has not joined.
