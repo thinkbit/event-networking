@@ -1,26 +1,8 @@
 "use client";
 
-import { useEffect } from "react";
-import { TriangleAlert } from "lucide-react";
-
-import { EmptyState } from "@/components/empty-state";
-import { Button } from "@/components/ui/button";
+import { RouteError } from "@/components/error-state";
 
 /** Shown when a signed-in page fails to load (for example the database is unreachable). */
 export default function AppError({ error, retry }: { error: unknown; retry: () => void }) {
-  useEffect(() => {
-    console.error(error);
-  }, [error]);
-
-  return (
-    <div role="alert">
-      <EmptyState
-        icon={TriangleAlert}
-        title="Something went wrong"
-        description="We could not load this page. Check your connection and try again."
-        headingLevel="h1"
-        action={<Button onClick={() => retry()}>Try again</Button>}
-      />
-    </div>
-  );
+  return <RouteError error={error} retry={retry} />;
 }

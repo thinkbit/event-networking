@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { SlidersHorizontal } from "lucide-react";
 
+import { ACTIONS } from "@/config/copy";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,7 +26,11 @@ type DirectoryFilterSheetProps = {
 };
 
 /** Phones: "Filters" opens a sheet with the filter fields. Submitting is a normal GET, which reloads the page and closes it. */
-export function DirectoryFilterSheet({ count, active, children }: DirectoryFilterSheetProps) {
+export function DirectoryFilterSheet({
+  count,
+  active,
+  children,
+}: DirectoryFilterSheetProps) {
   return (
     <Sheet>
       <SheetTrigger asChild>
@@ -41,17 +46,24 @@ export function DirectoryFilterSheet({ count, active, children }: DirectoryFilte
         </Button>
       </SheetTrigger>
       <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-sm">
-        <form method="get" action="/directory" className="flex min-h-full flex-col">
+        <form
+          method="get"
+          action="/directory"
+          className="flex min-h-full flex-col"
+        >
           <SheetHeader>
             <SheetTitle>Filters</SheetTitle>
-            <SheetDescription>Narrow the list of people. Results update when you press Show results.</SheetDescription>
+            <SheetDescription>
+              Narrow the list of people. Results update when you press Apply
+              filters.
+            </SheetDescription>
           </SheetHeader>
           <div className="flex-1 px-4 pb-4">{children}</div>
           <SheetFooter>
-            <Button type="submit">Show results</Button>
+            <Button type="submit">{ACTIONS.applyFilters}</Button>
             {active && (
               <Button asChild variant="ghost">
-                <Link href="/directory">Clear filters</Link>
+                <Link href="/directory">{ACTIONS.clearFilters}</Link>
               </Button>
             )}
           </SheetFooter>

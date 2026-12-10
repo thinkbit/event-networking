@@ -4,8 +4,9 @@ import { useActionState, useId, useState, useTransition, type FormEvent } from "
 
 import { reviewReport, type ReviewFormState } from "@/app/(app)/organize/reports/actions";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
+import { Field, FormMessage } from "@/components/forms/form";
 import { Textarea } from "@/components/ui/textarea";
+import { ACTIONS } from "@/config/copy";
 import { ORGANIZER_NOTE_MAX } from "@/lib/domain/reports";
 
 const initialState: ReviewFormState = {};
@@ -43,10 +44,8 @@ export function ReviewForm({ reportId, eventId, filter, reportedName, alreadyRem
       <input type="hidden" name="eventId" value={eventId} />
       <input type="hidden" name="filter" value={filter} />
 
-      <div className="grid gap-1.5">
-        <Label htmlFor={`${uid}-note`}>Your note (optional, only organizers see it)</Label>
+      <Field id={`${uid}-note`} label="Your note" optional hint="Only organizers see it.">
         <Textarea
-          id={`${uid}-note`}
           name="note"
           rows={2}
           maxLength={ORGANIZER_NOTE_MAX}
@@ -54,7 +53,7 @@ export function ReviewForm({ reportId, eventId, filter, reportedName, alreadyRem
           onChange={(event) => setNote(event.target.value)}
           className="max-w-full"
         />
-      </div>
+      </Field>
 
       {!alreadyRemoved && (
         <label className="flex items-start gap-2 text-sm">
@@ -74,13 +73,11 @@ export function ReviewForm({ reportId, eventId, filter, reportedName, alreadyRem
         </label>
       )}
 
-      <div aria-live="polite" className="text-sm text-destructive empty:hidden">
-        {state.error}
-      </div>
+      <FormMessage error={state.error} />
 
       <div className="flex flex-wrap gap-2">
         <Button type="submit" name="status" value="actioned" disabled={pending}>
-          {pending ? "Saving…" : "Mark actioned"}
+          {pending ? ACTIONS.saving : "Mark actioned"}
         </Button>
         <Button type="submit" name="status" value="dismissed" variant="outline" disabled={pending || remove}>
           Dismiss

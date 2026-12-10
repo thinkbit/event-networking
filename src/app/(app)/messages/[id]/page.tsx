@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
 import { z } from "zod";
 
 import { ThreadView } from "@/components/messages/thread-view";
+import { Page, PageHeader } from "@/components/page/page";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { getActiveAttendance, getPhotoUrl } from "@/lib/attendee/attendance";
@@ -39,28 +39,23 @@ export default async function ConversationPage({ params }: PageProps<"/messages/
   const subtitle = [partner.jobTitle, partner.company].filter(Boolean).join(" · ");
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      <Button asChild variant="ghost" size="sm" className="-ml-2">
-        <Link href="/messages">
-          <ArrowLeft aria-hidden="true" />
-          All messages
-        </Link>
-      </Button>
-
-      <div className="flex items-center gap-3">
-        <Avatar className="size-12 text-base">
-          {photoUrl && <AvatarImage src={photoUrl} alt="" />}
-          <AvatarFallback aria-hidden="true">{initials(partner.name)}</AvatarFallback>
-        </Avatar>
-        <div className="min-w-0">
-          <h1 className="truncate text-xl font-semibold tracking-tight">
-            <Link href={`/directory/${partner.id}`} className="rounded-sm outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50">
-              {partner.name}
-            </Link>
-          </h1>
-          {subtitle && <p className="truncate text-sm text-muted-foreground">{subtitle}</p>}
-        </div>
-      </div>
+    <Page width="narrow">
+      <PageHeader
+        title={partner.name}
+        description={subtitle || undefined}
+        breadcrumbs={[{ label: "Messages", href: "/messages" }, { label: partner.name }]}
+        badges={
+          <Avatar className="size-8 text-sm">
+            {photoUrl && <AvatarImage src={photoUrl} alt="" />}
+            <AvatarFallback aria-hidden="true">{initials(partner.name)}</AvatarFallback>
+          </Avatar>
+        }
+        actions={
+          <Button asChild variant="outline" size="sm">
+            <Link href={`/directory/${partner.id}`}>View profile</Link>
+          </Button>
+        }
+      />
 
       <ThreadView
         eventId={active.event.id}
@@ -71,6 +66,6 @@ export default async function ConversationPage({ params }: PageProps<"/messages/
         initialMessages={messages}
         initialCanSend={canSend}
       />
-    </div>
+    </Page>
   );
 }

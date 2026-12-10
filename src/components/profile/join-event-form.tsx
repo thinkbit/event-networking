@@ -3,9 +3,8 @@
 import { useActionState } from "react";
 
 import { joinEvent, type JoinState } from "@/app/(app)/event-actions";
-import { Button } from "@/components/ui/button";
+import { Field, SubmitButton } from "@/components/forms/form";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 
 const initialState: JoinState = {};
 
@@ -21,10 +20,13 @@ export function JoinEventForm({ defaultCode = "", submitLabel = "Join event" }: 
 
   return (
     <form action={formAction} className="space-y-3">
-      <div className="space-y-1.5">
-        <Label htmlFor="join-code">Join code</Label>
+      <Field
+        id="join-code"
+        label="Join code"
+        error={state.error}
+        hint="The code is on your invite or the event badge. Joining again with the same code changes nothing."
+      >
         <Input
-          id="join-code"
           name="code"
           defaultValue={defaultCode}
           autoComplete="off"
@@ -33,22 +35,12 @@ export function JoinEventForm({ defaultCode = "", submitLabel = "Join event" }: 
           maxLength={20}
           required
           placeholder="e.g. EXPO2026"
-          aria-invalid={state.error ? true : undefined}
-          aria-describedby={state.error ? "join-code-error" : "join-code-hint"}
           className="font-mono tracking-wider uppercase"
         />
-        <p id="join-code-hint" className="text-xs text-muted-foreground">
-          The code is on your invite or the event badge. Joining again with the same code changes nothing.
-        </p>
-      </div>
-      {state.error && (
-        <p id="join-code-error" role="alert" className="text-sm text-destructive">
-          {state.error}
-        </p>
-      )}
-      <Button type="submit" disabled={pending} className="w-full sm:w-auto">
-        {pending ? "Joining…" : submitLabel}
-      </Button>
+      </Field>
+      <SubmitButton pending={pending} pendingLabel="Joining…">
+        {submitLabel}
+      </SubmitButton>
     </form>
   );
 }

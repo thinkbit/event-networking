@@ -49,7 +49,7 @@ test.describe("directory layout", () => {
       await expect(sheet).toBeVisible();
       await expect(sheet.getByLabel("Company", { exact: true })).toBeVisible();
       await sheet.getByLabel("Group", { exact: true }).selectOption({ label: "Buyer" });
-      await sheet.getByRole("button", { name: "Show results" }).click();
+      await sheet.getByRole("button", { name: "Apply filters" }).click();
       await expect(page).toHaveURL(/group=/);
       await expect(page.getByRole("button", { name: /Filters/ })).toContainText("1");
     } else {

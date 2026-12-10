@@ -1,13 +1,15 @@
 "use client";
 
 import { useActionState, useEffect, useRef } from "react";
-import { CheckCircle2, FileUp } from "lucide-react";
+import { FileUp } from "lucide-react";
 
 import { importInvites, type ImportState } from "@/app/(app)/organize/attendees/actions";
+import { Field, FormMessage, SubmitButton } from "@/components/forms/form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Notice } from "@/components/ui/notice";
+import { ACTIONS } from "@/config/copy";
 import { describeImportRow, type ImportRowResult, type ImportRowStatus } from "@/lib/domain/invite-import";
 
 const initialState: ImportState = { step: "upload" };
@@ -55,7 +57,7 @@ export function ImportProblems({ rows, hiddenRows }: { rows: ImportRowResult[]; 
 export function ImportInvites({ eventId, groupNames }: { eventId: string; groupNames: string[] }) {
   const [state, formAction, pending] = useActionState(importInvites, initialState);
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const doneRef = useRef<HTMLParagraphElement>(null);
+  const doneRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const step = state.step;
 
@@ -72,17 +74,16 @@ export function ImportInvites({ eventId, groupNames }: { eventId: string; groupN
   if (state.step === "done") {
     return (
       <div className="space-y-4">
-        <p ref={doneRef} tabIndex={-1} role="status" className="flex items-start gap-2 text-sm outline-none focus:ring-[3px] focus:ring-ring/50">
-          <CheckCircle2 aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-brand" />
-          <span>
+        <div ref={doneRef} tabIndex={-1} className="outline-none focus:ring-[3px] focus:ring-ring/50">
+          <Notice variant="success">
             {state.added === 0
               ? "No new attendees: everyone in the file is already on the list or had a problem."
               : `Added ${state.added} ${state.added === 1 ? "attendee" : "attendees"} as invited and queued ${state.added} invite ${
                   state.added === 1 ? "email" : "emails"
                 } in the outbox (nothing is sent for real).`}
             {state.skipped ? ` ${state.skipped} ${state.skipped === 1 ? "row was" : "rows were"} skipped.` : ""}
-          </span>
-        </p>
+          </Notice>
+        </div>
         <form action={formAction}>
           <input type="hidden" name="intent" value="reset" />
           <Button type="submit" variant="outline">
@@ -120,11 +121,7 @@ export function ImportInvites({ eventId, groupNames }: { eventId: string; groupN
 
         <ImportProblems rows={rows} hiddenRows={hiddenRows} />
 
-        {state.error && (
-          <p role="alert" className="text-sm text-destructive">
-            {state.error}
-          </p>
-        )}
+        <FormMessage error={state.error} />
 
         <div className="flex flex-wrap gap-2">
           <form action={formAction}>
@@ -132,14 +129,14 @@ export function ImportInvites({ eventId, groupNames }: { eventId: string; groupN
             <input type="hidden" name="eventId" value={eventId} />
             <input type="hidden" name="csv" value={state.csv ?? ""} />
             <input type="hidden" name="fileName" value={state.fileName ?? ""} />
-            <Button type="submit" disabled={pending || counts.add === 0}>
-              {pending ? "Adding…" : counts.add === 0 ? "Nothing to add" : `Add ${counts.add} ${counts.add === 1 ? "invite" : "invites"}`}
-            </Button>
+            <SubmitButton pending={pending} pendingLabel={ACTIONS.adding} disabled={counts.add === 0}>
+              {counts.add === 0 ? "Nothing to add" : `Add ${counts.add} ${counts.add === 1 ? "invite" : "invites"}`}
+            </SubmitButton>
           </form>
           <form action={formAction}>
             <input type="hidden" name="intent" value="reset" />
-            <Button type="submit" variant="outline" disabled={pending}>
-              Cancel
+            <Button type="submit" variant="outline" disabled={pending} className="w-full sm:w-auto">
+              {ACTIONS.cancel}
             </Button>
           </form>
         </div>
@@ -151,38 +148,29 @@ export function ImportInvites({ eventId, groupNames }: { eventId: string; groupN
     <form action={formAction} className="space-y-4">
       <input type="hidden" name="intent" value="preview" />
       <input type="hidden" name="eventId" value={eventId} />
-      <div className="space-y-1.5">
-        <Label htmlFor="invite-file">CSV file</Label>
-        <Input
-          ref={fileRef}
-          id="invite-file"
-          name="file"
-          type="file"
-          accept=".csv,text/csv"
-          required
-          aria-invalid={state.error ? true : undefined}
-          aria-describedby={state.error ? "invite-file-error invite-file-hint" : "invite-file-hint"}
-        />
-        <div id="invite-file-hint" className="space-y-1 text-xs text-muted-foreground">
-          <p>
-            First row: <code>name,email,company,group</code>. Name and email are required; up to 2,000 rows, 1 MB.
-          </p>
-          <p>
-            {groupNames.length > 0
-              ? `Groups in this event: ${groupNames.join(", ")}. Leave group empty for none.`
-              : "This event has no attendee groups yet; leave the group column empty."}
-          </p>
-        </div>
-      </div>
-      {state.error && (
-        <p id="invite-file-error" role="alert" className="text-sm text-destructive">
-          {state.error}
-        </p>
-      )}
-      <Button type="submit" disabled={pending} className="w-full sm:w-auto">
+      <Field
+        id="invite-file"
+        label="CSV file"
+        error={state.error}
+        hint={
+          <span className="block space-y-1">
+            <span className="block">
+              First row: <code>name,email,company,group</code>. Name and email are required; up to 2,000 rows, 1 MB.
+            </span>
+            <span className="block">
+              {groupNames.length > 0
+                ? `Groups in this event: ${groupNames.join(", ")}. Leave group empty for none.`
+                : "This event has no attendee groups yet; leave the group column empty."}
+            </span>
+          </span>
+        }
+      >
+        <Input ref={fileRef} name="file" type="file" accept=".csv,text/csv" required />
+      </Field>
+      <SubmitButton pending={pending} pendingLabel="Checking…">
         <FileUp aria-hidden="true" />
-        {pending ? "Checking…" : "Check file"}
-      </Button>
+        Check file
+      </SubmitButton>
     </form>
   );
 }

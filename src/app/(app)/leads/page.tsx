@@ -7,6 +7,7 @@ import { LeadExportForm } from "@/components/leads/lead-export-form";
 import { LeadsPagination } from "@/components/leads/leads-pagination";
 import { LeadsTable } from "@/components/leads/leads-table";
 import { ShareNoteForm } from "@/components/leads/share-note-form";
+import { Page, PageHeader } from "@/components/page/page";
 import { Button } from "@/components/ui/button";
 import { getActiveAttendance } from "@/lib/attendee/attendance";
 import { parseLeadsQuery } from "@/lib/domain/leads";
@@ -29,8 +30,8 @@ export default async function MyLeadsPage({ searchParams }: PageProps<"/leads">)
 
   if (!active) {
     return (
-      <div className="space-y-6">
-        <h1 className="text-2xl font-semibold tracking-tight">My leads</h1>
+      <Page>
+        <PageHeader title="My leads" />
         <EmptyState
           icon={CalendarDays}
           title="Join an event first"
@@ -41,7 +42,7 @@ export default async function MyLeadsPage({ searchParams }: PageProps<"/leads">)
             </Button>
           }
         />
-      </div>
+      </Page>
     );
   }
 
@@ -51,14 +52,14 @@ export default async function MyLeadsPage({ searchParams }: PageProps<"/leads">)
 
   if (!list.ok && (list.forbidden || list.notSponsor)) {
     return (
-      <div className="space-y-6">
-        <h1 className="text-2xl font-semibold tracking-tight">My leads</h1>
+      <Page>
+        <PageHeader title="My leads" />
         <EmptyState
           icon={Contact}
           title="Lead lists are for sponsors and exhibitors"
           description={`You are not listed as a sponsor or exhibitor at ${event.name}. If you should be, ask the organizers to put you in the Sponsor or Exhibitor group.`}
         />
-      </div>
+      </Page>
     );
   }
 
@@ -67,30 +68,32 @@ export default async function MyLeadsPage({ searchParams }: PageProps<"/leads">)
   const hrefFor = (p: number) => (p > 1 ? `/leads?page=${p}` : "/leads");
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">My leads</h1>
-          <p className="max-w-2xl text-sm text-muted-foreground">
+    <Page>
+      <PageHeader
+        title="My leads"
+        description={
+          <>
             People you scanned or met in a meeting that was held at{" "}
             <span className="font-medium text-foreground">{event.name}</span>. Your notes are private. A note goes
             into your lead list and the organizers&apos; report only when you choose to share it.
-          </p>
-        </div>
-        {list.ok && list.total > 0 && (
-          <div className="space-y-1">
-            <LeadExportForm
-              action="/leads/export"
-              eventId={event.id}
-              label="Download CSV of my leads"
-              describedBy="my-lead-export-help"
-            />
-            <p id="my-lead-export-help" className="max-w-56 text-xs text-muted-foreground">
-              Name, job title, company, how met and the notes you shared. No email.
-            </p>
-          </div>
-        )}
-      </div>
+          </>
+        }
+        actions={
+          list.ok && list.total > 0 ? (
+            <div className="space-y-1">
+              <LeadExportForm
+                action="/leads/export"
+                eventId={event.id}
+                label="Download CSV of my leads"
+                describedBy="my-lead-export-help"
+              />
+              <p id="my-lead-export-help" className="max-w-56 text-xs text-muted-foreground">
+                Name, job title, company, how met and the notes you shared. No email.
+              </p>
+            </div>
+          ) : undefined
+        }
+      />
 
       {!list.ok ? (
         <EmptyState
@@ -143,6 +146,6 @@ export default async function MyLeadsPage({ searchParams }: PageProps<"/leads">)
           <LeadsPagination page={page} total={list.total} hrefFor={hrefFor} />
         </div>
       )}
-    </div>
+    </Page>
   );
 }

@@ -1,9 +1,7 @@
-import { TriangleAlert } from "lucide-react";
-
-import { EmptyState } from "@/components/empty-state";
+import { ErrorBlock } from "@/components/error-block";
 import { TagChips } from "@/components/interests/tag-chips";
 import { TagPicker } from "@/components/interests/tag-picker";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Section } from "@/components/page/section";
 import { loadAttendeeTags, loadEventTags } from "@/lib/interests/tags";
 
 type ProfileTagsSectionProps = { eventId: string; attendeeId: string };
@@ -14,8 +12,7 @@ export async function ProfileTagsSection({ eventId, attendeeId }: ProfileTagsSec
 
   if (error) {
     return (
-      <EmptyState
-        icon={TriangleAlert}
+      <ErrorBlock
         title="Could not load tags"
         description="Something went wrong while loading this event's tags. Refresh the page to try again."
       />
@@ -28,26 +25,19 @@ export async function ProfileTagsSection({ eventId, attendeeId }: ProfileTagsSec
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-      <Card className="h-fit">
-        <CardHeader>
-          <CardTitle>On your profile</CardTitle>
-          <CardDescription>Other attendees see these and can filter the directory by them.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <TagChips selection={selection} tags={tagNames} emptyText="You have not picked any tags yet." />
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>Interests & intents</CardTitle>
-          <CardDescription>
-            Pick up to 10 tags of each kind. A tag can be something you offer or something you look for, not both.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <TagPicker eventId={eventId} categories={categories} initial={selection} />
-        </CardContent>
-      </Card>
+      <Section
+        title="On your profile"
+        description="Other attendees see these and can filter the directory by them."
+        className="h-fit"
+      >
+        <TagChips selection={selection} tags={tagNames} emptyText="You have not picked any tags yet." />
+      </Section>
+      <Section
+        title="Interests & intents"
+        description="Pick up to 10 tags of each kind. A tag can be something you offer or something you look for, not both."
+      >
+        <TagPicker eventId={eventId} categories={categories} initial={selection} />
+      </Section>
     </div>
   );
 }

@@ -1,13 +1,13 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
-import { Loader2 } from "lucide-react";
 
 import { removePhoto, uploadPhoto, type PhotoFormState } from "@/app/(app)/profile/actions";
+import { Field, FormMessage, SubmitButton } from "@/components/forms/form";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { ACTIONS } from "@/config/copy";
 import { initials } from "@/lib/format";
 import { checkPhotoSelection } from "@/lib/domain/profile-input";
 
@@ -98,46 +98,46 @@ export function PhotoForm({ attendeeId, name, currentPhotoUrl }: PhotoFormProps)
 
       <form action={uploadAction} className="space-y-2" aria-busy={uploading}>
         <input type="hidden" name="attendeeId" value={attendeeId} />
-        <Label htmlFor="photo-file">{hasPhoto ? "Replace photo" : "Choose a photo"}</Label>
-        <Input
+        <Field
           id="photo-file"
-          name="photo"
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-          required
-          disabled={uploading}
-          aria-describedby={error ? "photo-hint photo-error" : "photo-hint"}
-          aria-invalid={selectionError ? true : undefined}
-          onChange={onChoose}
-        />
-        <p id="photo-hint" className="text-xs text-muted-foreground">
-          PNG, JPG or WebP, up to 2 MB. Only people in this event can see it.
-        </p>
-        <Button type="submit" disabled={uploading || selectionError !== null}>
-          {uploading && <Loader2 aria-hidden="true" className="animate-spin motion-reduce:animate-none" />}
-          {uploading ? "Uploading…" : "Upload photo"}
-        </Button>
+          label={hasPhoto ? "Replace photo" : "Choose a photo"}
+          error={error}
+          errorId="photo-error"
+          hint="PNG, JPG or WebP, up to 2 MB. Only people in this event can see it."
+        >
+          <Input
+            name="photo"
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            required
+            disabled={uploading}
+            onChange={onChoose}
+          />
+        </Field>
+        <SubmitButton pending={uploading} pendingLabel="Uploading…" disabled={selectionError !== null}>
+          Upload photo
+        </SubmitButton>
       </form>
 
       {hasPhoto && (
         <form action={removeAction}>
           <input type="hidden" name="attendeeId" value={attendeeId} />
           <Button type="submit" variant="ghost" size="sm" disabled={removing || uploading}>
-            {removing ? "Removing…" : "Remove photo"}
+            {removing ? ACTIONS.removing : "Remove photo"}
           </Button>
         </form>
       )}
 
-      <div aria-live="polite" className="text-sm">
-        {uploading && <p className="text-muted-foreground">Uploading your photo…</p>}
-        {error && (
-          <p id="photo-error" role="alert" className="text-destructive">
-            {error}
-          </p>
-        )}
-        {!error && !uploading && uploadState.ok && <p className="text-brand">Photo updated.</p>}
-        {!error && !removing && removeState.ok && <p className="text-brand">Photo removed.</p>}
-      </div>
+      {uploading && <p className="text-sm text-muted-foreground">Uploading your photo…</p>}
+      <FormMessage
+        success={
+          !error && !uploading && uploadState.ok
+            ? "Photo updated."
+            : !error && !removing && removeState.ok
+              ? "Photo removed."
+              : null
+        }
+      />
     </div>
   );
 }
