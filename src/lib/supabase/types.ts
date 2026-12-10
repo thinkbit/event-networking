@@ -753,6 +753,8 @@ export type Database = {
           status: MeetingRequestStatus;
           responded_at: string | null;
           created_at: string;
+          /** Set when the request proposes a new time for that meeting (NET-06-2). Written only by propose_new_time(). */
+          reschedules_meeting_id: string | null;
         };
         Insert: {
           id?: string;
@@ -764,6 +766,7 @@ export type Database = {
           status?: MeetingRequestStatus;
           responded_at?: string | null;
           created_at?: string;
+          reschedules_meeting_id?: string | null;
         };
         Update: {
           id?: string;
@@ -775,6 +778,7 @@ export type Database = {
           status?: MeetingRequestStatus;
           responded_at?: string | null;
           created_at?: string;
+          reschedules_meeting_id?: string | null;
         };
         Relationships: [
           {
@@ -1452,6 +1456,15 @@ export type Database = {
       request_meeting: { Args: { p_to_attendee: string; p_slot: string; p_message?: string | null }; Returns: string };
       /** Recipient declines a pending request (NET-06-1). Errors NW003, NW004 (already answered), NW005. */
       decline_meeting_request: { Args: { p_request: string }; Returns: undefined };
+      /** Either attendee cancels a scheduled meeting (NET-06-2). Errors NW003, NW004, NW005. */
+      cancel_meeting: { Args: { p_meeting: string }; Returns: undefined };
+      /**
+       * Either attendee of a scheduled meeting asks the other for a new slot (NET-06-2): a pending request linked
+       * to the meeting; accepting it moves the meeting. Returns the request id. Errors NW003-NW006, 22023, 23505.
+       */
+      propose_new_time: { Args: { p_meeting: string; p_slot: string; p_message?: string | null }; Returns: string };
+      /** The sender withdraws a pending request (NET-06-2). Errors NW003, NW004, NW005. */
+      cancel_meeting_request: { Args: { p_request: string }; Returns: undefined };
       /** Slot ids where the attendee is busy (meeting or blocked availability). */
       attendee_busy_slots: { Args: { attendee: string }; Returns: string[] };
       /** Saves the scanned attendee as a contact. Returns the contact id. Errors NW003, NW005. */
@@ -1733,6 +1746,31 @@ export type Database = {
           interest_ids: string[];
           offer_ids: string[];
           seek_ids: string[];
+        }[];
+      };
+      /**
+       * NET-07-1: sends a chat message from the caller (derived from the session) to `p_recipient`. Needs a
+       * non-cancelled meeting between them and no block. Error NW003 for every not-allowed case; 23514 when
+       * the trimmed body is not 1-1000 characters. Returns the message id.
+       */
+      send_message: { Args: { p_recipient: string; p_body: string }; Returns: string };
+      /**
+       * NET-07-1: the caller's chat threads in an event (people they exchanged messages or share a live
+       * meeting with, still visible to them), newest message first. `last_*` are null before the first message.
+       */
+      my_message_threads: {
+        Args: { p_event: string };
+        Returns: {
+          other_attendee_id: string;
+          name: string;
+          company: string | null;
+          job_title: string | null;
+          photo_path: string | null;
+          last_body: string | null;
+          last_from_me: boolean | null;
+          last_at: string | null;
+          unread_count: number;
+          can_send: boolean;
         }[];
       };
       /**

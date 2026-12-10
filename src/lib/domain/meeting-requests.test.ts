@@ -2,7 +2,16 @@ import { describe, expect, it } from "vitest";
 
 import {
   answerRequestInput,
+  cancelMeetingInput,
   canAnswer,
+  canWithdraw,
+  effectiveStatus,
+  filterByStatus,
+  parseStatusFilter,
+  proposeTimeInput,
+  requestsHref,
+  slotHasPassed,
+  statusCounts,
   formatDayLabel,
   freeSlots,
   groupSlotsByDay,
@@ -89,7 +98,7 @@ describe("requestErrorMessage", () => {
     expect(requestErrorMessage({ code: "23505" })).toMatch(/already asked/);
   });
 
-  it("explains a too-long message", () => {
+  it("explains an invalid time or a too-long message", () => {
     expect(requestErrorMessage({ code: "22023" })).toMatch(/300 characters/);
     expect(requestErrorMessage({ code: "23514" })).toMatch(/300 characters/);
   });
@@ -180,6 +189,11 @@ const request = (overrides: Partial<RequestView>): RequestView => ({
   startsAt: "2026-12-10T01:00:00Z",
   endsAt: "2026-12-10T01:15:00Z",
   locationName: null,
+  reschedulesMeetingId: null,
+  meetingStatus: null,
+  meetingMoved: false,
+  currentStartsAt: null,
+  currentEndsAt: null,
   ...overrides,
 });
 
@@ -228,5 +242,115 @@ describe("sortRequests and splitRequests", () => {
 describe("requestTimeLabel", () => {
   it("shows the day and the slot in the event time zone", () => {
     expect(requestTimeLabel(request({}), "Asia/Manila")).toBe("Thu 10 Dec, 09:00–09:15");
+  });
+});
+
+describe("proposeTimeInput and cancelMeetingInput", () => {
+  const MEETING = "20000000-0000-4000-8000-000000000001";
+
+  it("accepts a proposal with a trimmed message and stores a blank one as null", () => {
+    expect(proposeTimeInput.parse({ meetingId: MEETING, slotId: SLOT, message: "  Later?  " })).toEqual({ meetingId: MEETING, slotId: SLOT, message: "Later?" });
+    expect(proposeTimeInput.parse({ meetingId: MEETING, slotId: SLOT, message: " " }).message).toBeNull();
+  });
+
+  it("applies the 300-character limit", () => {
+    expect(proposeTimeInput.safeParse({ meetingId: MEETING, slotId: SLOT, message: "x".repeat(300) }).success).toBe(true);
+    expect(proposeTimeInput.safeParse({ meetingId: MEETING, slotId: SLOT, message: "x".repeat(301) }).success).toBe(false);
+  });
+
+  it.each([
+    ["no meeting", { slotId: SLOT, message: "" }],
+    ["a meeting that is not a uuid", { meetingId: "1 or 1=1", slotId: SLOT, message: "" }],
+    ["no slot", { meetingId: MEETING, message: "" }],
+    ["a slot that is not a uuid", { meetingId: MEETING, slotId: "09:00", message: "" }],
+  ])("rejects a proposal with %s", (_name, input) => {
+    expect(proposeTimeInput.safeParse(input).success).toBe(false);
+  });
+
+  it("drops fields it does not know", () => {
+    const parsed = proposeTimeInput.parse({ meetingId: MEETING, slotId: SLOT, message: "", toAttendeeId: "x", fromAttendeeId: "y" });
+    expect(Object.keys(parsed).sort()).toEqual(["meetingId", "message", "slotId"]);
+  });
+
+  it("cancelling needs only a meeting uuid", () => {
+    expect(cancelMeetingInput.safeParse({ meetingId: MEETING }).success).toBe(true);
+    expect(cancelMeetingInput.safeParse({ meetingId: "abc" }).success).toBe(false);
+    expect(cancelMeetingInput.safeParse({}).success).toBe(false);
+  });
+});
+
+describe("effectiveStatus", () => {
+  const NOW = new Date("2026-12-10T02:00:00Z");
+  const over = "2026-12-10T01:15:00Z";
+  const ahead = "2026-12-10T03:15:00Z";
+
+  it("shows a pending request for a slot that has passed as expired", () => {
+    expect(effectiveStatus({ status: "pending", endsAt: over, meetingStatus: null }, NOW)).toBe("expired");
+    expect(effectiveStatus({ status: "pending", endsAt: NOW.toISOString(), meetingStatus: null }, NOW)).toBe("expired");
+  });
+
+  it("keeps a pending request for a slot that is still ahead (or in progress) pending", () => {
+    expect(effectiveStatus({ status: "pending", endsAt: ahead, meetingStatus: null }, NOW)).toBe("pending");
+  });
+
+  it("does not turn answered requests into expired ones", () => {
+    for (const status of ["accepted", "declined", "cancelled"] as const) {
+      expect(effectiveStatus({ status, endsAt: over, meetingStatus: null }, NOW)).toBe(status);
+    }
+  });
+
+  it("keeps expired as expired", () => {
+    expect(effectiveStatus({ status: "expired", endsAt: ahead, meetingStatus: null }, NOW)).toBe("expired");
+  });
+
+  it("shows an accepted request whose meeting was cancelled as cancelled", () => {
+    expect(effectiveStatus({ status: "accepted", endsAt: ahead, meetingStatus: "cancelled" }, NOW)).toBe("cancelled");
+    expect(effectiveStatus({ status: "accepted", endsAt: ahead, meetingStatus: "scheduled" }, NOW)).toBe("accepted");
+    expect(effectiveStatus({ status: "accepted", endsAt: over, meetingStatus: "held" }, NOW)).toBe("accepted");
+  });
+});
+
+describe("slotHasPassed", () => {
+  it("is true once the slot has ended", () => {
+    const now = new Date("2026-12-10T01:15:00Z");
+    expect(slotHasPassed("2026-12-10T01:15:00Z", now)).toBe(true);
+    expect(slotHasPassed("2026-12-10T01:15:01Z", now)).toBe(false);
+  });
+});
+
+describe("status filters", () => {
+  it("parses a valid status and treats anything else as all", () => {
+    expect(parseStatusFilter("pending")).toBe("pending");
+    expect(parseStatusFilter(" expired ")).toBe("expired");
+    for (const bad of ["PENDING", "scheduled", "", "pending&x=1", "1 or 1=1", undefined, ["pending"]]) {
+      expect(parseStatusFilter(bad as string | string[] | undefined)).toBeNull();
+    }
+  });
+
+  it("filters by status and keeps everything for no filter", () => {
+    const list = [request({ id: "a", status: "pending" }), request({ id: "b", status: "declined" }), request({ id: "c", status: "pending" })];
+    expect(filterByStatus(list, "pending").map((r) => r.id)).toEqual(["a", "c"]);
+    expect(filterByStatus(list, "expired")).toEqual([]);
+    expect(filterByStatus(list, null)).toHaveLength(3);
+  });
+
+  it("counts every status, including zeros", () => {
+    const counts = statusCounts([request({ status: "pending" }), request({ status: "pending" }), request({ status: "cancelled" })]);
+    expect(counts).toEqual({ pending: 2, accepted: 0, declined: 0, cancelled: 1, expired: 0 });
+  });
+
+  it("builds the filter links", () => {
+    expect(requestsHref(null)).toBe("/requests");
+    expect(requestsHref("accepted")).toBe("/requests?status=accepted");
+  });
+});
+
+describe("canWithdraw", () => {
+  it("only the sender of a pending request can withdraw it", () => {
+    expect(canWithdraw({ direction: "sent", status: "pending" })).toBe(true);
+    expect(canWithdraw({ direction: "received", status: "pending" })).toBe(false);
+    for (const status of ["accepted", "declined", "cancelled", "expired"] as const) {
+      expect(canWithdraw({ direction: "sent", status })).toBe(false);
+    }
   });
 });

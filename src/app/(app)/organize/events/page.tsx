@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EVENT_STATUS_LABEL, canEditEvents } from "@/lib/domain/events";
-import { formatEventDates } from "@/lib/format";
+import { formatEventDayRange } from "@/lib/format";
 import { getMyOrgs, loadOrganizerEvents } from "@/lib/organizer/events";
 
 export const metadata: Metadata = { title: "Events" };
@@ -86,7 +86,7 @@ export default async function OrganizerEventsPage() {
                   <CardDescription className="flex flex-wrap gap-x-4 gap-y-1">
                     <span className="inline-flex items-center gap-1.5">
                       <CalendarDays aria-hidden="true" className="size-3.5" />
-                      {formatEventDates(event.startsOn, event.endsOn)}
+                      {formatEventDayRange(event.startsOn, event.endsOn)}
                     </span>
                     {event.venue && (
                       <span className="inline-flex items-center gap-1.5">
