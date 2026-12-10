@@ -1367,6 +1367,13 @@ export type Database = {
       };
       /** Recipient only. Returns the meeting id. Errors NW001-NW006. */
       accept_meeting_request: { Args: { request_id: string }; Returns: string };
+      /**
+       * Sends a meeting request as the caller (NET-06-1). Message max 300 characters (trimmed, blank = null).
+       * Returns the request id. Errors NW003 (group rule, block, other event), NW005 (slot), NW006, 22023, 23505.
+       */
+      request_meeting: { Args: { p_to_attendee: string; p_slot: string; p_message?: string | null }; Returns: string };
+      /** Recipient declines a pending request (NET-06-1). Errors NW003, NW004 (already answered), NW005. */
+      decline_meeting_request: { Args: { p_request: string }; Returns: undefined };
       /** Slot ids where the attendee is busy (meeting or blocked availability). */
       attendee_busy_slots: { Args: { attendee: string }; Returns: string[] };
       /** Saves the scanned attendee as a contact. Returns the contact id. Errors NW003, NW005. */
