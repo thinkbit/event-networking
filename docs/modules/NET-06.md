@@ -109,3 +109,43 @@ bash supabase/tests/run.sh          # SQL checks + concurrency (throwaway Postgr
 npm test                            # unit tests
 npm run test:e2e -- e2e/meeting-requests.spec.ts   # needs the local Supabase stack (docs/modules/NET-02.md)
 ```
+
+## Stage 4: Polish
+
+UX and accessibility pass over the whole module (request dialog, Inbox and Sent, agenda, cancel dialog, propose a new time) at 375 px and 1440 px, light and dark. No database change. Builds on `feat/net-06-3`.
+
+### What changed
+| Area | Change |
+|---|---|
+| Request dialog | Asking someone for a meeting (`/requests?to=<attendee id>`) is now a **dialog** over the Inbox and Sent lists (`RequestDialog`). It is never taller than the screen: title and description on top, **Cancel** and **Send request** at the bottom (side by side, 44 px tall on a phone), and the times in between **scroll inside their own box** with each day's name kept on top. Focus starts on the dialog (a screen reader reads the title and description first; no time looks pre-selected); Escape, Close or Cancel go back to `/requests` and put focus on the page title. "Not available" and "No free time slots" are shown inside the same dialog with Close (and Browse people). |
+| Picking a time | Native radio buttons in a labelled `radiogroup` (Tab, arrow keys, Space), 44 px tall on a phone, a tick as well as a fill on the chosen time, "6 free times, shown in the event's time zone." under the label, and "Chosen time: Fri 11 Dec, 1:00–1:20 PM" next to the button (Send stays disabled until a time is picked). The message uses the shared `Field` ("Message (optional)", counter as its description). The same form (`SlotForm`) serves Propose new time, so both screens look and behave alike. |
+| Accept, Decline, Cancel request, Cancel meeting | Shared `SubmitButton`: while one runs, the buttons are disabled and the one used shows a spinner with "Accepting…", "Declining…", "Cancelling…". `useSubmitLock()` (`src/components/requests/submit-lock.ts`) also refuses a second submit that arrives before React disables the button, so a double click sends one answer. Errors use `FormMessage`. |
+| Agenda | Each meeting leads with **"9:15 AM · Table 4"** in large type (24 px on a phone, 30 px from 640 px), then "9:15–9:30 AM · 15 min" and "With <name>" (underlined link). Propose new time and Cancel are 44 px tall on a phone. |
+| Times | Attendee screens of this module use a 12-hour clock in the event time zone: `formatClockTime()`, `formatTimeRange()` ("9:15–9:30 AM", "11:45 AM–12:15 PM"), `formatAtAGlance()` in `src/lib/domain/meeting-time.ts` (built from Intl parts, so no narrow no-break space). Organizer screens (NET-05, NET-08) keep `formatSlotLabel()`. |
+| Wording and components | Result banners use `Notice` and take focus when they appear (`ResultNotice`), so the outcome of Accept, Send or Cancel is read out. Status filters use the shared `FilterNav`; Inbox, Sent and Cancelled are `Section`s; empty lists use `EmptyState` with a next step (Edit profile, Browse people, Show all requests); loading uses `PageSkeleton` and errors `RouteError`. The cancel dialog's way out is **Close** (it used "Keep meeting"; `UI.md` discourages "Keep", and "Cancel" next to "Cancel meeting" would be ambiguous) and its text says the cancel cannot be undone. |
+
+### axe findings fixed
+| Page | Rule (impact) | Fix |
+|---|---|---|
+| Agenda | `label-content-name-mismatch` (serious): "Propose new time" was named "Propose **a** new time for the meeting with …" | Accessible name "Propose new time for the meeting with …" |
+| Sent | same rule: "Cancel request" was named "Cancel **the** request to …" | "Cancel request to …" |
+
+After the fixes axe reports no critical or serious issue on the request dialog, the Inbox and Sent lists (also with a pending request on each side), the agenda and the cancel dialog, light and dark, at 375 px and 1440 px.
+
+### Tests
+- Unit: `src/lib/domain/meeting-time.test.ts`, `src/components/requests/submit-lock.test.ts`, `src/components/requests/polish.test.tsx` (scroll box and fill layout, 44 px targets, radiogroup, Send disabled until a time is picked, Cancel before Send, FilterNav, agenda headline), plus the 12-hour labels in the existing request and agenda tests.
+- End to end: `e2e/meeting-requests-polish.spec.ts` on both projects (`mobile-375`, `desktop-1440`):
+  - axe on the request dialog, Inbox and Sent, agenda and cancel dialog in light and dark, and on Inbox and Sent with a pending request;
+  - at 375 × 667 the dialog is inside the screen, title, message and both buttons are visible, and the times scroll inside their box while the buttons stay put;
+  - Accept and Decline: a double click posts the server action once (counted), the button shows "Accepting…" / "Declining…" and both are disabled while it runs, and focus moves to the result;
+  - agenda headlines read "9:15 AM · Table 4", at least 24 px and semibold; buttons 44 px on a phone;
+  - the dialog by keyboard: focus on open, Tab / Space / arrow keys, Escape returns focus to the page title.
+  Each test cleans up (declines, or accepts and then cancels), so the seed's six free times on 11 Dec stay free.
+- `e2e/meeting-requests.spec.ts` follows the dialog, reads 12-hour labels, and no longer fails on a second run (its banner check matched the dev server's "Rendering…" indicator too, and its last check expected exactly one cancelled meeting at that time).
+- `e2e/ui-consistency.spec.ts` (attendee pages, light and dark, both widths) passes for `/requests` and `/agenda`.
+
+### Running them
+```
+npm test
+npm run test:e2e -- e2e/meeting-requests-polish.spec.ts e2e/meeting-requests.spec.ts   # local stack, seed times still ahead
+```
