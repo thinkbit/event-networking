@@ -1581,12 +1581,12 @@ export type Database = {
         }[];
       };
       /**
-       * NET-04-3: the caller saves ('saved'), skips ('skipped') or unsaves ('unsaved') another attendee
-       * of the same event. A target in another event, unknown, not joined, blocked or hidden raises
+       * NET-04-3: the caller saves ('saved'), skips ('skipped'), unsaves ('unsaved') or undoes a skip
+       * ('unskipped') for another attendee of the same event. A target in another event, unknown, not joined, blocked or hidden raises
        * NW005 (same answer for all). Errors: NW003, NW005, 22023.
        */
       set_recommendation_action: {
-        Args: { p_event: string; p_other: string; p_action: "saved" | "skipped" | "unsaved" };
+        Args: { p_event: string; p_other: string; p_action: "saved" | "skipped" | "unsaved" | "unskipped" };
         Returns: undefined;
       };
     };

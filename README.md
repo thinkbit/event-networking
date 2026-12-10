@@ -196,6 +196,9 @@ Internal helpers (`_group_pair_allowed`, `_is_blocked_between`, `_have_meeting_l
 | `attendee_busy_slots(attendee)` | Slot ids where a visible attendee is busy (meeting or blocked availability), without saying why. For "pick a free slot" | – |
 | `save_contact_by_badge(code, note?)` | Saves the attendee whose badge QR was scanned (same event, not blocked); upserts the note. Returns contact id | NW003, NW005 |
 | `my_blocked_attendees(p_event)` | The caller's own Blocked list for an event (attendee id, name, company, title, when); empty for anyone who is not a joined attendee of it. Never returns an email | - |
+| `recommendation_candidates(p_event)` | The people the caller may meet in an event (joined, visible, not blocked, groups may meet, something in common, not saved or skipped) with their tag ids per kind. The app scores and ranks them. See [Matchmaking (NET-04)](#matchmaking-net-04) | NW003 |
+| `saved_people(p_event)` | The caller's saved people who may still be shown, with tag ids per kind | NW003 |
+| `set_recommendation_action(p_event, p_other, p_action)` | The caller saves, skips, unsaves or unskips one person (`saved`, `skipped`, `unsaved`, `unskipped`). Unsave and unskip only delete the caller's own row of that kind | NW003, NW005, 22023 |
 | `review_attendee_report(p_report, p_status, p_note?, p_remove_attendee?)` | Organizers only: sets an open report to `dismissed` or `actioned` with an optional note; with `actioned` it can also set the reported attendee to `removed`. Writes the audit log; nothing is sent to anyone | NW003, NW005, NW013, 22023 |
 
 ### Error codes
@@ -294,7 +297,7 @@ Add a section to `rls_test.sql` for every new table or policy (`tests.login(uuid
 | File | Exports |
 |---|---|
 | `matching.ts` | `matchScore(a, b, rules, weights?)` → `{ score, reasons[] }` (shared interests, offer↔seek both ways, group-pair bonus; 0 when the group rules forbid both directions), `isGroupPairAllowed`, `canMeet`, `rankRecommendations`, `describeReason`, `DEFAULT_MATCH_WEIGHTS` |
-| `recommendations.ts` | `buildRecommendations(me, candidateRows, rules, tagName)` (top 20 with plain-words reasons), `recommendationParamsSchema`; see [docs/modules/NET-04.md](docs/modules/NET-04.md). `matching.ts` also exports `scoreMatch` (alias `matchScore`) |
+| `recommendations.ts` | `buildRecommendations(me, candidateRows, rules, tagName)` (top 20 with plain-words reasons), `buildSavedList`, `recommendationParamsSchema`, `recommendationActionSchema`, `rpcAction`; see [docs/modules/NET-04.md](docs/modules/NET-04.md). `matching.ts` also exports `scoreMatch` (alias `matchScore`) |
 | `slots.ts` | `generateSlots(window)` (mirror of `generate_slots`), `overlaps`, `findConflicts`, `isBusy`, `zonedTimeToUtc(day, time, tz = "Asia/Manila")`, `localDay`, `formatLocalTime`, `formatSlotLabel` |
 | `profile.ts` | `profileCompleteness(profile)` → `{ percent, items, missing }` (8 equal items), `isProfileComplete` |
 | `errors.ts` | `NETWORKING_ERRORS`, `errorMessage(error)` |
@@ -308,6 +311,24 @@ Add a section to `rls_test.sql` for every new table or policy (`tests.login(uuid
 - **Directory** (`/directory`): filter people by tag and kind (`?tag=<id>&kind=interest|offer|seek`); each card shows the person's tags. Tags of others are read with RLS (`can_see_attendee`), people through `attendee_directory`.
 - New error codes: `NW009` tag archived, `NW010` more than 10 tags of one kind, `NW011` same tag as offer and seek.
 - SQL tests: `supabase/tests/interests_tags.test.sql` (36 checks).
+
+## Matchmaking (NET-04)
+
+Attendees get a short, explainable list of people worth meeting. Nothing is learned or hidden: the same rules that rank a person are the reasons shown on their card. Details, tests and security review: [docs/modules/NET-04.md](docs/modules/NET-04.md).
+
+**Screens** (signed-in attendees): `/recommendations` ("Recommended for you") and `/recommendations/saved` ("Saved people").
+
+- **The score.** `scoreMatch(you, them)` in `src/lib/domain/matching.ts` adds points for what two people have in common: **10** for each shared interest, **20** for each time one person offers what the other looks for (checked both ways), and **+5** when the event's group rules say the two groups are meant to meet (only when something else matched). A pair that shares nothing scores 0 and is never shown, and a pair that the group rules forbid in both directions never matches. The list shows the **top 20**, best match first; equal scores are ordered by name, so the list is the same on every visit. The database applies the same rule (`_is_match`) to decide who may appear at all, so the app can never show someone the database would not.
+- **Reasons.** Every card says why in plain words, for example "Offers Payments, which you look for", "Looks for Cloud hosting, which you offer", "You are both interested in AI". A reason only names tags the two people have in common; nothing else about the other person's tags is shown.
+- **Skip.** Hides a person from your recommendations. A toast says "Skipped <name>" with an **Undo** button for **5 seconds**; after that, **Show the N skipped people again** (bottom of the list) brings everyone back. Skipping is private: the other person is never told.
+- **Save.** Keeps a person for later and moves them to the Saved list. Also private.
+- **Saved list.** Everyone you saved, with their reasons, **Request meeting** (opens `/requests?to=<id>`) and **Unsave**. Someone who has since hidden their profile, blocked you or left the event drops out of the list; saving them again is only possible while they are visible to you. Request meeting is disabled, with the reason written under the button, when the event is not open or the group rules do not let you request a meeting.
+- **Empty states.** No event joined; no tags yet (lists Interests, What you offer, What you look for and links to your profile); you skipped everyone (with Show skipped again); nobody matches yet; nothing saved yet.
+- **Loading and errors.** While the list loads, placeholder cards of the same shape are shown. A failed load shows a message and **Try again**.
+- **Phones and keyboards.** Cards stack in one column below 640 px (two columns on wider screens). Save, Skip, Unsave and Request meeting are 44 px tall on a phone (`h-11 sm:h-9`). Every button names the person (for example "Skip Sample Attendee 02"). After a card leaves the list, keyboard focus moves to the next card (or the page title when the list is empty).
+- **Accessibility checks.** `e2e/recommendations-polish.spec.ts` runs axe-core on Recommended, Saved and the no-tags state at 375 px and 1440 px and fails on critical or serious issues (axe-core is MPL-2.0, so it is not a dependency; see `e2e/support/axe.ts`).
+- **Data.** Saves and skips live in `networking.recommendation_actions` (private to the attendee who made them). All writes go through `set_recommendation_action()`.
+- SQL tests: `supabase/tests/recommendations.test.sql`, `recommendation_actions.test.sql`, `matchmaking_security.test.sql`, `recommendation_undo.test.sql`.
 
 ## Deploying (Netlify)
 
