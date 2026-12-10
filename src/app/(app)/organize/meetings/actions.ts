@@ -32,11 +32,18 @@ export async function markMeetingOutcome(_previous: OutcomeState, formData: Form
   });
   if (!parsed.success) return { ok: false, message: "That meeting or outcome is not valid." };
 
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("mark_meeting_outcome", {
-    p_meeting: parsed.data.meetingId,
-    p_status: parsed.data.status,
-  });
+  // The role was checked above (a redirect must not be caught). From here a thrown error (network,
+  // cookies) becomes a fixed message, never the error text.
+  let error: { code?: string | null } | null;
+  try {
+    const supabase = await createClient();
+    ({ error } = await supabase.rpc("mark_meeting_outcome", {
+      p_meeting: parsed.data.meetingId,
+      p_status: parsed.data.status,
+    }));
+  } catch {
+    return { ok: false, message: errorMessage(null) };
+  }
   if (error) {
     if (error.code === "NW004") return { ok: false, message: "This meeting was cancelled, so it cannot be marked." };
     return { ok: false, message: errorMessage(error) };

@@ -204,6 +204,28 @@ select tests.ok((select count(*) from networking.audit_log where action = 'expor
   and (select (after->>'rows')::int from networking.audit_log where action = 'export.feedback') = 1002,
   'two feedback pages: one audit row with 1,002 rows');
 
+-- The dashboard and the meetings table stay fast on the same large event.
+do $$
+declare
+  t0 timestamptz := clock_timestamp();
+  v_row record;
+  v_meetings bigint;
+begin
+  select * into v_row from networking.event_dashboard('e0000000-0000-4000-8000-000000000001') where day is null;
+  if v_row.attendees_joined <> 10 or v_row.meetings_booked <> 2002 or v_row.requests_sent <> 5 then
+    raise exception 'not ok - dashboard on the large event: % joined, % booked, % requests', v_row.attendees_joined, v_row.meetings_booked, v_row.requests_sent;
+  end if;
+  select max(total_count) into v_meetings from networking.event_meetings('e0000000-0000-4000-8000-000000000001', p_limit => 25, p_offset => 1000);
+  if v_meetings <> 2002 then
+    raise exception 'not ok - meetings table total on the large event: %', v_meetings;
+  end if;
+  if clock_timestamp() - t0 > interval '5 seconds' then
+    raise exception 'not ok - the dashboard and one meetings page took %', clock_timestamp() - t0;
+  end if;
+  raise notice 'ok - dashboard (10 joined, 2,002 booked) and a meetings page on the large event, in %', clock_timestamp() - t0;
+end;
+$$;
+
 -- Page mechanics.
 select tests.ok((select count(*) from networking.export_attendees('e0000000-0000-4000-8000-000000000001', 1000, 0)) = 1000,
   'a page holds at most the page size (1,000)');
