@@ -31,10 +31,10 @@ export function AddContactForm({ defaultCode }: { defaultCode: string }) {
           maxLength={2000}
           required
           aria-invalid={state.error ? true : undefined}
-          aria-describedby={state.error ? "badge-code-error" : "badge-code-help"}
+          aria-describedby={state.error ? "badge-code-error badge-code-help" : "badge-code-help"}
         />
         <p id="badge-code-help" className="text-xs text-muted-foreground">
-          Scan their badge QR with your phone&apos;s camera, or type the code shown under it.
+          Scan their badge QR with your phone&apos;s camera, or type the 32-character code shown under it (spaces are fine).
         </p>
         {state.error && (
           <p id="badge-code-error" role="alert" className="text-sm text-destructive">
@@ -42,7 +42,7 @@ export function AddContactForm({ defaultCode }: { defaultCode: string }) {
           </p>
         )}
       </div>
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" className="h-11 w-full sm:h-9 sm:w-auto" disabled={pending}>
         <UserPlus aria-hidden="true" />
         {pending ? "Saving…" : "Save contact"}
       </Button>

@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarDays, CheckCircle2, Contact, Download, QrCode as QrIcon, UserPlus } from "lucide-react";
+import { CalendarDays, Contact, Download, QrCode as QrIcon, UserPlus } from "lucide-react";
 
 import { EmptyState } from "@/components/empty-state";
 import { NoteEditor } from "@/components/contacts/note-editor";
+import { ResultNotice } from "@/components/requests/result-notice";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Page, PageHeader } from "@/components/page/page";
 import { Badge } from "@/components/ui/badge";
@@ -53,13 +54,13 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
         description={`${active.event.name}${contacts.length > 0 ? ` · ${contacts.length} ${contacts.length === 1 ? "contact" : "contacts"}` : ""}`}
         actions={
           <>
-            <Button asChild variant="outline">
+            <Button asChild variant="outline" className="h-11 sm:h-9">
               <Link href="/contacts/badge">
                 <QrIcon aria-hidden="true" />
                 My badge
               </Link>
             </Button>
-            <Button asChild>
+            <Button asChild className="h-11 sm:h-9">
               <Link href="/contacts/add">
                 <UserPlus aria-hidden="true" />
                 Add contact
@@ -69,12 +70,8 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
         }
       />
 
-      {result === "saved" && (
-        <p role="status" className="flex items-center gap-2 rounded-xl border bg-accent/40 p-3 text-sm">
-          <CheckCircle2 aria-hidden="true" className="size-4 text-brand" />
-          Contact saved. You can add a private note below.
-        </p>
-      )}
+      {/* The shared notice of the other modules: it takes focus, so a screen reader says the save worked. */}
+      {result === "saved" && <ResultNotice>Contact saved. You can add a private note below.</ResultNotice>}
 
       {contacts.length === 0 ? (
         <EmptyState
@@ -106,11 +103,11 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
                       <Badge variant="outline">{CONTACT_SOURCE_LABELS[c.source]}</Badge>
                     </div>
                   </div>
-                  <Button asChild variant="outline" size="sm" className="shrink-0">
-                    <a href={`/contacts/${c.attendeeId}/vcard`} download>
+                  <Button asChild variant="outline" size="sm" className="h-11 shrink-0 sm:h-8">
+                    <a href={`/contacts/${c.attendeeId}/vcard`} download aria-label={`Download vCard for ${c.name}`}>
                       <Download aria-hidden="true" />
-                      vCard
-                      <span className="sr-only"> for {c.name}</span>
+                      <span className="hidden sm:inline">Download vCard</span>
+                      <span className="sm:hidden">vCard</span>
                     </a>
                   </Button>
                 </div>
