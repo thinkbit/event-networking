@@ -57,7 +57,12 @@ const ORGANIZER: [string, string][] = [
   ["reports", `/organize/reports?event=${EVENT}`],
   ["matchmaking", "/organize/matchmaking"],
   ["matchmaking preview", `/organize/matchmaking/preview?event=${EVENT}`],
+  ["sponsor leads", `/organize/leads?event=${EVENT}`],
+  ["sponsor lead report", `/organize/leads/c0000000-0000-4000-8000-000000000005?event=${EVENT}`],
 ];
+
+/** A sponsor's own lead list (Sample Attendee 05 is in the Sponsor group). */
+const SPONSOR: [string, string][] = [["my leads", "/leads"]];
 
 const ADMIN: [string, string][] = [["admin", "/admin"]];
 
@@ -104,6 +109,11 @@ for (const theme of ["light", "dark"] as const) {
     test("attendee pages (invited, not joined yet)", async ({ page }, info) => {
       await signInWithEmailCode(page, "attendee12@example.ph");
       await checkPages(page, NOT_JOINED, theme, info);
+    });
+
+    test("sponsor attendee pages", async ({ page }, info) => {
+      await signInWithEmailCode(page, "attendee05@example.ph");
+      await checkPages(page, SPONSOR, theme, info);
     });
 
     test("organizer pages", async ({ page }, info) => {
