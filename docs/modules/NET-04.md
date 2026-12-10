@@ -86,3 +86,34 @@ An archived tag (NET-03) can no longer be picked but stays on the profiles that 
 | `e2e/recommendations.spec.ts` | Playwright: a seed buyer sees a seller with "Offers Payments, which you look for", saves them, finds them in Saved with Request meeting, unsaves (needs the local stack, like the other e2e specs) |
 
 Known limits (not bugs, no issue opened): the Saved page makes one `can_request_meeting` call per saved person (fine for the list sizes people actually save; a single RPC column would remove it), and "Request meeting" leads to the NET-06 placeholder until that stage lands.
+
+## Stage 4: Polish
+
+A UX and accessibility pass over `/recommendations` and `/recommendations/saved` at 375 px and 1440 px. The user-facing description (score, reasons, skip, save, Saved list) is in the README section "Matchmaking (NET-04)".
+
+### What changed
+| Area | Change |
+|---|---|
+| One card for both pages | `src/components/recommendations/recommendation-card.tsx` renders a person with `ReasonList` and the buttons for the page (`mode="recommended"`: Save, Skip; `mode="saved"`: Request meeting, Unsave). The two pages no longer carry their own copies of the card markup. |
+| Touch targets | `TOUCH_TARGET = "h-11 sm:h-9"` (`styles.ts`): 44 px tall on a phone for Save, Skip, Unsave, Request meeting (link and disabled), Show skipped again, the Saved link and the empty-state buttons; the normal 36 px from the `sm` breakpoint. |
+| Stacking | Lists use `grid gap-3 sm:grid-cols-2`: one column at 375 px, two at 1440 px. Checked for horizontal scrolling. |
+| Undo skip | Skip shows a toast "Skipped <name>" with an **Undo** button for 5 seconds (`UNDO_SKIP_MS`). Undo calls the same server action with `unskip` and confirms with "<name> is back in your recommendations." |
+| Loading | `recommendations/loading.tsx` renders `RecommendationsSkeleton`: title placeholders and four card-shaped placeholders (same height as a real card including the 44 px button row, so the page does not jump). It is one `role="status"` region with `aria-busy` and the label "Loading recommendations"; the placeholder cards are `aria-hidden`. Used by both pages. |
+| Keyboard | After a card leaves the list (save, skip, unsave) focus moves to the profile link of the next card, else the previous one, else the page title (`#matchmaking-title`, `tabIndex={-1}`), instead of dropping to the page body. |
+| Wording and labels | Messages are plain sentences ("Saved. Find them in your saved list.", "Skipped.", "Removed from your saved list.", "Skip undone. They are back in your recommendations."). Every button has an `aria-label` naming the person. The disabled Request meeting button used a `title` tooltip (not available on touch or to many screen readers): it now has `aria-describedby` pointing to visible text under the button. |
+
+### Database: `unskipped`
+Migration `20261210151640_unskip_recommendation.sql` replaces `networking.set_recommendation_action()` (same signature) so that it accepts a fourth action, **`unskipped`**: it deletes only the caller's **skip** of that person. `unsaved` deletes only the caller's save. Both need only that the person is in the event (NW005 otherwise), so they still work after the person hid their profile. Other errors are unchanged: NW003 (not a joined attendee, or the person is the caller), 22023 (unknown action). No new tables, so no new RLS. The app maps `save | skip | unsave | unskip` to `saved | skipped | unsaved | unskipped` with `rpcAction()` (`src/lib/domain/recommendations.ts`); `src/lib/supabase/types.ts` has the new value.
+
+### Accessibility check
+- **axe-core** on each page: critical and serious issues fail `e2e/recommendations-polish.spec.ts` (Recommended, Saved, no-tags empty state and Saved empty state; both viewports; the spec injects axe from `AXE_CORE_PATH` or the copy that `eslint-plugin-jsx-a11y` installs, so it is not a dependency).
+- Colors use the shadcn tokens (`text-muted-foreground`, `bg-primary`), no hardcoded colors; focus rings come from the shared `Button` and `PersonCard` (`focus-within:ring`).
+
+### Tests added
+| Where | What |
+|---|---|
+| `src/components/recommendations/recommendation-card.test.tsx` | 44 px classes on Save, Skip, Unsave and Request meeting; names on every button; the disabled Request meeting points to visible text and has no `title`; skeleton is a labelled busy region with four hidden cards |
+| `src/app/(app)/recommendations/actions.test.ts`, `src/lib/domain/recommendations.test.ts` | `unskip` accepted and mapped to `unskipped`; the success message of each action; `rpcAction` |
+| `supabase/tests/recommendation_undo.test.sql` (19 checks) | skip then undo brings the person back; `unskipped` leaves a save, `unsaved` leaves a skip; another attendee's skip is never touched; undo works for a person who is now hidden; NW005, NW003, 22023, anon denied; privileges and `search_path` unchanged |
+| `e2e/recommendations-polish.spec.ts` | axe on every page and viewport; 375 px: single column, no sideways scroll, buttons at least 44 px; Skip then Undo; Undo disappears after about 5 seconds; keyboard focus after Save; skeleton while loading |
+

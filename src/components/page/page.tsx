@@ -52,17 +52,19 @@ type PageHeaderProps = {
    * action is the last item and the only default-variant button; the others are `variant="outline"`.
    */
   actions?: React.ReactNode;
+  /** Id for the <h1>; also makes it programmatically focusable (focus fallback after an action removes a card). */
+  titleId?: string;
 };
 
 /** The top of every page: breadcrumbs, title (+ badges), description and the page's actions. */
-export function PageHeader({ title, description, breadcrumbs, badges, actions }: PageHeaderProps) {
+export function PageHeader({ title, description, breadcrumbs, badges, actions, titleId }: PageHeaderProps) {
   return (
     <header className="space-y-3">
       {breadcrumbs && breadcrumbs.length > 0 && <Breadcrumbs items={breadcrumbs} />}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold tracking-tight break-words">{title}</h1>
+            <h1 id={titleId} tabIndex={titleId ? -1 : undefined} className="text-2xl font-semibold tracking-tight break-words outline-none">{title}</h1>
             {badges}
           </div>
           {description && <div className="text-sm text-muted-foreground">{description}</div>}

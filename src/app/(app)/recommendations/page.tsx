@@ -2,12 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Bookmark, CalendarDays, SearchX, Sparkles, Tags } from "lucide-react";
 
-import { PersonCard } from "@/components/directory/person-card";
 import { EmptyState } from "@/components/empty-state";
 import { Page, PageHeader } from "@/components/page/page";
-import { ReasonList } from "@/components/recommendations/reason-list";
-import { RecommendationActions } from "@/components/recommendations/recommendation-actions";
+import { RecommendationCard } from "@/components/recommendations/recommendation-card";
 import { RestoreSkipped } from "@/components/recommendations/restore-skipped";
+import { PAGE_TITLE_ID, TOUCH_TARGET } from "@/components/recommendations/styles";
 import { Button } from "@/components/ui/button";
 import { getActiveAttendance, getPhotoUrls } from "@/lib/attendee/attendance";
 import { loadRecommendations } from "@/lib/attendee/recommendations";
@@ -22,13 +21,13 @@ export default async function RecommendationsPage() {
   if (!active) {
     return (
       <Page>
-        <PageHeader title="Recommended for you" />
+        <PageHeader title="Recommended for you" titleId={PAGE_TITLE_ID} />
         <EmptyState
           icon={CalendarDays}
           title="Join an event to get recommendations"
           description="We suggest people to meet from the event you have joined."
           action={
-            <Button asChild>
+            <Button asChild className={TOUCH_TARGET}>
               <Link href="/">Join an event</Link>
             </Button>
           }
@@ -45,6 +44,7 @@ export default async function RecommendationsPage() {
     <Page>
       <PageHeader
         title="Recommended for you"
+        titleId={PAGE_TITLE_ID}
         description={
           <>
             {event.name}
@@ -53,7 +53,7 @@ export default async function RecommendationsPage() {
           </>
         }
         actions={
-          <Button asChild variant="outline">
+          <Button asChild variant="outline" className={TOUCH_TARGET}>
             <Link href="/recommendations/saved">
               <Bookmark aria-hidden="true" />
               Saved
@@ -69,7 +69,7 @@ export default async function RecommendationsPage() {
             title="Add tags to get matches"
             description="We match you with people by what you care about, offer and look for. Pick at least one on your profile:"
             action={
-              <Button asChild>
+              <Button asChild className={TOUCH_TARGET}>
                 <Link href="/profile">Add tags on your profile</Link>
               </Button>
             }
@@ -97,10 +97,10 @@ export default async function RecommendationsPage() {
             description="Nobody who can meet you shares your interests or offers what you look for yet. Add more tags on your profile, check back as more people join, or browse everyone."
             action={
               <div className="flex flex-wrap justify-center gap-2">
-                <Button asChild>
+                <Button asChild className={TOUCH_TARGET}>
                   <Link href="/profile">Edit your tags</Link>
                 </Button>
-                <Button asChild variant="outline">
+                <Button asChild variant="outline" className={TOUCH_TARGET}>
                   <Link href="/directory">Browse people</Link>
                 </Button>
               </div>
@@ -115,24 +115,13 @@ export default async function RecommendationsPage() {
           </p>
           <ul className="grid gap-3 sm:grid-cols-2">
             {people.map((person) => (
-              <PersonCard
+              <RecommendationCard
                 key={person.id}
-                id={person.id}
-                name={person.name}
-                jobTitle={person.jobTitle}
-                company={person.company}
+                person={person}
+                eventId={event.id}
+                mode="recommended"
                 groupName={person.groupId ? (groupNames.get(person.groupId) ?? null) : null}
                 photoUrl={person.photoPath ? (photoUrls.get(person.photoPath) ?? null) : null}
-                isSelf={false}
-                tags={
-                  <div className="space-y-3">
-                    <ReasonList name={person.name} reasons={person.reasons} />
-                    {/* z-10 keeps the buttons above the card's click-through profile link. */}
-                    <div className="relative z-10">
-                      <RecommendationActions eventId={event.id} personId={person.id} personName={person.name} mode="recommended" />
-                    </div>
-                  </div>
-                }
               />
             ))}
           </ul>

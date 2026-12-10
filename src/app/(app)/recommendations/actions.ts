@@ -5,12 +5,18 @@ import { z } from "zod";
 
 import { requireUser } from "@/lib/auth/session";
 import { errorMessage } from "@/lib/domain/errors";
-import { recommendationActionSchema, storedAction } from "@/lib/domain/recommendations";
+import { recommendationActionSchema, rpcAction, type RecommendationActionInput } from "@/lib/domain/recommendations";
 import { createClient } from "@/lib/supabase/server";
 
 export type RecommendationActionResult = { ok: true; message: string } | { ok: false; message: string };
 
 const NOT_ALLOWED = errorMessage({ code: "NW003" });
+const SUCCESS: Record<RecommendationActionInput["action"], string> = {
+  save: "Saved. Find them in your saved list.",
+  skip: "Skipped.",
+  unsave: "Removed from your saved list.",
+  unskip: "Skip undone. They are back in your recommendations.",
+};
 const NOT_AVAILABLE = "That person is not available to you in this event.";
 
 function refresh() {
@@ -27,7 +33,7 @@ function refresh() {
 export async function updateRecommendation(input: {
   eventId: string;
   otherId: string;
-  action: "save" | "skip" | "unsave";
+  action: RecommendationActionInput["action"];
 }): Promise<RecommendationActionResult> {
   await requireUser();
   const parsed = recommendationActionSchema.safeParse(input);
@@ -38,7 +44,7 @@ export async function updateRecommendation(input: {
   const { error } = await supabase.rpc("set_recommendation_action", {
     p_event: eventId,
     p_other: otherId,
-    p_action: action === "unsave" ? "unsaved" : storedAction(action),
+    p_action: rpcAction(action),
   });
   if (error) {
     // NW005: the person is in another event, unknown, hidden or blocked. One message for all, so
@@ -47,8 +53,7 @@ export async function updateRecommendation(input: {
     return { ok: false, message: errorMessage(error) };
   }
   refresh();
-  if (action === "unsave") return { ok: true, message: "Removed from your saved list." };
-  return { ok: true, message: action === "save" ? "Saved. Find them in your saved list." : "Skipped. We will not recommend them again." };
+  return { ok: true, message: SUCCESS[action] };
 }
 
 /** Brings back everyone the caller skipped in this event (saved people are untouched). */

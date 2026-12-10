@@ -53,12 +53,30 @@ describe("updateRecommendation: authorization", () => {
     ["save", "saved"],
     ["skip", "skipped"],
     ["unsave", "unsaved"],
+    ["unskip", "unskipped"],
   ] as const)("maps %s to %s", async (action, stored) => {
     const result = await updateRecommendation({ eventId: EVENT, otherId: OTHER, action });
     expect(result.ok).toBe(true);
     expect(db.rpc).toHaveBeenCalledWith("set_recommendation_action", { p_event: EVENT, p_other: OTHER, p_action: stored });
     expect(revalidatePath).toHaveBeenCalledWith("/recommendations");
     expect(revalidatePath).toHaveBeenCalledWith("/recommendations/saved");
+  });
+});
+
+describe("updateRecommendation: messages (NET-04-4)", () => {
+  it.each([
+    ["save", "Saved. Find them in your saved list."],
+    ["skip", "Skipped."],
+    ["unsave", "Removed from your saved list."],
+    ["unskip", "Skip undone. They are back in your recommendations."],
+  ] as const)("answers %s with a plain sentence", async (action, message) => {
+    expect(await updateRecommendation({ eventId: EVENT, otherId: OTHER, action })).toEqual({ ok: true, message });
+  });
+
+  it("undoes a skip through the same function, never a direct table write", async () => {
+    await updateRecommendation({ eventId: EVENT, otherId: OTHER, action: "unskip" });
+    expect(db.rpc).toHaveBeenCalledTimes(1);
+    expect(db.calls).toHaveLength(0);
   });
 });
 
