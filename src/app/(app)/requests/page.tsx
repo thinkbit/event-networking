@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarX2, CircleCheck, Inbox, Send } from "lucide-react";
+import { CalendarX2, Inbox, Send } from "lucide-react";
 import { z } from "zod";
 
 import { EmptyState } from "@/components/empty-state";
@@ -8,6 +8,7 @@ import { Page, PageHeader } from "@/components/page/page";
 import { RequestForm } from "@/components/requests/request-form";
 import { RequestList } from "@/components/requests/request-list";
 import { Button } from "@/components/ui/button";
+import { Notice } from "@/components/ui/notice";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { canRequestMeeting } from "@/lib/attendee/directory";
 import { getActiveAttendance, type Attendance } from "@/lib/attendee/attendance";
@@ -45,12 +46,7 @@ export default async function RequestsPage({ searchParams }: PageProps<"/request
         }
       />
 
-      {notice && (
-        <p role="status" className="flex items-center gap-2 rounded-md border border-brand/30 bg-accent px-3 py-2 text-sm">
-          <CircleCheck aria-hidden="true" className="size-4 shrink-0 text-brand" />
-          {notice}
-        </p>
-      )}
+      {notice && <Notice variant="success">{notice}</Notice>}
 
       {active ? (
         <>
