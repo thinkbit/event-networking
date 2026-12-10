@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildImportReport,
+  csvSafeText,
+  looksLikeFormula,
   countInvites,
   filterInvites,
   isValidInviteEmail,
@@ -147,5 +149,88 @@ describe("invite list", () => {
     expect(parseInviteQuery("  acme ")).toBe("acme");
     expect(parseInviteQuery("x".repeat(150))).toHaveLength(100);
     expect(parseInviteQuery(undefined)).toBe("");
+  });
+});
+
+describe("CSV rows: blank, malformed, duplicate (NET-01-3)", () => {
+  const ctx = { groups, existingEmails: [] as string[] };
+
+  it("skips blank lines and all-blank spreadsheet rows, and keeps the real line numbers", () => {
+    const csv = ["name,email,notes", "", "Sample A,a@example.com,", ",,", "   ,  ,", 'Sample B,b@example.com,"note line 1\nnote line 2"', "Sample C,c@example.com,"].join("\n");
+    const result = buildImportReport(csv, ctx);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.report.counts.total).toBe(3);
+    // Line 6 holds the quoted line break, so Sample C is on line 8.
+    expect(result.report.rows.map((r) => [r.line, r.status])).toEqual([
+      [3, "add"],
+      [6, "add"],
+      [8, "add"],
+    ]);
+  });
+
+  it("reports malformed rows instead of crashing", () => {
+    const csv = ["name,email,company,group", "Only A Name", "Sample Tab,tab@example.com,Sample\tCo,", `${"x".repeat(201)},long@example.com,,`, "Sample Long Co,longco@example.com," + "c".repeat(201) + ","].join("\n");
+    const result = buildImportReport(csv, ctx);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.report.rows.map((r) => [r.line, r.status, r.message])).toEqual([
+      [2, "invalid_email", "Email is missing."],
+      [3, "invalid", "Company has characters that are not allowed."],
+      [4, "invalid", "Name must be at most 200 characters."],
+      [5, "invalid", "Company must be at most 200 characters."],
+    ]);
+    expect(result.report.toAdd).toEqual([]);
+  });
+
+  it("treats emails that differ only in case or spaces as duplicates", () => {
+    const csv = ["name,email", "Sample A,a@example.com", "Sample A2, A@Example.COM ", "Sample B,b@example.com"].join("\n");
+    const result = buildImportReport(csv, { groups, existingEmails: [" B@EXAMPLE.com"] });
+    expect(result.ok && result.report.rows.map((r) => r.status)).toEqual(["add", "duplicate", "duplicate"]);
+  });
+
+  it("rejects a 10,000-row file with a clear limit message", () => {
+    const csv = ["name,email", ...Array.from({ length: 10_000 }, (_, i) => `P${i},p${i}@example.com`)].join("\n");
+    expect(buildImportReport(csv, ctx)).toEqual({
+      ok: false,
+      error: "The file has 10000 rows; import at most 2000 at a time.",
+    });
+  });
+
+  it("rejects a file over 1 MB with a clear limit message", () => {
+    const csv = "name,email\n" + `Sample,big@example.com,${"x".repeat(1024 * 1024)}`;
+    expect(buildImportReport(csv, ctx)).toEqual({ ok: false, error: "The file is larger than 1 MB. Split it into smaller files." });
+  });
+});
+
+describe("formula cells (CSV injection)", () => {
+  it("stores name and company cells starting with =, +, - or @ as text", () => {
+    const csv = [
+      "name,email,company",
+      '"=HYPERLINK(""http://example.com"")",f1@example.com,+1-555',
+      "-Sample Minus,f2@example.com,@Sample Co.",
+      "Sample Plain,f3@example.com,Sample = Co.",
+    ].join("\n");
+    const result = buildImportReport(csv, { groups, existingEmails: [] });
+    expect(result.ok && result.report.toAdd).toEqual([
+      { name: `'=HYPERLINK("http://example.com")`, email: "f1@example.com", company: "'+1-555", groupId: null },
+      { name: "'-Sample Minus", email: "f2@example.com", company: "'@Sample Co.", groupId: null },
+      { name: "Sample Plain", email: "f3@example.com", company: "Sample = Co.", groupId: null },
+    ]);
+  });
+
+  it("refuses emails that start like a formula", () => {
+    const result = buildImportReport("name,email\nSample X,=cmd@example.com\nSample Y,+y@example.com", { groups, existingEmails: [] });
+    expect(result.ok && result.report.rows.map((r) => [r.status, r.message])).toEqual([
+      ["invalid_email", "Email cannot start with =, +, - or @."],
+      ["invalid_email", "Email cannot start with =, +, - or @."],
+    ]);
+  });
+
+  it("csvSafeText and looksLikeFormula", () => {
+    expect(csvSafeText("=1+1")).toBe("'=1+1");
+    expect(csvSafeText("\tx")).toBe("'\tx");
+    expect(csvSafeText("Sample")).toBe("Sample");
+    expect(looksLikeFormula("a=b")).toBe(false);
   });
 });

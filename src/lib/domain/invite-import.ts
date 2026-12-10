@@ -19,22 +19,30 @@ export const IMPORT_LIMITS = {
 // CSV
 // ------------------------------------------------------------------------------------------
 
+/** One parsed CSV record with the file line it starts on (1-based). */
+export type CsvRow = { line: number; cells: string[] };
+
 /**
  * Parses CSV text (RFC 4180: comma separated, "quoted" fields with "" for a quote, CRLF or LF
- * line ends, optional UTF-8 BOM). Blank lines are skipped. Throws on an unterminated quote.
+ * line ends, optional UTF-8 BOM) and keeps each record's starting line, so reports point at the
+ * right line even when the file has blank lines or line breaks inside quotes. Blank lines and
+ * records whose cells are all blank (",,," from spreadsheets) are skipped. Throws on an
+ * unterminated quote.
  */
-export function parseCsv(text: string): string[][] {
+export function parseCsvRows(text: string): CsvRow[] {
   const input = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
-  const rows: string[][] = [];
+  const rows: CsvRow[] = [];
   let row: string[] = [];
   let field = "";
   let inQuotes = false;
+  let line = 1;
+  let rowLine = 1;
   let i = 0;
 
   const endRow = () => {
     row.push(field);
     field = "";
-    if (!(row.length === 1 && row[0].trim() === "")) rows.push(row);
+    if (row.some((cell) => cell.trim() !== "")) rows.push({ line: rowLine, cells: row });
     row = [];
   };
 
@@ -51,6 +59,7 @@ export function parseCsv(text: string): string[][] {
         i++;
         continue;
       }
+      if (ch === "\n" || (ch === "\r" && input[i + 1] !== "\n")) line++;
       field += ch;
       i++;
       continue;
@@ -64,6 +73,8 @@ export function parseCsv(text: string): string[][] {
     } else if (ch === "\n" || ch === "\r") {
       endRow();
       if (ch === "\r" && input[i + 1] === "\n") i++;
+      line++;
+      rowLine = line;
     } else {
       field += ch;
     }
@@ -72,6 +83,30 @@ export function parseCsv(text: string): string[][] {
   if (inQuotes) throw new Error("unterminated quote");
   if (field !== "" || row.length > 0) endRow();
   return rows;
+}
+
+/** Cells only (see parseCsvRows). */
+export function parseCsv(text: string): string[][] {
+  return parseCsvRows(text).map((r) => r.cells);
+}
+
+// ------------------------------------------------------------------------------------------
+// Spreadsheet formula cells (CSV injection)
+// ------------------------------------------------------------------------------------------
+
+/** Cells a spreadsheet would run as a formula: starting with =, +, -, @, tab or carriage return. */
+const FORMULA_START = /^[=+\-@\t\r]/;
+
+export function looksLikeFormula(value: string): boolean {
+  return FORMULA_START.test(value);
+}
+
+/**
+ * Stores a formula-like cell as text by prefixing a single quote (OWASP CSV injection advice),
+ * so it stays inert if the list is opened in a spreadsheet later. Mirrors networking._csv_safe_text.
+ */
+export function csvSafeText(value: string): string {
+  return looksLikeFormula(value) ? `'${value}` : value;
 }
 
 // ------------------------------------------------------------------------------------------
@@ -125,6 +160,32 @@ export function isValidInviteEmail(value: string): boolean {
 const CONTROL_CHARS = /[\u0000-\u001F\u007F]/;
 const charLength = (value: string) => [...value].length;
 
+/**
+ * One CSV row, validated on the server. Email problems map to "invalid_email", the rest to
+ * "invalid"; the group is resolved against the event's groups afterwards.
+ */
+export const inviteRowSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .refine((v) => v !== "", "Name is missing.")
+    .refine((v) => charLength(v) <= IMPORT_LIMITS.name, `Name must be at most ${IMPORT_LIMITS.name} characters.`)
+    .refine((v) => !CONTROL_CHARS.test(v), "Name has characters that are not allowed."),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .refine((v) => v !== "", "Email is missing.")
+    .refine((v) => v === "" || !looksLikeFormula(v), "Email cannot start with =, +, - or @.")
+    .refine((v) => v === "" || looksLikeFormula(v) || isValidInviteEmail(v), "Email is not valid."),
+  company: z
+    .string()
+    .trim()
+    .refine((v) => charLength(v) <= IMPORT_LIMITS.company, `Company must be at most ${IMPORT_LIMITS.company} characters.`)
+    .refine((v) => !CONTROL_CHARS.test(v), "Company has characters that are not allowed."),
+  group: z.string().trim().max(100, "Group name is too long."),
+});
+
 export type ImportRowStatus = "add" | "duplicate" | "invalid_email" | "unknown_group" | "invalid";
 
 export type ImportRowResult = {
@@ -163,15 +224,15 @@ export function buildImportReport(csvText: string, context: ImportContext): Impo
   if (new TextEncoder().encode(csvText).length > IMPORT_LIMITS.maxBytes) {
     return { ok: false, error: "The file is larger than 1 MB. Split it into smaller files." };
   }
-  let table: string[][];
+  let table: CsvRow[];
   try {
-    table = parseCsv(csvText);
+    table = parseCsvRows(csvText);
   } catch {
     return { ok: false, error: "The file is not a valid CSV (a quoted value is not closed)." };
   }
   if (table.length === 0) return { ok: false, error: "The file is empty." };
 
-  const header = mapHeader(table[0]);
+  const header = mapHeader(table[0].cells);
   if (!header.ok) return { ok: false, error: header.error };
   const body = table.slice(1);
   if (body.length === 0) return { ok: false, error: "The file has a header but no attendee rows." };
@@ -189,27 +250,42 @@ export function buildImportReport(csvText: string, context: ImportContext): Impo
 
   const rows: ImportRowResult[] = [];
   const toAdd: InviteToAdd[] = [];
-  body.forEach((cells, index) => {
-    const name = cell(cells, "name");
-    const email = cell(cells, "email").toLowerCase();
-    const company = cell(cells, "company");
-    const group = cell(cells, "group");
-    const base = { line: index + 2, name, email, company, group };
-    const reject = (status: Exclude<ImportRowStatus, "add">, message: string) => rows.push({ ...base, status, message });
+  for (const { line, cells } of body) {
+    const raw = { name: cell(cells, "name"), email: cell(cells, "email"), company: cell(cells, "company"), group: cell(cells, "group") };
+    const base = { line, ...raw, email: raw.email.toLowerCase() };
+    const reject = (status: Exclude<ImportRowStatus, "add">, message: string) => {
+      rows.push({ ...base, status, message });
+    };
 
-    if (name === "") return reject("invalid", "Name is missing.");
-    if (charLength(name) > IMPORT_LIMITS.name || CONTROL_CHARS.test(name)) return reject("invalid", "Name is too long or has characters that are not allowed.");
-    if (charLength(company) > IMPORT_LIMITS.company || CONTROL_CHARS.test(company)) return reject("invalid", "Company is too long or has characters that are not allowed.");
-    if (!isValidInviteEmail(email)) return reject("invalid_email", email === "" ? "Email is missing." : "Email is not valid.");
+    const parsed = inviteRowSchema.safeParse(raw);
+    if (!parsed.success) {
+      // Report the first problem; name/company problems before email problems.
+      const issues = parsed.error.issues;
+      const other = issues.find((i) => i.path[0] !== "email");
+      const email = issues.find((i) => i.path[0] === "email");
+      if (other) reject("invalid", other.message);
+      else reject("invalid_email", email?.message ?? "Email is not valid.");
+      continue;
+    }
+    const { name, email, company, group } = parsed.data;
     const groupId = group === "" ? null : (groupsByName.get(group.toLowerCase()) ?? undefined);
-    if (groupId === undefined) return reject("unknown_group", `No attendee group called "${group}" in this event.`);
-    if (existing.has(email)) return reject("duplicate", "Already on this event's list.");
-    if (seen.has(email)) return reject("duplicate", "Repeats an earlier row in this file.");
+    if (groupId === undefined) {
+      reject("unknown_group", `No attendee group called "${group}" in this event.`);
+      continue;
+    }
+    if (existing.has(email)) {
+      reject("duplicate", "Already on this event's list.");
+      continue;
+    }
+    if (seen.has(email)) {
+      reject("duplicate", "Repeats an earlier row in this file.");
+      continue;
+    }
 
     seen.add(email);
     rows.push({ ...base, status: "add" });
-    toAdd.push({ name, email, company: company === "" ? null : company, groupId });
-  });
+    toAdd.push({ name: csvSafeText(name), email, company: company === "" ? null : csvSafeText(company), groupId });
+  }
 
   const counts = { total: rows.length, add: 0, duplicate: 0, invalid_email: 0, unknown_group: 0, invalid: 0 };
   for (const row of rows) counts[row.status]++;
