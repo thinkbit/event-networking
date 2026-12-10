@@ -1,9 +1,10 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef } from "react";
 
 import { createEvent, updateEvent, type EventFormState } from "@/app/(app)/organize/events/actions";
 import { NativeSelect } from "@/components/events/native-select";
+import { RequiredMark } from "@/components/events/required-mark";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -30,12 +31,22 @@ type EventFormProps = {
 
 const initialState: EventFormState = {};
 
+const FIELD_ORDER: readonly EventField[] = ["name", "startsOn", "endsOn", "timeZone", "venue", "description"];
+
 /** Create or edit an event: name, dates, time zone, venue, description. Validated again on the server. */
 export function EventForm(props: EventFormProps) {
   const action = props.mode === "create" ? createEvent : updateEvent;
   const [state, formAction, pending] = useActionState(action, initialState);
   const { initial, timeZones } = props;
   const errors = state.errors ?? {};
+  const summaryRef = useRef<HTMLDivElement>(null);
+  const failed = FIELD_ORDER.filter((field) => errors[field]);
+
+  // After a failed save, move focus to the list of problems so keyboard and screen-reader users land on it
+  // (the form re-renders and would otherwise leave focus on the page body).
+  useEffect(() => {
+    if (failed.length > 0) summaryRef.current?.focus();
+  }, [state, failed.length]);
 
   const fieldProps = (field: EventField) => ({
     id: `event-${field}`,
@@ -52,6 +63,39 @@ export function EventForm(props: EventFormProps) {
 
   return (
     <form action={formAction} className="space-y-5" noValidate>
+      <p className="text-sm text-muted-foreground">
+        Fields marked <span aria-hidden="true" className="text-destructive">*</span>
+        <span className="sr-only">with a star</span> are required.
+      </p>
+      {failed.length > 0 && (
+        <div
+          ref={summaryRef}
+          tabIndex={-1}
+          role="group"
+          aria-labelledby="event-errors-heading"
+          className="rounded-lg border border-destructive bg-background p-4 text-sm outline-none focus:ring-[3px] focus:ring-ring/50"
+        >
+          <p id="event-errors-heading" className="font-medium text-destructive">
+            {failed.length === 1 ? "1 thing needs fixing before this can be saved" : `${failed.length} things need fixing before this can be saved`}
+          </p>
+          <ul className="mt-2 list-disc space-y-1 pl-5">
+            {failed.map((field) => (
+              <li key={field}>
+                <a
+                  href={`#event-${field}`}
+                  className="underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    document.getElementById(`event-${field}`)?.focus();
+                  }}
+                >
+                  {errors[field]}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {props.mode === "edit" && <input type="hidden" name="eventId" value={props.eventId} />}
       {props.mode === "create" &&
         (props.orgs.length > 1 ? (
@@ -70,19 +114,25 @@ export function EventForm(props: EventFormProps) {
         ))}
 
       <div className="space-y-1.5">
-        <Label htmlFor="event-name">Event name</Label>
+        <Label htmlFor="event-name">
+            Event name <RequiredMark />
+          </Label>
         <Input {...fieldProps("name")} defaultValue={initial.name} maxLength={EVENT_LIMITS.name} required />
         {fieldError("name")}
       </div>
 
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <Label htmlFor="event-startsOn">Start date</Label>
+          <Label htmlFor="event-startsOn">
+            Start date <RequiredMark />
+          </Label>
           <Input {...fieldProps("startsOn")} type="date" defaultValue={initial.startsOn} required />
           {fieldError("startsOn")}
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="event-endsOn">End date</Label>
+          <Label htmlFor="event-endsOn">
+            End date <RequiredMark />
+          </Label>
           <Input {...fieldProps("endsOn")} type="date" defaultValue={initial.endsOn} required />
           {fieldError("endsOn")}
         </div>
@@ -127,11 +177,6 @@ export function EventForm(props: EventFormProps) {
       {state.ok && (
         <p role="status" className="text-sm text-muted-foreground">
           Changes saved.
-        </p>
-      )}
-      {Object.keys(errors).length > 0 && (
-        <p role="alert" className="sr-only">
-          Check the highlighted fields.
         </p>
       )}
 
