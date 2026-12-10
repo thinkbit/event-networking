@@ -38,3 +38,39 @@ Why the advisory lock: two people accepting different requests that share an att
 
 ### Not in this stage
 Cancelling a request or meeting, agenda, rescheduling, request expiry and reminders, and the request e-mails (`outbox`) belong to later stages. Nothing is sent: `accept_meeting_request()` only queues its `meeting.accepted` row.
+
+## Stage 2: Complete
+
+Cancel a meeting, propose a new time, a personal agenda, status filters on the request lists and reminder rows in the outbox. Builds on stage 1 (`feat/net-06-1`).
+
+### Screens
+- **`/agenda` ("My agenda")**: the attendee's scheduled meetings **by day**, each with time (event time zone), table and the other person (links to their profile). **Cancel** (confirmation dialog) and **Propose new time** on every meeting. Meetings the other person cancelled (or you did) are listed under **Cancelled**. Empty state: no event / no meetings yet with links to Recommended and Meeting requests.
+- **`/agenda/<meeting id>/reschedule`**: the free slots for both of you (the current slot and slots that are over are left out) plus an optional message. Nothing moves until the other person accepts. An unknown id, someone else's meeting or a cancelled one is a 404.
+- **`/requests`**: Inbox and Sent now have **status filters** (All, Pending, Accepted, Declined, Cancelled, Expired, with counts; `?status=`, an invalid value means All). A **New time** badge marks a proposal and says where the meeting is now; the sender of a pending request can **Cancel request**. After accepting, the table is shown; a moved meeting points to the agenda.
+- Every screen has a loading skeleton (`loading.tsx`), an error state with *Try again* (`error.tsx`) and empty states.
+
+### Rules
+- **Cancel** (`cancel_meeting`): either attendee, scheduled meetings only. The meeting becomes `cancelled`, which frees the slot and the table (the double-booking indexes cover scheduled meetings only). The other attendee sees it as cancelled (agenda and request list; the accepted request itself stays `accepted` so the organizer's acceptance numbers do not change), and gets a `meeting.cancelled` outbox row. Pending proposals for that meeting are cancelled. Errors `NW003` not an attendee, `NW004` not scheduled, `NW005` unknown.
+- **Propose a new time** (`propose_new_time`): either attendee, scheduled meeting, open event, group rules and blocks still apply (`NW003`, `NW004`, `NW005`, `NW006`; `22023` same slot or message over 300). It creates a **new pending request from the proposer to the other attendee with `reschedules_meeting_id` set**. A newer proposal from the same person replaces their older pending one. The other attendee can accept, decline, or counter-propose.
+- **Accept a proposal** (`accept_meeting_request`): the **same meeting is moved** to the new slot (no second meeting). Same checks as any accept (`NW001` busy or blocked slot, `NW002` no free table); the meeting keeps its table when that table is free in the new slot. Other pending proposals for that meeting are cancelled. The link cannot be forged: clients cannot insert or edit `reschedules_meeting_id` (insert policy and guard trigger), and accepting verifies the meeting belongs to exactly the two people of the request (`NW003`).
+- **Reminders**: every accept (new meeting or move) writes a queued `meeting.reminder` outbox row **for each of the two attendees** (payload: meeting, other attendee, start and end, table), plus the sender's `meeting.accepted` / `meeting.rescheduled` row. Rows stay `queued`; **nothing is ever sent**.
+- **Expired**: the database keeps `pending` for a request whose slot has passed (nothing sweeps it), so the lists show it as **Expired** (`effectiveStatus()` in `src/lib/domain/meeting-requests.ts`) without Accept or Decline, and the accept action refuses it (`NW004`). The accept RPC is deliberately not clock-dependent. Other pending requests for the same slot are expired by the database when one is accepted, as in stage 1.
+- **Withdraw** (`cancel_meeting_request`): the sender of a pending request cancels it (`NW003`, `NW004`, `NW005`).
+- Lock order is slot advisory lock, meeting row, request rows in every function, so cancelling, proposing and accepting cannot deadlock.
+
+### Database (migration `20261210153500_meeting_requests_complete.sql`)
+No new tables. New column `meeting_requests.reschedules_meeting_id` (composite FK to `meetings`, deleted with the meeting), the insert policy `meeting_requests_insert_sender` now requires it to be null, `meeting_requests_guard` treats it as immutable. New RPCs `cancel_meeting`, `propose_new_time`, `cancel_meeting_request`; `accept_meeting_request` replaced (moves, reminders).
+
+### Code
+- `src/lib/domain/meeting-requests.ts`: `effectiveStatus`, `slotHasPassed`, status filters (`parseStatusFilter`, `filterByStatus`, `statusCounts`, `requestsHref`), `proposeTimeInput`, `cancelMeetingInput`, `canWithdraw`. `src/lib/domain/agenda.ts`: `groupAgendaByDay`, `splitAgenda`.
+- `src/lib/meetings/agenda.ts`, `src/lib/meetings/requests.ts`: server-only reads under RLS.
+- `src/app/(app)/agenda/actions.ts` (`cancelMeeting`, `proposeNewTime`), `src/app/(app)/requests/actions.ts` (+ `cancelRequest`).
+- `src/components/agenda/`, `src/components/requests/` (`slot-picker`, `message-field`, `reschedule-form`, `cancel-request-button`, `status-filter`).
+
+### Tests
+- Unit: `src/lib/domain/{meeting-requests,agenda}.test.ts`, `src/app/(app)/{requests,agenda}/actions.test.ts`, `src/components/{requests,agenda}/*.test.tsx`.
+- SQL: `supabase/tests/meeting_complete.test.sql` (69 checks: cancel frees slot and table, either attendee, proposals move the meeting, link cannot be forged, NW001-NW006, reminders for both attendees and nothing sent).
+- Concurrency: `supabase/tests/concurrency.sh` also races accepting a proposal against cancelling the meeting (either one slowed down): no deadlock, the meeting ends cancelled and both slots are free.
+
+### Note for NET-08
+`event_dashboard()` counts requests by status, so a proposal counts as a request sent (and accepted when accepted). Excluding rows with `reschedules_meeting_id` there is a NET-08 decision.
