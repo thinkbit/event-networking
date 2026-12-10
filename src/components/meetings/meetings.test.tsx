@@ -25,6 +25,17 @@ const meeting = (overrides: Partial<MeetingRow> = {}): MeetingRow => ({
   ...overrides,
 });
 
+describe("MeetingsTable layout", () => {
+  it("scrolls inside its own box: the wrapper is positioned, so the sr-only row messages cannot widen the page", () => {
+    const html = renderToStaticMarkup(<MeetingsTable rows={[meeting()]} timeZone="Asia/Manila" />);
+    const wrapper = html.match(/^<div class="([^"]*)"/)?.[1] ?? "";
+    expect(wrapper.split(" ")).toEqual(expect.arrayContaining(["relative", "overflow-x-auto"]));
+    // Each row does carry a sr-only status message (the thing that has to be contained).
+    expect(html).toContain('role="status"');
+    expect(html).toContain("sr-only");
+  });
+});
+
 describe("MeetingsTable", () => {
   it("shows time in the event time zone, location, both attendees and the status", () => {
     const html = renderToStaticMarkup(<MeetingsTable rows={[meeting()]} timeZone="Asia/Manila" />);

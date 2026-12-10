@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   attendeesCsv,
+  csvHeader,
+  csvRows,
   exportFilename,
   feedbackCsv,
   formatLocalDateTime,
@@ -172,5 +174,63 @@ describe("isExportKind", () => {
     expect(isExportKind("messages")).toBe(false);
     expect(isExportKind("contacts")).toBe(false);
     expect(isExportKind(null)).toBe(false);
+  });
+});
+
+describe("streaming form (header + rows per page)", () => {
+  it("is byte for byte the whole-file CSV, for every export", () => {
+    expect(csvHeader("attendees", TZ) + csvRows("attendees", [attendee, attendee], TZ)).toBe(attendeesCsv([attendee, attendee], TZ));
+    expect(csvHeader("meetings", TZ) + csvRows("meetings", [meeting], TZ)).toBe(meetingsCsv([meeting], TZ));
+    expect(csvHeader("feedback", TZ) + csvRows("feedback", [feedback], TZ)).toBe(feedbackCsv([feedback], TZ));
+  });
+
+  it("writes only the header when there are no rows, and nothing for an empty page", () => {
+    expect(csvRows("attendees", [], TZ)).toBe("");
+    expect(csvHeader("meetings", TZ)).toBe(meetingsCsv([], TZ));
+    expect(csvHeader("attendees", "Asia/Tokyo")).toContain("Joined at (Asia/Tokyo)");
+  });
+
+  it("joins pages into one file with a single header", () => {
+    const pageOne = csvRows("attendees", [attendee], TZ);
+    const pageTwo = csvRows("attendees", [{ ...attendee, name: "Sample Attendee 02" }], TZ);
+    const file = csvHeader("attendees", TZ) + pageOne + pageTwo;
+    expect(file.split("\r\n")).toHaveLength(4); // header, 2 rows, trailing empty
+    expect(file.match(/^Name,/gm)).toHaveLength(1);
+  });
+});
+
+describe("CSV injection: cells that start with = + - @ are escaped in every export", () => {
+  const FORMULAS = ["=1+1", "+1+1", "-1+1", "@SUM(1)", '=cmd|"/C calc"!A0'];
+
+  /** Every field of a CSV text that does not itself start inside quotes after a doubled quote. */
+  function dataCells(csv: string): string[] {
+    const [, ...rows] = csv.split("\r\n").filter(Boolean);
+    return rows.flatMap((row) => row.match(/("(?:[^"]|"")*"|[^,]*)(?=,|$)/g) ?? []);
+  }
+
+  it.each(FORMULAS)("attendees: %s typed into a name, company, job title or group", (formula) => {
+    const csv = attendeesCsv([{ ...attendee, name: formula, company: formula, job_title: formula, group_name: formula }], TZ);
+    const cells = dataCells(csv).map((cell) => cell.replace(/^"/, ""));
+    for (const cell of cells) expect(cell).not.toMatch(/^[=+\-@]/);
+    expect(csv.split("\r\n")[1]).toContain("'" + formula.slice(0, 2));
+  });
+
+  it.each(FORMULAS)("meetings: %s typed into names, companies and the location", (formula) => {
+    const csv = meetingsCsv(
+      [{ ...meeting, attendee_a_name: formula, attendee_b_name: formula, attendee_a_company: formula, attendee_b_company: formula, location_name: formula }],
+      TZ,
+    );
+    for (const cell of dataCells(csv).map((c) => c.replace(/^"/, ""))) expect(cell).not.toMatch(/^[=+\-@]/);
+  });
+
+  it.each(FORMULAS)("feedback: %s typed into the note", (formula) => {
+    const csv = feedbackCsv([{ ...feedback, note: formula }], TZ);
+    for (const cell of dataCells(csv).map((c) => c.replace(/^"/, ""))) expect(cell).not.toMatch(/^[=+\-@]/);
+    expect(csv).toContain("'" + formula.slice(0, 2));
+  });
+
+  it("keeps the text of the cell, only prefixed (nothing is lost)", () => {
+    const csv = attendeesCsv([{ ...attendee, name: "=2+2" }], TZ);
+    expect(csv.split("\r\n")[1].startsWith("'=2+2,")).toBe(true); // first cell of the row
   });
 });
