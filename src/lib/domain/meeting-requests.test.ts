@@ -153,8 +153,8 @@ describe("groupSlotsByDay", () => {
     const days = groupSlotsByDay([S1, S2, NEXT_DAY], "Asia/Manila");
     expect(days.map((d) => d.day)).toEqual(["2026-12-10", "2026-12-11"]);
     expect(days[0]?.label).toBe("Thu 10 Dec");
-    expect(days[0]?.slots.map((s) => s.label)).toEqual(["09:00–09:15", "09:15–09:30"]);
-    expect(days[1]?.slots.map((s) => s.label)).toEqual(["13:00–13:15"]);
+    expect(days[0]?.slots.map((s) => s.label)).toEqual(["9:00–9:15 AM", "9:15–9:30 AM"]);
+    expect(days[1]?.slots.map((s) => s.label)).toEqual(["1:00–1:15 PM"]);
   });
 
   it("puts a late-evening UTC slot on the next local day", () => {
@@ -241,7 +241,7 @@ describe("sortRequests and splitRequests", () => {
 
 describe("requestTimeLabel", () => {
   it("shows the day and the slot in the event time zone", () => {
-    expect(requestTimeLabel(request({}), "Asia/Manila")).toBe("Thu 10 Dec, 09:00–09:15");
+    expect(requestTimeLabel(request({}), "Asia/Manila")).toBe("Thu 10 Dec, 9:00–9:15 AM");
   });
 });
 

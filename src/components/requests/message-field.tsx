@@ -1,11 +1,10 @@
 "use client";
 
-import { Label } from "@/components/ui/label";
+import { Field } from "@/components/forms/form";
 import { Textarea } from "@/components/ui/textarea";
 import { messageCharsLeft, REQUEST_MESSAGE_MAX } from "@/lib/domain/meeting-requests";
-import { cn } from "@/lib/utils";
 
-/** Optional message with a live "characters left" counter (limit 300, same as the database). */
+/** Optional message with a "characters left" counter under it (limit 300, same as the database). */
 export function MessageField({
   value,
   onChange,
@@ -19,21 +18,24 @@ export function MessageField({
   const tooLong = left < 0;
 
   return (
-    <div className="space-y-2">
-      <Label htmlFor="request-message">Message (optional)</Label>
+    <Field
+      id="request-message"
+      label="Message"
+      optional
+      hint={
+        <span className={tooLong ? "font-medium text-destructive" : undefined}>
+          {tooLong ? `${-left} characters over the ${REQUEST_MESSAGE_MAX} limit` : `${left} of ${REQUEST_MESSAGE_MAX} characters left`}
+        </span>
+      }
+    >
       <Textarea
-        id="request-message"
         name="message"
-        rows={4}
+        rows={3}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
-        aria-describedby="request-message-count"
         aria-invalid={tooLong}
       />
-      <p id="request-message-count" className={cn("text-xs", tooLong ? "text-destructive" : "text-muted-foreground")}>
-        {tooLong ? `${-left} characters over the ${REQUEST_MESSAGE_MAX} limit` : `${left} of ${REQUEST_MESSAGE_MAX} characters left`}
-      </p>
-    </div>
+    </Field>
   );
 }

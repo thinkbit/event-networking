@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarClock, CalendarX2, CircleCheck } from "lucide-react";
+import { CalendarClock, CalendarX2 } from "lucide-react";
 
 import { AgendaList } from "@/components/agenda/agenda-list";
 import { EmptyState } from "@/components/empty-state";
 import { Page, PageHeader } from "@/components/page/page";
+import { Section } from "@/components/page/section";
+import { ResultNotice } from "@/components/requests/result-notice";
 import { Button } from "@/components/ui/button";
 import { getActiveAttendance, type Attendance } from "@/lib/attendee/attendance";
 import { groupAgendaByDay, splitAgenda } from "@/lib/domain/agenda";
@@ -32,17 +34,12 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
         title="My agenda"
         description={
           active
-            ? `Your confirmed meetings at ${active.event.name}, with the time and table.`
+            ? `Your confirmed meetings at ${active.event.name}: when, where and with whom. Times are in the event's time zone.`
             : "Your agenda belongs to an event. Join an event to book meetings."
         }
       />
 
-      {notice && (
-        <p role="status" className="flex items-center gap-2 rounded-md border border-brand/30 bg-accent px-3 py-2 text-sm">
-          <CircleCheck aria-hidden="true" className="size-4 shrink-0 text-brand" />
-          {notice}
-        </p>
-      )}
+      {notice && <ResultNotice>{notice}</ResultNotice>}
 
       {active ? (
         <Meetings active={active} />
@@ -90,11 +87,17 @@ async function Meetings({ active }: { active: Attendance }) {
       )}
 
       {cancelled.length > 0 && (
-        <section aria-labelledby="cancelled-heading" className="space-y-3">
-          <h2 id="cancelled-heading" className="flex items-center gap-2 text-lg font-semibold">
-            <CalendarX2 aria-hidden="true" className="size-5 text-muted-foreground" />
-            Cancelled
-          </h2>
+        <Section
+          variant="plain"
+          id="cancelled-heading"
+          title={
+            <span className="flex items-center gap-2">
+              <CalendarX2 aria-hidden="true" className="size-5 text-muted-foreground" />
+              Cancelled
+            </span>
+          }
+          description="These times and tables are free again."
+        >
           <ul aria-label="Cancelled meetings" className="space-y-2">
             {groupAgendaByDay(cancelled, timeZone).flatMap((day) =>
               day.meetings.map((meeting) => (
@@ -105,7 +108,7 @@ async function Meetings({ active }: { active: Attendance }) {
               )),
             )}
           </ul>
-        </section>
+        </Section>
       )}
     </>
   );

@@ -4,7 +4,8 @@
  */
 import type { MeetingStatus } from "@/lib/supabase/types";
 import { formatDayLabel } from "./meeting-requests";
-import { DEFAULT_TIME_ZONE, formatSlotLabel, localDay } from "./slots";
+import { durationMinutes, formatAtAGlance, formatClockTime, formatTimeRange } from "./meeting-time";
+import { DEFAULT_TIME_ZONE, localDay } from "./slots";
 
 export type AgendaMeeting = {
   id: string;
@@ -17,10 +18,24 @@ export type AgendaMeeting = {
   otherName: string;
 };
 
+/** A meeting with its labels in the event time zone (12-hour clock, NET-06-4). */
+export type AgendaEntry = AgendaMeeting & {
+  /** "9:15–9:30 AM" */
+  timeLabel: string;
+  /** "9:15 AM" */
+  startLabel: string;
+  /** "9:15 AM · Table 4": the agenda's large headline. */
+  glanceLabel: string;
+  /** "9:30 AM" */
+  endLabel: string;
+  /** Length in whole minutes (15). */
+  minutes: number;
+};
+
 export type AgendaDay = {
   day: string;
   label: string;
-  meetings: Array<AgendaMeeting & { timeLabel: string }>;
+  meetings: AgendaEntry[];
 };
 
 /** Only a scheduled meeting can be cancelled or moved. */
@@ -41,10 +56,16 @@ export function groupAgendaByDay(meetings: readonly AgendaMeeting[], timeZone: s
   const days = new Map<string, AgendaDay>();
   const sorted = [...meetings].sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.id.localeCompare(b.id));
   for (const meeting of sorted) {
-    const start = new Date(meeting.startsAt);
-    const day = localDay(start, timeZone);
+    const day = localDay(new Date(meeting.startsAt), timeZone);
     const group = days.get(day) ?? { day, label: formatDayLabel(day), meetings: [] };
-    group.meetings.push({ ...meeting, timeLabel: formatSlotLabel({ startsAt: start, endsAt: new Date(meeting.endsAt) }, timeZone) });
+    group.meetings.push({
+      ...meeting,
+      timeLabel: formatTimeRange(meeting.startsAt, meeting.endsAt, timeZone),
+      startLabel: formatClockTime(meeting.startsAt, timeZone),
+      glanceLabel: formatAtAGlance(meeting.startsAt, meeting.locationName, timeZone),
+      endLabel: formatClockTime(meeting.endsAt, timeZone),
+      minutes: durationMinutes(meeting.startsAt, meeting.endsAt),
+    });
     days.set(day, group);
   }
   return [...days.values()].sort((a, b) => a.day.localeCompare(b.day));
