@@ -9,12 +9,16 @@ const rpc = vi.fn();
 const maybeSingle = vi.fn();
 const loadMyAttendances = vi.fn();
 const loadBusySlotIds = vi.fn();
+const loadRequestSlotEnd = vi.fn();
 
 vi.mock("@/lib/auth/session", () => ({ requireUser: () => requireUser() }));
 vi.mock("next/cache", () => ({ revalidatePath: (path: string) => revalidatePath(path) }));
 vi.mock("next/navigation", () => ({ redirect: (url: string) => redirect(url) }));
 vi.mock("@/lib/attendee/attendance", () => ({ loadMyAttendances: () => loadMyAttendances() }));
-vi.mock("@/lib/meetings/requests", () => ({ loadBusySlotIds: (id: string) => loadBusySlotIds(id) }));
+vi.mock("@/lib/meetings/requests", () => ({
+  loadBusySlotIds: (id: string) => loadBusySlotIds(id),
+  loadRequestSlotEnd: (id: string) => loadRequestSlotEnd(id),
+}));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     rpc,
@@ -22,7 +26,7 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 
-import { acceptRequest, declineRequest, sendRequest } from "./actions";
+import { acceptRequest, cancelRequest, declineRequest, sendRequest } from "./actions";
 
 const EVENT = "e0000000-0000-4000-8000-000000000001";
 const ME = "c0000000-0000-4000-8000-000000000001";
@@ -45,6 +49,7 @@ beforeEach(() => {
   maybeSingle.mockResolvedValue({ data: { event_id: EVENT }, error: null });
   loadMyAttendances.mockResolvedValue([{ attendeeId: ME, event: { id: EVENT } }]);
   loadBusySlotIds.mockResolvedValue([]);
+  loadRequestSlotEnd.mockResolvedValue("2999-01-01T00:00:00Z");
   rpc.mockResolvedValue({ data: "new-id", error: null });
 });
 
@@ -132,10 +137,29 @@ describe("sendRequest", () => {
 });
 
 describe("acceptRequest and declineRequest", () => {
-  it("accept calls accept_meeting_request() and shows the table on the list", async () => {
+  it("accept calls accept_meeting_request() and shows the table on the list and in the agenda", async () => {
     await expect(acceptRequest({}, form({ requestId: REQUEST }))).rejects.toThrow("NEXT_REDIRECT /requests?result=accepted");
     expect(rpc).toHaveBeenCalledWith("accept_meeting_request", { request_id: REQUEST });
     expect(revalidatePath).toHaveBeenCalledWith("/requests");
+    expect(revalidatePath).toHaveBeenCalledWith("/agenda");
+  });
+
+  it("accept refuses a request for a slot that has passed (it shows as expired) without calling the database", async () => {
+    loadRequestSlotEnd.mockResolvedValue("2020-01-01T00:00:00Z");
+    const result = await acceptRequest({}, form({ requestId: REQUEST }));
+    expect(result.error).toBe("This request was already answered, cancelled or expired.");
+    expect(rpc).not.toHaveBeenCalled();
+    expect(revalidatePath).toHaveBeenCalledWith("/requests");
+  });
+
+  it("decline still works for a request whose slot has passed", async () => {
+    loadRequestSlotEnd.mockResolvedValue("2020-01-01T00:00:00Z");
+    await expect(declineRequest({}, form({ requestId: REQUEST }))).rejects.toThrow("NEXT_REDIRECT /requests?result=declined");
+  });
+
+  it("cancel withdraws the request through cancel_meeting_request()", async () => {
+    await expect(cancelRequest({}, form({ requestId: REQUEST }))).rejects.toThrow("NEXT_REDIRECT /requests?result=cancelled");
+    expect(rpc).toHaveBeenCalledWith("cancel_meeting_request", { p_request: REQUEST });
   });
 
   it("decline calls decline_meeting_request()", async () => {
@@ -146,6 +170,7 @@ describe("acceptRequest and declineRequest", () => {
   it.each([
     ["accept", acceptRequest],
     ["decline", declineRequest],
+    ["cancel", cancelRequest],
   ])("%s needs a signed-in user", async (_name, action) => {
     requireUser.mockRejectedValue(new Error("NEXT_REDIRECT /login"));
     await expect(action({}, form({ requestId: REQUEST }))).rejects.toThrow("NEXT_REDIRECT /login");
@@ -155,6 +180,7 @@ describe("acceptRequest and declineRequest", () => {
   it.each([
     ["accept", acceptRequest],
     ["decline", declineRequest],
+    ["cancel", cancelRequest],
   ])("%s rejects an id that is not a uuid before the database is called", async (_name, action) => {
     expect((await action({}, form({ requestId: "1 or 1=1" }))).error).toBe("That link is not valid. Go back and try again.");
     expect((await action({}, form({}))).error).toBeTruthy();
@@ -164,6 +190,7 @@ describe("acceptRequest and declineRequest", () => {
   it.each([
     ["accept", acceptRequest],
     ["decline", declineRequest],
+    ["cancel", cancelRequest],
   ])("%s tells the user an already answered request is closed (NW004) and refreshes the list", async (_name, action) => {
     rpc.mockResolvedValue({ data: null, error: { code: "NW004", message: "no longer pending" } });
     const result = await action({}, form({ requestId: REQUEST }));
