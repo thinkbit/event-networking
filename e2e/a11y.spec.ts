@@ -27,6 +27,8 @@ declare global {
 
 async function expectNoSeriousIssues(page: Page, label: string) {
   await page.waitForLoadState("networkidle");
+  // Let dialog/sheet animations finish: axe would read half-faded colors as a contrast problem.
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   await page.evaluate(readFileSync(axePath as string, "utf8"));
   const result = await page.evaluate(() => window.axe.run(document, { resultTypes: ["violations"] }));
   const serious = result.violations

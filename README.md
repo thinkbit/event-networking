@@ -181,6 +181,8 @@ Internal helpers (`_group_pair_allowed`, `_is_blocked_between`, `_have_meeting_l
 | `accept_meeting_request(request_id)` | Recipient only: locks the request, checks event open, rules, blocks and both attendees free (no meeting, no availability block), assigns a free location (reserved-for-their-group first, then `sort_order`, name) and creates the meeting; expires other pending requests of either attendee in that slot; queues a `meeting.accepted` outbox email and an audit row. Returns meeting id | NW001–NW006 |
 | `attendee_busy_slots(attendee)` | Slot ids where a visible attendee is busy (meeting or blocked availability), without saying why. For "pick a free slot" | – |
 | `save_contact_by_badge(code, note?)` | Saves the attendee whose badge QR was scanned (same event, not blocked); upserts the note. Returns contact id | NW003, NW005 |
+| `my_blocked_attendees(p_event)` | The caller's own Blocked list for an event (attendee id, name, company, title, when); empty for anyone who is not a joined attendee of it. Never returns an email | - |
+| `review_attendee_report(p_report, p_status, p_note?, p_remove_attendee?)` | Organizers only: sets an open report to `dismissed` or `actioned` with an optional note; with `actioned` it can also set the reported attendee to `removed`. Writes the audit log; nothing is sent to anyone | NW003, NW005, NW013, 22023 |
 
 ### Error codes
 
@@ -197,6 +199,7 @@ RPCs and triggers raise SQLSTATE codes; supabase-js puts them in `error.code`. M
 | `NW007` | Invite required (invite-only event, caller's email not invited) |
 | `NW008` | Slot layout conflicts with slots that already have bookings |
 | `NW012` | Too many join attempts: 10 failed joins in 15 minutes (NET-01-3, see `docs/modules/NET-01.md`) |
+| `NW013` | The report was already reviewed (dismissed or actioned) |
 
 Plain Postgres codes you will also see: `42501` (RLS/privilege or a guard trigger), `23505` (unique, e.g. a lost double-booking race), `23503` (composite FK, e.g. cross-event reference), `23P01` (overlapping slots), `23514` (check).
 
@@ -243,7 +246,13 @@ Attendee profiles and a searchable people directory. Every screen works at 375 p
 - On `/profile` ("Who can see my profile"): `everyone`, `matches` (only people the rules say you match with) or `hidden`. It is applied by the database (`can_see_attendee`), so the directory, tags, photos and profile pages all follow it. Organizers always see everyone, and people who already share a meeting request or meeting with you still see you. People who were removed from the event leave the directory.
 - Event A never sees event B: every query goes through `attendee_directory` or an RLS policy; the `attendees` table is read only for your own row (`src/lib/attendee/data-access.test.ts` enforces this).
 
-**Tests:** unit tests in `src/lib/domain` and `src/components`, SQL tests `supabase/tests/{profiles,profile_photos,directory,profiles_security}.test.sql`, and Playwright tests in `e2e/` (`npm run test:e2e`, needs the local stack; the axe spec needs `AXE_CORE_PATH`, see `docs/modules/NET-02.md`).
+**Blocking and reporting (NET-02-5)**
+- On someone's profile (`/directory/<id>`), a **Safety** card has **Block** and **Report** (each opens a dialog). Blocking is a two-way wall enforced by the database (`_is_blocked_between`): you and the blocked person disappear from each other's directory, tags and recommendations (`attendee_directory` / `can_see_attendee`), and neither can request a meeting (`can_request_meeting`), accept one, message (`can_message`) or save the other's badge. The blocked person is not told and cannot see that a block exists.
+- **Blocked list** (`/profile/blocked`, linked from `/profile`): who you blocked in the current event, with an **Unblock** button for each; unblocking brings both people back at once. The list comes from `my_blocked_attendees()` because a blocker cannot see the person in the directory any more. Server actions: `src/app/(app)/directory/[id]/actions.ts` (`blockPerson`, `unblockPerson`, `reportPerson`).
+- **Report a profile:** pick a reason (spam, inappropriate, harassment, fake profile, other; required) and add an optional note (up to 500 characters). Only the organizers see it: attendees (the reporter and the reported person included) cannot read `attendee_reports`, nothing is queued or written for the reported person, and one open report per reporter and person is allowed (a second one says so). Reasons, limits and validation: `src/lib/domain/reports.ts`.
+- **Organizer review queue** (`/organize/reports`, organizers only, per event): open reports newest first, with the reported person, the reporter, reason, note and date; filter Open / Dismissed / Actioned / All. Each open report has an optional organizer note, **Dismiss** and **Mark actioned**; "Also remove <name> from the event" is available only with Mark actioned and sets the person to `removed` (they leave the directory and lose attendee access) in the same transaction as the status change. Every review is written to `audit_log` (`report.dismissed` / `report.actioned`). A report that is already reviewed raises `NW013`. Migration `20261210075739_block_report_review.sql` (reports readable by organizers and platform admins only, one open report per pair, the two functions above); tests `supabase/tests/block_report.test.sql`, `e2e/block-report.spec.ts` and `e2e/a11y-safety.spec.ts`.
+
+**Tests:** unit tests in `src/lib/domain` and `src/components`, SQL tests `supabase/tests/{profiles,profile_photos,directory,profiles_security,block_report}.test.sql`, and Playwright tests in `e2e/` (`npm run test:e2e`, needs the local stack; the axe spec needs `AXE_CORE_PATH`, see `docs/modules/NET-02.md`).
 
 ### Slots & locations (NET-05)
 
