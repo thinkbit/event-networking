@@ -60,6 +60,11 @@ export function hasActiveFilters(filters: DirectoryFilters): boolean {
   return normalizeText(filters.q) !== "" || filters.company !== "" || filters.groupId !== "" || filters.tagId !== "" || filters.kind !== "";
 }
 
+/** How many of the filters behind the "Filters" button are set (the search text is not counted). */
+export function activeFilterCount(filters: DirectoryFilters): number {
+  return [filters.company, filters.groupId, filters.tagId, filters.kind].filter((value) => value !== "").length;
+}
+
 /** True when the entry satisfies every active filter (they combine with AND). */
 export function matchesFilters(entry: DirectoryEntry, filters: DirectoryFilters): boolean {
   const words = normalizeText(filters.q).split(" ").filter(Boolean);

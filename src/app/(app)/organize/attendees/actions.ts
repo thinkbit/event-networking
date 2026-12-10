@@ -22,9 +22,11 @@ export type ImportState = {
   added?: number;
   skipped?: number;
   error?: string;
+  /** 403 when the caller is not an organizer of the event's org; nothing was read or written. */
+  status?: 403;
 };
 
-export type JoinCodeState = { ok?: boolean; code?: string; error?: string };
+export type JoinCodeState = { ok?: boolean; code?: string; error?: string; status?: 403 };
 
 async function readCsv(formData: FormData): Promise<{ csv: string; fileName: string } | { error: string }> {
   const file = formData.get("file");
@@ -58,7 +60,7 @@ export async function importInvites(prev: ImportState, formData: FormData): Prom
   if (intent === "reset") return { step: "upload" };
 
   const found = await loadOrganizerEvent(formData.get("eventId")?.toString() ?? "");
-  if (!found) return { step: "upload", error: errorMessage({ code: "NW005" }) };
+  if (!found) return { step: "upload", error: errorMessage({ code: "NW005" }), status: 403 };
   const eventId = found.event.id;
 
   const input = await readCsv(formData);
@@ -98,7 +100,7 @@ export async function importInvites(prev: ImportState, formData: FormData): Prom
         : error.code === "23514"
           ? "Some rows are not valid. Upload the file again to see the report."
           : errorMessage(error);
-    return { ...prev, error: message };
+    return { ...prev, error: message, ...(error.code === "NW003" ? { status: 403 as const } : {}) };
   }
 
   revalidatePath("/organize/attendees");
@@ -109,12 +111,12 @@ export async function importInvites(prev: ImportState, formData: FormData): Prom
 export async function regenerateJoinCode(_prev: JoinCodeState, formData: FormData): Promise<JoinCodeState> {
   await requireOrganizer();
   const found = await loadOrganizerEvent(formData.get("eventId")?.toString() ?? "");
-  if (!found) return { error: errorMessage({ code: "NW005" }) };
-  if (!canEditEvents(found.role)) return { error: "Only owners and admins can regenerate the join code." };
+  if (!found) return { error: errorMessage({ code: "NW005" }), status: 403 };
+  if (!canEditEvents(found.role)) return { error: "Only owners and admins can regenerate the join code.", status: 403 };
 
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("regenerate_join_code", { event: found.event.id });
-  if (error) return { error: errorMessage(error) };
+  if (error) return { error: errorMessage(error), ...(error.code === "NW003" ? { status: 403 as const } : {}) };
 
   revalidatePath("/organize/attendees");
   revalidatePath(`/organize/events/${found.event.id}`);

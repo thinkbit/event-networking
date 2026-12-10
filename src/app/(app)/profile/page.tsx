@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarDays, CircleCheck } from "lucide-react";
+import { Ban, CalendarDays, CircleCheck } from "lucide-react";
 
 import { EmptyState } from "@/components/empty-state";
 import { ProfileTagsSection } from "@/components/interests/profile-tags-section";
@@ -79,8 +79,8 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
         </p>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[2fr_3fr]">
-        <div className="space-y-6">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <div className="min-w-0 space-y-6">
           <Card>
             <CardHeader>
               <CardTitle className="text-lg">
@@ -107,7 +107,7 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
           </Card>
         </div>
 
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <Card>
             <CardHeader>
               <CardTitle className="text-lg">
@@ -137,7 +137,7 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <PhotoForm key={attendeeId} attendeeId={attendeeId} hasPhoto={profile.photoPath !== null} />
+              <PhotoForm key={attendeeId} attendeeId={attendeeId} name={profile.name} currentPhotoUrl={photoUrl} />
             </CardContent>
           </Card>
 
@@ -152,6 +152,25 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
             </CardHeader>
             <CardContent>
               <VisibilityForm key={`${attendeeId}-${profile.visibility}`} attendeeId={attendeeId} initial={profile.visibility} />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">
+                <h2>Blocked people</h2>
+              </CardTitle>
+              <CardDescription>
+                People you blocked in {event.name} cannot be found by you, and cannot find you.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button asChild variant="outline">
+                <Link href="/profile/blocked">
+                  <Ban aria-hidden="true" />
+                  Manage blocked people
+                </Link>
+              </Button>
             </CardContent>
           </Card>
         </div>

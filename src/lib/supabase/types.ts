@@ -1340,8 +1340,13 @@ export type Database = {
       new_badge_code: { Args: Record<PropertyKey, never>; Returns: string };
       /** Creates an org owned by the caller. Returns the org id. */
       create_organization: { Args: { org_slug: string; org_name: string }; Returns: string };
-      /** Returns the caller's attendee id. Errors NW003, NW005, NW006, NW007. */
+      /** Returns the caller's attendee id. Errors NW003, NW005, NW006, NW007, NW012 (NET-01-3). */
       join_event: { Args: { code: string }; Returns: string };
+      /**
+       * NET-01-3. Signed-in users: records one failed join for the caller (the app calls it after a
+       * failed join_event). join_event raises NW012 after 10 failures in 15 minutes. Error NW003.
+       */
+      record_join_failure: { Args: Record<PropertyKey, never>; Returns: undefined };
       /** Organizers. Returns the number of slots in the window. Errors NW003, NW005, NW008. */
       generate_slots: { Args: { window_id: string }; Returns: number };
       /**
@@ -1482,6 +1487,26 @@ export type Database = {
        */
       set_my_tags: {
         Args: { event: string; interest_ids: string[]; offer_ids: string[]; seek_ids: string[] };
+        Returns: undefined;
+      };
+      /** NET-02-5: the caller's own Blocked list for an event (name, company, title only; empty for non-attendees). */
+      my_blocked_attendees: {
+        Args: { p_event: string };
+        Returns: {
+          attendee_id: string;
+          name: string;
+          company: string | null;
+          job_title: string | null;
+          blocked_at: string;
+        }[];
+      };
+      /**
+       * NET-02-5: organizers dismiss or action an open report; remove_attendee (only with 'actioned')
+       * sets the reported attendee to removed. Errors NW003, NW005 (missing or not yours), NW013 (already
+       * reviewed), 22023 (bad status, removal without actioned, note over 2000).
+       */
+      review_attendee_report: {
+        Args: { p_report: string; p_status: string; p_note?: string | null; p_remove_attendee?: boolean };
         Returns: undefined;
       };
       /** Storage policy helpers of the profile-photos bucket (path <event_id>/<attendee_id>/<file>). */

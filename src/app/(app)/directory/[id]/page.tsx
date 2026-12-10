@@ -8,7 +8,9 @@ import { ProfileCard } from "@/components/profile/profile-card";
 import { TagList } from "@/components/profile/tag-list";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { BlockDialog } from "@/components/safety/block-dialog";
+import { ReportDialog } from "@/components/safety/report-dialog";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getActiveAttendance, getPhotoUrl } from "@/lib/attendee/attendance";
 import { canRequestMeeting, loadPerson, loadTaxonomy } from "@/lib/attendee/directory";
 
@@ -59,6 +61,7 @@ export default async function PersonPage({ params }: PageProps<"/directory/[id]"
             bio={person.bio}
             links={person.links}
             photoUrl={photoUrl}
+            headingLevel="h1"
           />
 
           {groupName && (
@@ -109,6 +112,24 @@ export default async function PersonPage({ params }: PageProps<"/directory/[id]"
                 group rules or because the event is not open.
               </p>
             )}
+          </CardContent>
+        </Card>
+      )}
+
+      {!isSelf && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">
+              <h2>Safety</h2>
+            </CardTitle>
+            <CardDescription>
+              Block {person.name} to stop seeing each other. Report them to tell the organizers. Neither tells{" "}
+              {person.name}.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-3">
+            <BlockDialog eventId={active.event.id} attendeeId={person.id} name={person.name} />
+            <ReportDialog eventId={active.event.id} attendeeId={person.id} name={person.name} />
           </CardContent>
         </Card>
       )}

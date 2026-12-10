@@ -190,6 +190,8 @@ Internal helpers (`_group_pair_allowed`, `_is_blocked_between`, `_have_meeting_l
 | `accept_meeting_request(request_id)` | Recipient only: locks the request, checks event open, rules, blocks and both attendees free (no meeting, no availability block), assigns a free location (reserved-for-their-group first, then `sort_order`, name) and creates the meeting; expires other pending requests of either attendee in that slot; queues a `meeting.accepted` outbox email and an audit row. Returns meeting id | NW001–NW006 |
 | `attendee_busy_slots(attendee)` | Slot ids where a visible attendee is busy (meeting or blocked availability), without saying why. For "pick a free slot" | – |
 | `save_contact_by_badge(code, note?)` | Saves the attendee whose badge QR was scanned (same event, not blocked); upserts the note. Returns contact id | NW003, NW005 |
+| `my_blocked_attendees(p_event)` | The caller's own Blocked list for an event (attendee id, name, company, title, when); empty for anyone who is not a joined attendee of it. Never returns an email | - |
+| `review_attendee_report(p_report, p_status, p_note?, p_remove_attendee?)` | Organizers only: sets an open report to `dismissed` or `actioned` with an optional note; with `actioned` it can also set the reported attendee to `removed`. Writes the audit log; nothing is sent to anyone | NW003, NW005, NW013, 22023 |
 
 ### Error codes
 
@@ -205,6 +207,8 @@ RPCs and triggers raise SQLSTATE codes; supabase-js puts them in `error.code`. M
 | `NW006` | Event not open |
 | `NW007` | Invite required (invite-only event, caller's email not invited) |
 | `NW008` | Slot layout conflicts with slots that already have bookings |
+| `NW012` | Too many join attempts: 10 failed joins in 15 minutes (NET-01-3, see `docs/modules/NET-01.md`) |
+| `NW013` | The report was already reviewed (dismissed or actioned) |
 
 Plain Postgres codes you will also see: `42501` (RLS/privilege or a guard trigger), `23505` (unique, e.g. a lost double-booking race), `23503` (composite FK, e.g. cross-event reference), `23P01` (overlapping slots), `23514` (check).
 
@@ -229,12 +233,35 @@ Cancelling a meeting (status `cancelled`) frees both the slot and the location. 
 
 `supabase/seed.sql` holds **fake** data only (fixed ids listed at the top): 2 orgs (`Sample Events PH`, `Other Sample Org`), 4 organizer/admin accounts, event 1 "Sample Business Expo 2026" (open, join code `EXPO2026`, invite-only) with 4 groups + rules, 2 tag categories with 10 tags, 12 attendees (`attendeeNN@example.ph`; 10 joined, 2 invited; one `matches`-only, one `hidden`, one block), 2 meeting windows (17 slots incl. a break), 5 locations (one sponsor booth), 5 requests (2 accepted through the real RPC → 2 meetings), 3 messages, a contact, saved/skipped, a report and outbox rows; event 2 "Sample Tech Summit 2027" (draft, other org) with 2 invites.
 
-### Profiles and join (NET-02-1)
+### Profiles & directory (NET-02)
 
-- **Join:** `/` (My events) has a join-code form and `/join/<code>` is the invite link (a button confirms; opening the link never joins by itself). Both call `join_event()`; joining twice returns the same attendee. Joining sets the `nw_event` cookie to that event. Server actions: `src/app/(app)/event-actions.ts` (`joinEvent`, `switchEvent`).
-- **Profile:** `/profile` shows and edits the profile of the **current event** (display name, job title, company, bio up to 500 characters, up to 10 links) with a completeness meter. Switching events (`/` or the switcher on `/profile`) shows that event's profile. Server-side validation (zod) is in `src/lib/domain/profile-input.ts` (`parseProfileInput`, `checkPhoto`, `joinCodeSchema`); `profileCompleteness(profile, { includeTags: false })` scores the six fields this page edits (the two tag items come with NET-03).
-- **Photos:** private Storage bucket `profile-photos` (2 MB, PNG/JPEG/WebP, enforced by the bucket and by `checkPhoto`, which also sniffs the file header), path `<event_id>/<attendee_id>/<uuid>.<ext>`, shown with signed URLs. Policies on `storage.objects` use `can_write_profile_photo(name)` (only your own folder, joined attendee) and `can_read_profile_photo(name)` (organizers of the event, or an attendee who `can_see_attendee` the owner; platform admins and other events cannot). Migration `*_profile_photos_storage.sql`, tests in `supabase/tests/profile_photos.test.sql`.
-- Server Actions accept request bodies up to 3 MB (`next.config.ts`) so a 2 MB photo fits.
+Attendee profiles and a searchable people directory. Every screen works at 375 px (phones) and 1440 px, by keyboard, and passes axe (no critical or serious issues). Details per stage: [docs/modules/NET-02.md](docs/modules/NET-02.md).
+
+**Joining**
+- `/` (My events) has a join-code form, and `/join/<code>` is the invite link: a button confirms, opening the link never joins by itself. Both call `join_event()`; joining twice returns the same attendee. Joining sets the `nw_event` cookie to that event and opens the profile. Invite-only events (`join_mode = invite`) accept only people whose email is on the invite list.
+- Someone who has joined several events picks the current one on `/` or with the switcher on `/profile`; the profile, directory and every other page then show that event. Server actions: `src/app/(app)/event-actions.ts` (`joinEvent`, `switchEvent`).
+
+**Profile (`/profile`)**
+- Display name (required), job title, company, a bio of up to 500 characters (the counter shows how many are left) and up to 10 links. Only `http(s)` links are kept; scripts and markup in text show as plain text. Validation runs on the server with zod: `src/lib/domain/profile-input.ts` (`parseProfileInput`, `checkPhoto`, `joinCodeSchema`). After a failed save the focus moves to the first field with an error.
+- **Photo:** PNG, JPG or WebP up to 2 MB. Choosing a file shows a preview before anything is uploaded, the button shows "Uploading…" while it runs, and problems are explained in plain words (too large with the size, wrong type). The server checks the real file header (not the extension) and the size again. Without a photo, or if the image cannot be loaded, people see initials. Photos are stored in the private bucket `profile-photos` (`<event_id>/<attendee_id>/<uuid>.<ext>`, signed URLs); policies use `can_write_profile_photo` / `can_read_profile_photo` (`supabase/tests/profile_photos.test.sql`). Server Actions accept bodies up to 3 MB (`next.config.ts`).
+- **Completeness meter:** a percentage bar plus the names of what is still missing. It scores six equal items (name, job title, company, a bio of at least 20 characters, a photo, a link); the two tag items (interests, offer/seek) are not scored here: they are picked in the "Interests & intents" section further down the page. Logic: `profileCompleteness()` in `src/lib/domain/profile.ts`.
+
+**Directory (`/directory`) and profiles (`/directory/<id>`)**
+- Lists the people of the current event from the `attendee_directory` view (name, title, company, group, tags, photo; never an email or badge code). At 375 px it shows one card per row, a search box and a **Filters** button that opens a sheet; at 1440 px the search and filters sit in a column beside a grid of cards.
+- Search (name, company, title; every word must match, accents and case ignored) and the company, group, tag and "tag as" filters combine with AND, live in the URL (`?q=&company=&group=&tag=&kind=&page=`) and can be shared. "Clear filters" restores the list. When nothing matches, the page says "No one matches these filters" with a Clear filters button; an empty event says to check back and complete your own profile. Logic: `src/lib/domain/directory.ts`; reads: `src/lib/attendee/directory.ts`.
+- A profile page shows bio, links, group and tags, and a **Request meeting** button when `can_request_meeting()` allows it (group rules, blocks, event open). An id from another event, a hidden attendee or an unknown id is a plain 404.
+
+**Visibility**
+- On `/profile` ("Who can see my profile"): `everyone`, `matches` (only people the rules say you match with) or `hidden`. It is applied by the database (`can_see_attendee`), so the directory, tags, photos and profile pages all follow it. Organizers always see everyone, and people who already share a meeting request or meeting with you still see you. People who were removed from the event leave the directory.
+- Event A never sees event B: every query goes through `attendee_directory` or an RLS policy; the `attendees` table is read only for your own row (`src/lib/attendee/data-access.test.ts` enforces this).
+
+**Blocking and reporting (NET-02-5)**
+- On someone's profile (`/directory/<id>`), a **Safety** card has **Block** and **Report** (each opens a dialog). Blocking is a two-way wall enforced by the database (`_is_blocked_between`): you and the blocked person disappear from each other's directory, tags and recommendations (`attendee_directory` / `can_see_attendee`), and neither can request a meeting (`can_request_meeting`), accept one, message (`can_message`) or save the other's badge. The blocked person is not told and cannot see that a block exists.
+- **Blocked list** (`/profile/blocked`, linked from `/profile`): who you blocked in the current event, with an **Unblock** button for each; unblocking brings both people back at once. The list comes from `my_blocked_attendees()` because a blocker cannot see the person in the directory any more. Server actions: `src/app/(app)/directory/[id]/actions.ts` (`blockPerson`, `unblockPerson`, `reportPerson`).
+- **Report a profile:** pick a reason (spam, inappropriate, harassment, fake profile, other; required) and add an optional note (up to 500 characters). Only the organizers see it: attendees (the reporter and the reported person included) cannot read `attendee_reports`, nothing is queued or written for the reported person, and one open report per reporter and person is allowed (a second one says so). Reasons, limits and validation: `src/lib/domain/reports.ts`.
+- **Organizer review queue** (`/organize/reports`, organizers only, per event): open reports newest first, with the reported person, the reporter, reason, note and date; filter Open / Dismissed / Actioned / All. Each open report has an optional organizer note, **Dismiss** and **Mark actioned**; "Also remove <name> from the event" is available only with Mark actioned and sets the person to `removed` (they leave the directory and lose attendee access) in the same transaction as the status change. Every review is written to `audit_log` (`report.dismissed` / `report.actioned`). A report that is already reviewed raises `NW013`. Migration `20261210075739_block_report_review.sql` (reports readable by organizers and platform admins only, one open report per pair, the two functions above); tests `supabase/tests/block_report.test.sql`, `e2e/block-report.spec.ts` and `e2e/a11y-safety.spec.ts`.
+
+**Tests:** unit tests in `src/lib/domain` and `src/components`, SQL tests `supabase/tests/{profiles,profile_photos,directory,profiles_security,block_report}.test.sql`, and Playwright tests in `e2e/` (`npm run test:e2e`, needs the local stack; the axe spec needs `AXE_CORE_PATH`, see `docs/modules/NET-02.md`).
 
 ### Slots & locations (NET-05)
 

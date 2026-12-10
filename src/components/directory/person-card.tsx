@@ -27,14 +27,14 @@ export function PersonCard({ id, name, jobTitle, company, groupName, photoUrl, i
         <AvatarFallback aria-hidden="true">{initials(name)}</AvatarFallback>
       </Avatar>
       <div className="min-w-0 flex-1">
-        <h2 className="truncate font-medium">
+        <h2 className="font-medium break-words">
           {/* The whole card is clickable through this link's ::after overlay. */}
           <Link href={`/directory/${id}`} className="outline-none after:absolute after:inset-0 after:content-['']">
             {name}
             <span className="sr-only">, view profile</span>
           </Link>
         </h2>
-        {subtitle && <p className="truncate text-sm text-muted-foreground">{subtitle}</p>}
+        {subtitle && <p className="text-sm break-words text-muted-foreground">{subtitle}</p>}
         {(groupName || isSelf) && (
           <div className="mt-1.5 flex flex-wrap gap-1.5">
             {isSelf && <Badge>You</Badge>}
