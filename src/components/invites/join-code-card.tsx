@@ -1,9 +1,11 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useState, useTransition } from "react";
 import { Check, Copy, RefreshCw } from "lucide-react";
 
 import { regenerateJoinCode, type JoinCodeState } from "@/app/(app)/organize/attendees/actions";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { FormMessage } from "@/components/forms/form";
 import { Button } from "@/components/ui/button";
 import type { EventStatus, JoinMode } from "@/lib/supabase/types";
 
@@ -23,8 +25,15 @@ const initialState: JoinCodeState = {};
 export function JoinCodeCard({ eventId, eventName, joinCode, joinMode, status, canRegenerate }: JoinCodeCardProps) {
   const [state, formAction, pending] = useActionState(regenerateJoinCode, initialState);
   const [copied, setCopied] = useState<"code" | "link" | null>(null);
+  const [, startTransition] = useTransition();
   const code = state.code ?? joinCode;
   const path = `/join/${code}`;
+
+  function regenerate() {
+    const data = new FormData();
+    data.set("eventId", eventId);
+    startTransition(() => formAction(data));
+  }
 
   async function copy(kind: "code" | "link") {
     const value = kind === "code" ? code : `${window.location.origin}${path}`;
@@ -53,7 +62,7 @@ export function JoinCodeCard({ eventId, eventName, joinCode, joinMode, status, c
         <code className="rounded bg-muted px-1.5 py-0.5 text-xs break-all">{path}</code>
         <Button type="button" variant="ghost" size="sm" onClick={() => copy("link")} aria-label="Copy invite link">
           {copied === "link" ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-          <span className="hidden sm:inline">{copied === "link" ? "Copied" : "Copy link"}</span>
+          <span className="hidden sm:inline">{copied === "link" ? "Copied" : "Copy invite link"}</span>
         </Button>
       </div>
       <p className="text-sm text-muted-foreground">
@@ -68,31 +77,23 @@ export function JoinCodeCard({ eventId, eventName, joinCode, joinMode, status, c
       </p>
 
       {canRegenerate && (
-        <form
-          action={formAction}
-          onSubmit={(e) => {
-            if (!window.confirm(`Make a new join code for "${eventName}"? The current code and invite links stop working.`)) {
-              e.preventDefault();
+        <div className="space-y-2">
+          <ConfirmDialog
+            trigger={
+              <Button type="button" variant="outline" size="sm" disabled={pending}>
+                <RefreshCw aria-hidden="true" className={pending ? "animate-spin motion-reduce:animate-none" : undefined} />
+                {pending ? "Regenerating…" : "Regenerate code"}
+              </Button>
             }
-          }}
-          className="space-y-2"
-        >
-          <input type="hidden" name="eventId" value={eventId} />
-          <Button type="submit" variant="outline" size="sm" disabled={pending}>
-            <RefreshCw aria-hidden="true" className={pending ? "animate-spin" : undefined} />
-            {pending ? "Regenerating…" : "Regenerate code"}
-          </Button>
-          {state.ok && (
-            <p role="status" className="text-sm text-muted-foreground">
-              New code ready. The old code no longer works.
-            </p>
-          )}
-          {state.error && (
-            <p role="alert" className="text-sm text-destructive">
-              {state.error}
-            </p>
-          )}
-        </form>
+            title="Make a new join code?"
+            description={`The current code and invite links for "${eventName}" stop working. Share the new one with your attendees.`}
+            confirmLabel="Make new code"
+            pendingLabel="Regenerating…"
+            pending={pending}
+            onConfirm={regenerate}
+          />
+          <FormMessage error={state.error} success={state.ok ? "New code ready. The old code no longer works." : null} />
+        </div>
       )}
     </div>
   );

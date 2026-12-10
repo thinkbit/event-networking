@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, Bookmark, CalendarDays, Handshake } from "lucide-react";
+import { Bookmark, CalendarDays, Handshake } from "lucide-react";
 
 import { PersonCard } from "@/components/directory/person-card";
 import { EmptyState } from "@/components/empty-state";
+import { Page, PageHeader } from "@/components/page/page";
 import { ReasonList } from "@/components/recommendations/reason-list";
 import { RecommendationActions } from "@/components/recommendations/recommendation-actions";
 import { Button } from "@/components/ui/button";
@@ -18,8 +19,8 @@ export default async function SavedPage() {
 
   if (!active) {
     return (
-      <div className="space-y-6">
-        <h1 className="text-2xl font-semibold tracking-tight">Saved people</h1>
+      <Page>
+        <PageHeader breadcrumbs={[{ label: "Recommended for you", href: "/recommendations" }, { label: "Saved people" }]} title="Saved people" />
         <EmptyState
           icon={CalendarDays}
           title="Join an event to save people"
@@ -30,7 +31,7 @@ export default async function SavedPage() {
             </Button>
           }
         />
-      </div>
+      </Page>
     );
   }
 
@@ -43,22 +44,17 @@ export default async function SavedPage() {
   ]);
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-3">
-        <Button asChild variant="ghost" size="sm" className="-ml-3">
-          <Link href="/recommendations">
-            <ArrowLeft aria-hidden="true" />
-            Recommended for you
-          </Link>
-        </Button>
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Saved people</h1>
-          <p className="text-sm text-muted-foreground">
+    <Page>
+      <PageHeader
+        breadcrumbs={[{ label: "Recommended for you", href: "/recommendations" }, { label: "Saved people" }]}
+        title="Saved people"
+        description={
+          <>
             {event.name}
             {people.length > 0 && ` · ${people.length} saved`}
-          </p>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {people.length === 0 ? (
         <EmptyState
@@ -110,6 +106,6 @@ export default async function SavedPage() {
           </ul>
         </section>
       )}
-    </div>
+    </Page>
   );
 }

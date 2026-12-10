@@ -2,14 +2,17 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { CalendarX2, TriangleAlert } from "lucide-react";
+import { CalendarX2 } from "lucide-react";
 
 import { DayTable } from "@/components/dashboard/day-table";
 import { DayChart } from "@/components/dashboard/day-chart";
 import { DayFilter } from "@/components/dashboard/dashboard-filters";
 import { KpiGrid } from "@/components/dashboard/kpi-grid";
 import { EmptyState } from "@/components/empty-state";
-import { ScheduleEventPicker } from "@/components/schedule/event-picker";
+import { ErrorBlock } from "@/components/error-block";
+import { EventPicker } from "@/components/event-picker";
+import { Page, PageHeader } from "@/components/page/page";
+import { Section } from "@/components/page/section";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ACTIVE_EVENT_COOKIE, pickActiveEventId } from "@/lib/active-event";
@@ -39,14 +42,14 @@ export default async function OrganizerDashboardPage({ searchParams }: PageProps
 
   if (events.length === 0) {
     return (
-      <div className="space-y-6">
-        <h1 className="text-2xl font-semibold tracking-tight">Organizer dashboard</h1>
+      <Page>
+        <PageHeader title="Organizer dashboard" />
         <EmptyState
           icon={CalendarX2}
           title="No events yet"
           description="Events of your organization appear here once they are created."
         />
-      </div>
+      </Page>
     );
   }
 
@@ -66,34 +69,38 @@ export default async function OrganizerDashboardPage({ searchParams }: PageProps
   if (!result.ok && result.forbidden) redirect("/forbidden");
 
   return (
-    <div className="space-y-6">
-      <header className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight">Organizer dashboard</h1>
-          <Button asChild variant="outline" size="sm">
-            <Link href={meetingsHref(event.id)}>Meetings &amp; exports</Link>
-          </Button>
-        </div>
-        <ScheduleEventPicker events={events} selectedId={event.id} action="/organize" />
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h2 className="text-lg font-medium">{event.name}</h2>
-          <Badge variant="outline" className="capitalize">
-            {event.status}
-          </Badge>
-          <p className="text-sm text-muted-foreground">
+    <Page>
+      <PageHeader
+        title="Organizer dashboard"
+        description={
+          <>
+            <span className="font-medium text-foreground">{event.name}</span> ·{" "}
             {event.startsOn === event.endsOn
               ? formatDayLabel(event.startsOn)
               : `${formatDayLabel(event.startsOn)} – ${formatDayLabel(event.endsOn)}`}
-          </p>
-        </div>
-      </header>
+          </>
+        }
+        badges={
+          <Badge variant="outline" className="capitalize">
+            {event.status}
+          </Badge>
+        }
+        actions={
+          <>
+            <EventPicker events={events} selectedId={event.id} action="/organize" />
+            <Button asChild variant="outline">
+              <Link href={meetingsHref(event.id)}>Meetings &amp; exports</Link>
+            </Button>
+          </>
+        }
+      />
 
       {result.ok ? (
         <DashboardBody eventId={event.id} dashboard={result.dashboard} requestedDay={query.day} />
       ) : (
-        <EmptyState icon={TriangleAlert} title="Could not load the figures" description={result.message} />
+        <ErrorBlock title="Could not load the figures" description={result.message} />
       )}
-    </div>
+    </Page>
   );
 }
 
@@ -112,20 +119,16 @@ function DashboardBody({
 
   return (
     <>
-      <section aria-labelledby="figures-heading" className="space-y-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h2 id="figures-heading" className="text-base font-semibold">
-            {selectedDay ? formatDayLabel(selectedDay) : "All days"}
-          </h2>
-          <DayFilter eventId={eventId} days={dayOptions} selectedDay={selectedDay} />
-        </div>
+      <Section
+        variant="plain"
+        id="figures-heading"
+        title={selectedDay ? formatDayLabel(selectedDay) : "All days"}
+        actions={<DayFilter eventId={eventId} days={dayOptions} selectedDay={selectedDay} />}
+      >
         <KpiGrid figures={figures} />
-      </section>
+      </Section>
 
-      <section aria-labelledby="by-day-heading" className="space-y-3">
-        <h2 id="by-day-heading" className="text-base font-semibold">
-          By day
-        </h2>
+      <Section variant="plain" id="by-day-heading" title="By day">
         <DayChart days={dashboard.days} />
         <DayTable total={dashboard.total} days={dashboard.days} selectedDay={selectedDay} />
         <ul className="list-disc space-y-1 pl-5 text-xs text-muted-foreground">
@@ -137,7 +140,7 @@ function DashboardBody({
           </li>
           <li>Acceptance rate = accepted requests ÷ requests sent. Booked meetings exclude cancelled ones.</li>
         </ul>
-      </section>
+      </Section>
     </>
   );
 }

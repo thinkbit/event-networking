@@ -109,8 +109,13 @@ describe("the organizer module never prints raw error text", () => {
   });
 
   it("error boundaries show fixed text and the error object only goes to the console", () => {
+    // The boundary is a thin wrapper around RouteError, which logs the error and shows only fixed text.
     const boundary = read(path.join(ORGANIZE, "meetings/error.tsx"));
-    expect(boundary).toContain("console.error(error)");
-    expect(boundary).not.toMatch(/\{error[.}]/);
+    expect(boundary).toContain("RouteError");
+    // Handing the object to RouteError (error={error}) is fine; rendering it or its properties is not.
+    expect(boundary.replace("error={error}", "")).not.toMatch(/\{error[.}]/);
+    const shared = read(path.join(process.cwd(), "src/components/error-state.tsx"));
+    expect(shared).toContain("console.error(error)");
+    expect(shared).not.toMatch(/\{error[.}]/);
   });
 });

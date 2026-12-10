@@ -1,16 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Handshake, Users } from "lucide-react";
+import { Handshake, Users } from "lucide-react";
 import { z } from "zod";
 
+import { Breadcrumbs, Page } from "@/components/page/page";
+import { Section } from "@/components/page/section";
 import { ProfileCard } from "@/components/profile/profile-card";
 import { TagList } from "@/components/profile/tag-list";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { BlockDialog } from "@/components/safety/block-dialog";
 import { ReportDialog } from "@/components/safety/report-dialog";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { getActiveAttendance, getPhotoUrl } from "@/lib/attendee/attendance";
 import { canRequestMeeting, loadPerson, loadTaxonomy } from "@/lib/attendee/directory";
 
@@ -44,13 +46,8 @@ export default async function PersonPage({ params }: PageProps<"/directory/[id]"
   const hasTags = person.tags.interest.length + person.tags.offer.length + person.tags.seek.length > 0;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <Button asChild variant="ghost" size="sm" className="-ml-2">
-        <Link href="/directory">
-          <ArrowLeft aria-hidden="true" />
-          Back to people
-        </Link>
-      </Button>
+    <Page width="narrow">
+      <Breadcrumbs items={[{ label: "People", href: "/directory" }, { label: person.name }]} />
 
       <Card>
         <CardContent className="space-y-6">
@@ -92,47 +89,33 @@ export default async function PersonPage({ params }: PageProps<"/directory/[id]"
           </Link>
         </p>
       ) : (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">
-              <h2>Meet {person.name}</h2>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {canRequest ? (
-              <Button asChild>
-                <Link href={`/requests?to=${person.id}`}>
-                  <Handshake aria-hidden="true" />
-                  Request meeting
-                </Link>
-              </Button>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                Meeting requests with this person are not available right now. This can be because of the event&apos;s
-                group rules or because the event is not open.
-              </p>
-            )}
-          </CardContent>
-        </Card>
+        <Section title={`Meet ${person.name}`}>
+          {canRequest ? (
+            <Button asChild>
+              <Link href={`/requests?to=${person.id}`}>
+                <Handshake aria-hidden="true" />
+                Request meeting
+              </Link>
+            </Button>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Meeting requests with this person are not available right now. This can be because of the event&apos;s
+              group rules or because the event is not open.
+            </p>
+          )}
+        </Section>
       )}
 
       {!isSelf && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">
-              <h2>Safety</h2>
-            </CardTitle>
-            <CardDescription>
-              Block {person.name} to stop seeing each other. Report them to tell the organizers. Neither tells{" "}
-              {person.name}.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-wrap gap-3">
-            <BlockDialog eventId={active.event.id} attendeeId={person.id} name={person.name} />
-            <ReportDialog eventId={active.event.id} attendeeId={person.id} name={person.name} />
-          </CardContent>
-        </Card>
+        <Section
+          title="Safety"
+          description={`Block ${person.name} to stop seeing each other. Report them to tell the organizers. Neither tells ${person.name}.`}
+          contentClassName="flex flex-wrap gap-3"
+        >
+          <BlockDialog eventId={active.event.id} attendeeId={person.id} name={person.name} />
+          <ReportDialog eventId={active.event.id} attendeeId={person.id} name={person.name} />
+        </Section>
       )}
-    </div>
+    </Page>
   );
 }

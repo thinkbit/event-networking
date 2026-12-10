@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
 
 import { EventForm } from "@/components/events/event-form";
 import { EventStatusControl } from "@/components/events/event-status-control";
 import { JoinCodeCard } from "@/components/invites/join-code-card";
+import { Page, PageHeader } from "@/components/page/page";
+import { Section } from "@/components/page/section";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Notice } from "@/components/ui/notice";
 import { EVENT_STATUS_LABEL, ORG_ROLE_LABEL, canEditEvents, timeZoneOptions } from "@/lib/domain/events";
 import { formatEventDates } from "@/lib/format";
 import { loadOrganizerEvent } from "@/lib/organizer/events";
@@ -28,119 +28,90 @@ export default async function OrganizerEventPage({ params, searchParams }: PageP
   const timeZones = zones.includes(event.timeZone) ? zones : [event.timeZone, ...zones];
 
   return (
-    <div className="space-y-6">
-      <Button asChild variant="ghost" size="sm" className="-ml-2">
-        <Link href="/organize/events">
-          <ArrowLeft aria-hidden="true" />
-          All events
-        </Link>
-      </Button>
-
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight">{event.name}</h1>
-          <Badge variant={event.status === "open" ? "default" : "outline"}>{EVENT_STATUS_LABEL[event.status]}</Badge>
-        </div>
-        <p className="text-sm text-muted-foreground">
-          {orgName} · {formatEventDates(event.startsOn, event.endsOn)} · {event.timeZone}
-          {event.venue ? ` · ${event.venue}` : ""}
-        </p>
-        {created === "1" && (
-          <p role="status" className="text-sm text-muted-foreground">
-            Event created as a draft.
-          </p>
-        )}
-      </div>
+    <Page>
+      <PageHeader
+        breadcrumbs={[{ label: "Events", href: "/organize/events" }, { label: event.name }]}
+        title={event.name}
+        badges={<Badge variant={event.status === "open" ? "default" : "outline"}>{EVENT_STATUS_LABEL[event.status]}</Badge>}
+        description={`${orgName} · ${formatEventDates(event.startsOn, event.endsOn)} · ${event.timeZone}${event.venue ? ` · ${event.venue}` : ""}`}
+      />
+      {created === "1" && <Notice variant="success">Event created as a draft.</Notice>}
 
       <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
-        <Card className="order-2 lg:order-1 lg:row-span-2">
-          <CardHeader>
-            <CardTitle className="text-lg">
-              <h2>Details</h2>
-            </CardTitle>
-            {!canEdit && (
-              <CardDescription>
-                You are {ORG_ROLE_LABEL[role].toLowerCase()} of {orgName}. Only owners and admins edit events.
-              </CardDescription>
-            )}
-          </CardHeader>
-          <CardContent>
-            {canEdit ? (
-              <EventForm
-                mode="edit"
-                eventId={event.id}
-                timeZones={timeZones}
-                initial={{
-                  name: event.name,
-                  startsOn: event.startsOn,
-                  endsOn: event.endsOn,
-                  timeZone: event.timeZone,
-                  venue: event.venue ?? "",
-                  description: event.description ?? "",
-                }}
-              />
-            ) : (
-              <dl className="grid gap-4 text-sm sm:grid-cols-2">
-                <div>
-                  <dt className="text-muted-foreground">Dates</dt>
-                  <dd>{formatEventDates(event.startsOn, event.endsOn)}</dd>
-                </div>
-                <div>
-                  <dt className="text-muted-foreground">Time zone</dt>
-                  <dd>{event.timeZone}</dd>
-                </div>
-                <div className="sm:col-span-2">
-                  <dt className="text-muted-foreground">Venue</dt>
-                  <dd>{event.venue ?? "Not set"}</dd>
-                </div>
-                <div className="sm:col-span-2">
-                  <dt className="text-muted-foreground">Description</dt>
-                  <dd className="whitespace-pre-line">{event.description ?? "No description yet."}</dd>
-                </div>
-              </dl>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card className="order-1 h-fit lg:order-2">
-          <CardHeader>
-            <CardTitle className="text-lg">
-              <h2>Status: {EVENT_STATUS_LABEL[event.status]}</h2>
-            </CardTitle>
-            <CardDescription>Events go from draft to open to closed.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {canEdit ? (
-              <EventStatusControl eventId={event.id} eventName={event.name} status={event.status} />
-            ) : (
-              <p className="text-sm text-muted-foreground">Only owners and admins change the status.</p>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card className="order-3 h-fit lg:col-start-2">
-          <CardHeader>
-            <CardTitle className="text-lg">
-              <h2>Join code</h2>
-            </CardTitle>
-            <CardDescription>
-              <Link href={`/organize/attendees?event=${event.id}`} className="underline underline-offset-4 hover:text-foreground">
-                Manage invites
-              </Link>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <JoinCodeCard
+        <Section
+          title="Details"
+          description={
+            canEdit ? undefined : `You are ${ORG_ROLE_LABEL[role].toLowerCase()} of ${orgName}. Only owners and admins edit events.`
+          }
+          className="order-2 lg:order-1 lg:row-span-2"
+        >
+          {canEdit ? (
+            <EventForm
+              mode="edit"
               eventId={event.id}
-              eventName={event.name}
-              joinCode={event.joinCode}
-              joinMode={event.joinMode}
-              status={event.status}
-              canRegenerate={canEdit}
+              timeZones={timeZones}
+              initial={{
+                name: event.name,
+                startsOn: event.startsOn,
+                endsOn: event.endsOn,
+                timeZone: event.timeZone,
+                venue: event.venue ?? "",
+                description: event.description ?? "",
+              }}
             />
-          </CardContent>
-        </Card>
+          ) : (
+            <dl className="grid gap-4 text-sm sm:grid-cols-2">
+              <div>
+                <dt className="text-muted-foreground">Dates</dt>
+                <dd>{formatEventDates(event.startsOn, event.endsOn)}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Time zone</dt>
+                <dd>{event.timeZone}</dd>
+              </div>
+              <div className="sm:col-span-2">
+                <dt className="text-muted-foreground">Venue</dt>
+                <dd>{event.venue ?? "Not set"}</dd>
+              </div>
+              <div className="sm:col-span-2">
+                <dt className="text-muted-foreground">Description</dt>
+                <dd className="whitespace-pre-line">{event.description ?? "No description yet."}</dd>
+              </div>
+            </dl>
+          )}
+        </Section>
+
+        <Section
+          title={`Status: ${EVENT_STATUS_LABEL[event.status]}`}
+          description="Events go from draft to open to closed."
+          className="order-1 h-fit lg:order-2"
+        >
+          {canEdit ? (
+            <EventStatusControl eventId={event.id} eventName={event.name} status={event.status} />
+          ) : (
+            <p className="text-sm text-muted-foreground">Only owners and admins change the status.</p>
+          )}
+        </Section>
+
+        <Section
+          title="Join code"
+          description={
+            <Link href={`/organize/attendees?event=${event.id}`} className="underline underline-offset-4 hover:text-foreground">
+              Manage invites
+            </Link>
+          }
+          className="order-3 h-fit lg:col-start-2"
+        >
+          <JoinCodeCard
+            eventId={event.id}
+            eventName={event.name}
+            joinCode={event.joinCode}
+            joinMode={event.joinMode}
+            status={event.status}
+            canRegenerate={canEdit}
+          />
+        </Section>
       </div>
-    </div>
+    </Page>
   );
 }

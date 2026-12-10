@@ -5,8 +5,9 @@ import { redirect } from "next/navigation";
 import { sendEmailCode, signInWithGoogle, verifyEmailCode } from "@/app/auth/actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Field } from "@/components/forms/form";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Notice } from "@/components/ui/notice";
 import { Separator } from "@/components/ui/separator";
 import { APP_NAME } from "@/config/app";
 import { emailSchema } from "@/lib/auth/login-input";
@@ -53,24 +54,15 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          {errorMessage && (
-            <p
-              role="alert"
-              className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-            >
-              {errorMessage}
-            </p>
-          )}
+          {errorMessage && <Notice variant="error">{errorMessage}</Notice>}
 
           {codeStep ? (
             <>
               <form action={verifyEmailCode} className="space-y-3">
                 <input type="hidden" name="next" value={next} />
                 <input type="hidden" name="email" value={email} />
-                <div className="space-y-1.5">
-                  <Label htmlFor="code">Sign-in code</Label>
+                <Field id="code" label="Sign-in code">
                   <Input
-                    id="code"
                     name="code"
                     inputMode="numeric"
                     autoComplete="one-time-code"
@@ -78,7 +70,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
                     required
                     autoFocus
                   />
-                </div>
+                </Field>
                 <Button type="submit" className="w-full" size="lg">
                   Sign in
                 </Button>
@@ -97,10 +89,9 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
             <>
               <form action={sendEmailCode} className="space-y-3">
                 <input type="hidden" name="next" value={next} />
-                <div className="space-y-1.5">
-                  <Label htmlFor="email">Email</Label>
-                  <Input id="email" name="email" type="email" autoComplete="email" required />
-                </div>
+                <Field id="email" label="Email">
+                  <Input name="email" type="email" autoComplete="email" required />
+                </Field>
                 <Button type="submit" className="w-full" size="lg">
                   Email me a sign-in code
                 </Button>

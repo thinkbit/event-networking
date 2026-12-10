@@ -1,6 +1,4 @@
-import Link from "next/link";
-
-import { Button } from "@/components/ui/button";
+import { FilterNav } from "@/components/filter-nav";
 import { dashboardHref } from "@/lib/dashboard/input";
 import { formatDayLabel } from "@/lib/domain/dashboard";
 
@@ -18,17 +16,14 @@ export function DayFilter({ eventId, days, selectedDay }: DayFilterProps) {
     ...days.map((day) => ({ day, label: formatDayLabel(day) })),
   ];
   return (
-    <nav aria-label="Show figures for" className="flex flex-wrap gap-2">
-      {options.map((option) => {
-        const active = option.day === selectedDay;
-        return (
-          <Button key={option.day ?? "all"} asChild size="sm" variant={active ? "default" : "outline"}>
-            <Link href={dashboardHref(eventId, option.day)} aria-current={active ? "page" : undefined}>
-              {option.label}
-            </Link>
-          </Button>
-        );
-      })}
-    </nav>
+    <FilterNav
+      label="Show figures for"
+      items={options.map((option) => ({
+        key: option.day ?? "all",
+        label: option.label,
+        href: dashboardHref(eventId, option.day),
+        active: option.day === selectedDay,
+      }))}
+    />
   );
 }

@@ -1,5 +1,6 @@
 import { Download } from "lucide-react";
 
+import { Section } from "@/components/page/section";
 import { Button } from "@/components/ui/button";
 import { EXPORT_KINDS, EXPORT_LABELS, type ExportKind } from "@/lib/domain/exports";
 
@@ -17,16 +18,12 @@ type ExportPanelProps = { eventId: string; timeZone: string; canExport: boolean 
  */
 export function ExportPanel({ eventId, timeZone, canExport }: ExportPanelProps) {
   return (
-    <section aria-labelledby="export-heading" className="space-y-3 rounded-xl border bg-card p-4">
-      <div>
-        <h2 id="export-heading" className="text-base font-semibold">
-          Export CSV
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          Times are written in the event time zone ({timeZone}). Messages and contact notes are never included. Every
-          export is recorded in the audit log.
-        </p>
-      </div>
+    <Section
+      id="export-heading"
+      title="Export CSV"
+      description={`Times are written in the event time zone (${timeZone}). Messages and contact notes are never included. Every export is recorded in the audit log.`}
+      contentClassName="space-y-3"
+    >
       {canExport ? (
         <ul className="grid gap-3 md:grid-cols-3">
           {EXPORT_KINDS.map((kind) => (
@@ -52,6 +49,6 @@ export function ExportPanel({ eventId, timeZone, canExport }: ExportPanelProps) 
           Exports contain attendee email addresses, so only owners and admins of the organization can download them.
         </p>
       )}
-    </section>
+    </Section>
   );
 }

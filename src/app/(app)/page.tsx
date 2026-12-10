@@ -3,6 +3,8 @@ import { CalendarDays, MapPin } from "lucide-react";
 
 import { switchEvent } from "@/app/(app)/event-actions";
 import { EmptyState } from "@/components/empty-state";
+import { Page, PageHeader } from "@/components/page/page";
+import { Section } from "@/components/page/section";
 import { JoinEventForm } from "@/components/profile/join-event-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,25 +20,19 @@ export default async function MyEventsPage() {
   const { active, all } = await getActiveAttendance();
 
   return (
-    <div className="space-y-8">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">My events</h1>
-        <p className="text-sm text-muted-foreground">
-          Join an event with its join code or invite, and pick the event you are networking at.
-        </p>
-      </div>
+    <Page>
+      <PageHeader
+        title="My events"
+        description="Join an event with its join code or invite, and pick the event you are networking at."
+      />
 
       <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
-        <section aria-labelledby="joined-heading" className="space-y-3">
-          <h2 id="joined-heading" className="text-lg font-semibold">
-            Events you joined
-          </h2>
+        <Section variant="plain" id="joined-heading" title="Events you joined">
           {all.length === 0 ? (
             <EmptyState
               icon={CalendarDays}
               title="You have not joined an event yet"
               description="Enter the join code from your invite, or open the invite link you received."
-              className="max-w-none"
             />
           ) : (
             <ul className="space-y-3">
@@ -81,22 +77,12 @@ export default async function MyEventsPage() {
               })}
             </ul>
           )}
-        </section>
+        </Section>
 
-        <section aria-labelledby="join-heading">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">
-                <h2 id="join-heading">Join an event</h2>
-              </CardTitle>
-              <CardDescription>Use the join code from your invite.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <JoinEventForm />
-            </CardContent>
-          </Card>
-        </section>
+        <Section id="join-heading" title="Join an event" description="Use the join code from your invite." className="h-fit">
+          <JoinEventForm />
+        </Section>
       </div>
-    </div>
+    </Page>
   );
 }
