@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Copy } from "lucide-react";
 
 import { EventForm } from "@/components/events/event-form";
 import { EventStatusControl } from "@/components/events/event-status-control";
@@ -8,6 +9,7 @@ import { JoinCodeCard } from "@/components/invites/join-code-card";
 import { Page, PageHeader } from "@/components/page/page";
 import { Section } from "@/components/page/section";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { EVENT_STATUS_LABEL, ORG_ROLE_LABEL, canEditEvents, timeZoneOptions } from "@/lib/domain/events";
 import { formatEventDateTime, formatEventDayRange } from "@/lib/format";
@@ -17,7 +19,7 @@ export const metadata: Metadata = { title: "Event" };
 
 export default async function OrganizerEventPage({ params, searchParams }: PageProps<"/organize/events/[id]">) {
   const { id } = await params;
-  const { created } = await searchParams;
+  const { created, duplicated, skipped } = await searchParams;
   // Unknown ids and events of other organizations look the same: not found.
   const found = await loadOrganizerEvent(id);
   if (!found) notFound();
@@ -34,11 +36,29 @@ export default async function OrganizerEventPage({ params, searchParams }: PageP
         title={event.name}
         badges={<Badge variant={event.status === "open" ? "default" : "outline"}>{EVENT_STATUS_LABEL[event.status]}</Badge>}
         description={`${orgName} · ${formatEventDayRange(event.startsOn, event.endsOn)} · ${event.timeZone}${event.venue ? ` · ${event.venue}` : ""}`}
+        actions={
+          canEdit ? (
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/organize/events/${event.id}/duplicate`}>
+                <Copy aria-hidden="true" />
+                Duplicate event
+              </Link>
+            </Button>
+          ) : undefined
+        }
       />
       <p className="-mt-4 text-xs text-muted-foreground">
         Created {formatEventDateTime(event.createdAt, event.timeZone)} ({event.timeZone.replaceAll("_", " ")} time)
       </p>
       {created === "1" && <Notice variant="success">Event created as a draft.</Notice>}
+      {duplicated === "1" && (
+        <Notice variant="success">
+          Event duplicated as a draft with a new join code. Tags, groups, rules, locations and meeting windows were copied; nobody is
+          invited yet.
+          {Number(skipped) > 0 &&
+            ` ${Number(skipped)} meeting ${Number(skipped) === 1 ? "window was" : "windows were"} outside the new dates and not copied.`}
+        </Notice>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
         <Section

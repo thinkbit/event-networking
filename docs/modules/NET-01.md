@@ -113,3 +113,25 @@ A UX and accessibility pass over the whole module at 375 px and 1440 px. No new 
 
 ### Checked by hand
 Rendered every page of the module at 375 px and 1440 px with a stub of the Supabase API (fake data), ran axe 4.14 (wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa, best-practice) on each: 0 violations after the fixes (before: 1 serious on the join code card, plus sideways scrolling and lost focus in the import report).
+
+## Stage 5: Stretch (NET-01-5)
+
+### Screen
+- **Duplicate event** (`/organize/events/[id]/duplicate`, linked from the event page for owners and admins): name of the new event (prefilled "<name> (copy)"), start and end dates (blank; typing a start date fills the end date with the original length), a live note on where the meeting windows land, and lists of what is copied and what is not. Staff who open the URL see the lists and a note instead of the form. After saving, the copy's event page says it was duplicated, and how many meeting windows were outside the new dates, if any.
+
+### Rules
+- Owners and admins of the source event's org only (`canEditEvents`). `duplicateEvent` (`src/app/(app)/organize/events/duplicate-actions.ts`) returns `status: 403` with no database call for staff, other orgs and unknown ids; a database NW003 or NW005 also maps to 403.
+- Name and dates are validated with zod on the server (`parseDuplicateInput` in `src/lib/domain/event-duplicate.ts`): name required, single line, at most 120 characters; both dates required and real; the end not before the start.
+- **Copied**: name (as entered; blank means "<name> (copy)"), description, venue, time zone, join mode, settings, tag categories, tags (archived tags are left out: they were retired), attendee groups, group rules, locations (name, active, order, reserved group mapped to the copied group) and meeting windows.
+- **Dates**: each window's day moves by (new start − old start) days and keeps its local start time, length, slot length and breaks; a window whose new day is outside the new dates is left out and counted (`windows_skipped`). `generate_slots()` then builds the copy's slots from its own windows.
+- **Not copied**: attendees and their tags, availability, meeting requests, meetings, messages, contacts, blocks, reports, recommendation actions, meeting feedback, outbox rows and the join code (the copy gets a new one). Status is always **draft**.
+- The slug comes from the new name (`eventSlug`); if it is taken in the org, the function adds a short suffix.
+
+### Database (`20261210174457_duplicate_event.sql`)
+- `networking.duplicate_event(source_event, new_name, new_slug, new_starts_on, new_ends_on) → jsonb` (SECURITY DEFINER, `search_path = ''`, authenticated only): one transaction; returns `{event_id, tag_categories, tags, groups, group_rules, locations, windows, windows_skipped, slots}` and writes `event.duplicated` to the audit log. Errors: NW003 (staff), NW005 (unknown event or another org, same answer), 23514 (dates). No new table.
+
+### Tests
+- SQL `supabase/tests/net01_duplicate.test.sql` (54 checks): what is copied (counts, names, rule pairs, reserved location, shifted windows and breaks, 17 new slots on the new dates, new join code, draft), what is left out (attendees, tags, availability, requests, meetings, participants, messages, contacts, blocks, reports, recommendation actions, feedback, outbox, archived tags), the source untouched, the audit row, name/slug/date handling and windows outside the dates, and who may call it (staff NW003, other org and attendee NW005, anon 42501, admin allowed).
+- Unit `src/lib/domain/event-duplicate.test.ts`: copy name and length limit, date shift helpers, the window-day plan, form validation, the copied/left-out lists.
+- Action `src/app/(app)/organize/events/duplicate-actions.test.ts`: 403 with no call for staff and other orgs, validation before any call, the RPC arguments, the redirect, no database text.
+- End-to-end `e2e/events-duplicate.spec.ts`: axe (blank, errors, filled) on the duplicate screen, blank dates, the end date following the start, and the copy as a draft with a new code and nobody invited. Run with `npm run test:e2e` on the local stack.
