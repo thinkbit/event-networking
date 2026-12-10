@@ -60,3 +60,29 @@ Pages are dynamic and read fresh on every request; tag and profile saves (`saveM
 ### Tests (stage 2)
 - Unit: `src/lib/domain/recommendations.test.ts` (action schema, saved list, empty tags help).
 - SQL: `supabase/tests/recommendation_actions.test.sql` (28 checks: skip/save/unsave round trip, privacy from attendees, organizers, platform admins and anon, writes refused for hidden, invited and other-event people, saved list drops blocked/hidden/removed/forbidden-group people, caller checks). The stage 1 expectation for attendee 01 changed because the seed saves attendee 04 for them.
+
+## Stage 3: Test and security
+
+### Security review of this module (what was checked, what changed)
+| Area | Result |
+|---|---|
+| Authorization | Both server actions call `requireUser()` first; both pages build the list from `getActiveAttendance()` (the caller's own joined event, never an id from the URL); the database functions derive "me" from the session (`my_attendee_id`), so an id sent by the client can never act for someone else. A static test (`src/lib/attendee/recommendations-security.test.ts`) fails if an action stops checking the session, if client code touches recommendation data, or if the module reads the `attendees` table. |
+| Validation | Every input is validated with zod on the server (`recommendationActionSchema`, `recommendationParamsSchema`, `restoreSkipped`'s event id). **Fixed:** the loader used `parse()`, whose `ZodError` repeats the rejected value in an error page; it now uses `safeParse()` and a fixed message (a test forbids `.parse(` in the module). |
+| Same event | **Fixed:** skip/save used a bare insert, so a person in another event, a made-up id, a hidden, blocked or not-yet-joined attendee all failed with a generic RLS error. New RPC `set_recommendation_action(p_event, p_other, p_action)` (migration `*_set_recommendation_action.sql`) checks the target belongs to the event and is visible to the caller and otherwise raises **NW005**; the action shows one fixed message ("That person is not available to you in this event.") for all of them, so the answer never says which. Unsave only needs the person to be in the event, so a save of someone who has since hidden their profile can still be removed. The table's RLS stays as a second line of defence for direct writes. |
+| Errors | Actions and loaders return fixed messages (`errorMessage()` or the one above); database text and ids are never shown (tests with hostile messages). |
+| Privacy of reasons | A reason names only the tags both people share in a pairing kind (a shared interest, an offer that meets a seek); a person's other tags are never part of the page data. The functions return exactly the tag rows the caller can already read under RLS (a matches-only attendee's tags only reach someone they match, and disappear from the saved list once the match is gone). |
+| Hardening | `restoreSkipped` also filters on the event id (an attendee id belongs to one event, so no behavior change; asserted by a test). |
+
+### Archived tags
+An archived tag (NET-03) can no longer be picked but stays on the profiles that have it. It **still counts** for a match (`scoreMatch()` and `_is_match` both work on tag ids) and is still named in the reason.
+
+### Tests added
+| Where | What |
+|---|---|
+| `src/lib/domain/matching-edge-cases.test.ts` | no overlap, all overlap, offer without seek (offer-offer, seek-seek, interest-only, empty other side), archived tags, reasons never mention tags outside the overlap (200 generated cases), 500 candidates ranked in well under a second, stable order |
+| `src/app/(app)/recommendations/actions.test.ts` | session required, only event/person/action reach the database, bad inputs rejected before any query, NW005/NW003/RLS/database errors never leak |
+| `src/lib/attendee/recommendations-security.test.ts` | static module guards, loader with hostile input, private tags never reach the page data, no-tags attendee, group rules checked twice |
+| `supabase/tests/matchmaking_security.test.sql` (61 checks) | nobody but the owner reads/changes/detects `recommendation_actions` (attendees, the saved/skipped person, organizers of both orgs, platform admin); functions are SECURITY DEFINER with an empty search path and closed to `anon`; event boundary with a second event (lists, saved list, NW003/NW005); every unavailable target gives NW005; blocked, hidden and group-forbidden people never return (even with shared tags, both directions of a block); returned tags equal what RLS lets the caller read; archived tags still match; **500 generated attendees: `recommendation_candidates` and `saved_people` answer in under 2 seconds** (about 75 ms here) |
+| `e2e/recommendations.spec.ts` | Playwright: a seed buyer sees a seller with "Offers Payments, which you look for", saves them, finds them in Saved with Request meeting, unsaves (needs the local stack, like the other e2e specs) |
+
+Known limits (not bugs, no issue opened): the Saved page makes one `can_request_meeting` call per saved person (fine for the list sizes people actually save; a single RPC column would remove it), and "Request meeting" leads to the NET-06 placeholder until that stage lands.
