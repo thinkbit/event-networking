@@ -113,7 +113,11 @@ export function scoreMatch(
   }
 
   // The group bonus only ranks real matches; it never makes a pair with nothing in common a match.
-  if (reasons.length > 0 && rules.length > 0) {
+  // "Real" means something that still counts: an organizer can set a factor's weight to 0 (NET-04-5),
+  // and a pair that only matched through a factor switched off scores 0, bonus or not. With the default
+  // weights score > 0 exactly when there is a reason, so nothing changes for them. A group-pair weight
+  // of 0 adds no points and is not listed as a reason.
+  if (score > 0 && rules.length > 0 && w.groupPair > 0) {
     reasons.push({ kind: "group_pair" });
     score += w.groupPair;
   }

@@ -89,6 +89,8 @@ export type RecommendedPerson = {
   score: number;
   /** Plain-words reasons, e.g. "Offers Cloud hosting, which you look for". */
   reasons: string[];
+  /** True when the organizers pinned this person to the viewer's group (NET-04-5). Shown with a "Featured" label. */
+  featured?: boolean;
 };
 
 export function candidateToMatchAttendee(row: CandidateRow): MatchAttendee {
@@ -167,4 +169,42 @@ export function buildSavedList(
       };
     })
     .sort((x, y) => y.score - x.score || x.name.localeCompare(y.name, "en", { sensitivity: "base" }) || (x.id < y.id ? -1 : 1));
+}
+
+/**
+ * The pinned people for `me` (NET-04-5): rows of networking.featured_people(). Unlike a recommendation
+ * they need not match, so nobody is dropped for a score of 0 (a pin is the organizer's choice). Best
+ * match first, then by name, then id. They carry `featured: true`.
+ */
+export function buildFeaturedList(
+  me: MatchAttendee,
+  rows: readonly CandidateRow[],
+  rules: readonly GroupRule[],
+  tagName: (id: string) => string | undefined,
+  weights?: Partial<MatchWeights>,
+): RecommendedPerson[] {
+  return buildSavedList(me, rows, rules, tagName, weights).map((person) => ({ ...person, featured: true }));
+}
+
+/**
+ * Recommended for you with the organizers' pins on top (NET-04-5): featured people first, then the
+ * ranked matches (a pinned person is not listed twice), at most `limit` in total (default 20). The
+ * weights the organizer set rank the matches; the featured people keep their order.
+ */
+export function buildRecommendationsWithFeatured(
+  me: MatchAttendee,
+  candidateRows: readonly CandidateRow[],
+  featuredRows: readonly CandidateRow[],
+  rules: readonly GroupRule[],
+  tagName: (id: string) => string | undefined,
+  options: { limit?: number; weights?: Partial<MatchWeights> } = {},
+): RecommendedPerson[] {
+  const limit = options.limit ?? RECOMMENDATION_LIMIT;
+  const featured = buildFeaturedList(me, featuredRows, rules, tagName, options.weights).slice(0, limit);
+  const pinned = new Set(featured.map((p) => p.id));
+  const ranked = buildRecommendations(me, candidateRows.filter((row) => !pinned.has(row.attendee_id)), rules, tagName, {
+    limit: limit - featured.length,
+    weights: options.weights,
+  });
+  return [...featured, ...ranked];
 }

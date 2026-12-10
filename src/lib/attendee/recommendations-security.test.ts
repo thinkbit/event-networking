@@ -64,7 +64,12 @@ describe("recommendations module: static guards", () => {
   });
 
   it("reaches the recommendation functions and table only from server code", () => {
-    const ALLOWED_SERVER = new Set(["app/(app)/recommendations/actions.ts", "lib/attendee/recommendations.ts"]);
+    // lib/organizer/matchmaking.ts (NET-04-5) calls the organizer-only preview functions; it sits behind requireOrganizer().
+    const ALLOWED_SERVER = new Set([
+      "app/(app)/recommendations/actions.ts",
+      "lib/attendee/recommendations.ts",
+      "lib/organizer/matchmaking.ts",
+    ]);
     for (const f of files) {
       if (!/recommendation_candidates|saved_people|set_recommendation_action|recommendation_actions/.test(f.text)) continue;
       if (f.rel === "lib/supabase/types.ts" || f.rel === "lib/domain/recommendations.ts" || f.rel === "lib/domain/errors.ts") continue;
@@ -118,7 +123,8 @@ function seed(rows: unknown[], mine = [{ tag_id: T(13), kind: "seek" }]) {
     error: null,
   };
   db.tables.recommendation_actions = { data: null, error: null, count: 0 };
-  db.rpc.mockImplementation(() => ({ range: async () => ({ data: rows, error: null }) }) as never);
+  // NET-04-5: the pins come from their own function; nobody is pinned in these tests.
+  db.rpc.mockImplementation(((name: string) => ({ range: async () => ({ data: name === "featured_people" ? [] : rows, error: null }) })) as never);
 }
 
 beforeEach(() => {

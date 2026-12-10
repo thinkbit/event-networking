@@ -21,7 +21,7 @@ export function fakeSupabase() {
       return Promise.resolve(typeof entry === "function" ? entry(chain) : entry);
     };
     const builder: Record<string, unknown> = {};
-    for (const method of ["select", "insert", "update", "delete", "upsert", "eq", "in", "order", "limit", "single", "maybeSingle"]) {
+    for (const method of ["select", "insert", "update", "delete", "upsert", "eq", "in", "ilike", "order", "limit", "single", "maybeSingle"]) {
       builder[method] = (...callArgs: unknown[]) => {
         chain.push(method);
         args.push(callArgs);
