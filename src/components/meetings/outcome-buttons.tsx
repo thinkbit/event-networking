@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef } from "react";
 import { useFormStatus } from "react-dom";
 
 import { markMeetingOutcome, type OutcomeState } from "@/app/(app)/organize/meetings/actions";
@@ -33,6 +33,14 @@ type OutcomeButtonsProps = {
 export function OutcomeButtons({ meetingId, status, who }: OutcomeButtonsProps) {
   const [state, formAction] = useActionState<OutcomeState, FormData>(markMeetingOutcome, null);
   const options = outcomeOptions(status);
+  const message = useRef<HTMLParagraphElement>(null);
+
+  // The button that was just used disappears (a held meeting no longer offers "Held"), which would
+  // drop keyboard focus to the top of the page. Move it to the confirmation instead: screen readers
+  // read it out and Tab carries on from this row.
+  useEffect(() => {
+    if (state?.ok) message.current?.focus();
+  }, [state]);
 
   if (options.length === 0) {
     return <span className="text-xs text-muted-foreground">{status === "cancelled" ? "Cancelled" : "—"}</span>;
@@ -46,7 +54,13 @@ export function OutcomeButtons({ meetingId, status, who }: OutcomeButtonsProps) 
           <OutcomeButton key={outcome} outcome={outcome} label={`Mark the meeting of ${who} as ${LABELS[outcome].toLowerCase()}`} />
         ))}
       </div>
-      <p role="status" aria-live="polite" className={state && !state.ok ? "text-xs text-destructive" : "sr-only"}>
+      <p
+        ref={message}
+        tabIndex={-1}
+        role="status"
+        aria-live="polite"
+        className={state && !state.ok ? "text-xs text-destructive" : "sr-only"}
+      >
         {state?.message}
       </p>
     </form>

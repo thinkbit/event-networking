@@ -1,5 +1,7 @@
+import { ScrollRegion } from "@/components/scroll-region";
 import { cn } from "@/lib/utils";
 import { formatDayLabel, formatPercent, type DashboardFigures } from "@/lib/domain/dashboard";
+import { formatCount } from "@/lib/domain/numbers";
 
 type DayTableProps = {
   total: DashboardFigures;
@@ -12,7 +14,7 @@ type DayTableProps = {
 export function DayTable({ total, days, selectedDay }: DayTableProps) {
   const rows = [...days, total];
   return (
-    <div className="overflow-x-auto rounded-xl border bg-card">
+    <ScrollRegion label="Dashboard figures by event day">
       <table className="w-full min-w-[640px] text-sm">
         <caption className="sr-only">Dashboard figures by event day</caption>
         <thead className="border-b bg-muted/50 text-left text-xs text-muted-foreground">
@@ -38,17 +40,17 @@ export function DayTable({ total, days, selectedDay }: DayTableProps) {
                 <th scope="row" className="px-4 py-3 text-left font-medium">
                   {row.day ? formatDayLabel(row.day) : "All days"}
                 </th>
-                <td className="px-4 py-3 text-right">{row.attendeesJoined}</td>
-                <td className="px-4 py-3 text-right">{row.profilesCompleted}</td>
-                <td className="px-4 py-3 text-right">{row.requestsSent}</td>
+                <td className="px-4 py-3 text-right">{formatCount(row.attendeesJoined)}</td>
+                <td className="px-4 py-3 text-right">{formatCount(row.profilesCompleted)}</td>
+                <td className="px-4 py-3 text-right">{formatCount(row.requestsSent)}</td>
                 <td className="px-4 py-3 text-right">{formatPercent(row.acceptanceRate)}</td>
-                <td className="px-4 py-3 text-right">{row.meetingsBooked}</td>
-                <td className="px-4 py-3 text-right">{row.meetingsHeld}</td>
+                <td className="px-4 py-3 text-right">{formatCount(row.meetingsBooked)}</td>
+                <td className="px-4 py-3 text-right">{formatCount(row.meetingsHeld)}</td>
               </tr>
             );
           })}
         </tbody>
       </table>
-    </div>
+    </ScrollRegion>
   );
 }

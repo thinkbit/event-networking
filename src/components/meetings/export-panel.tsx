@@ -32,12 +32,14 @@ export function ExportPanel({ eventId, timeZone, canExport }: ExportPanelProps) 
           {EXPORT_KINDS.map((kind) => (
             <li key={kind} className="flex flex-col justify-between gap-3 rounded-lg border p-3">
               <div>
-                <p className="font-medium">{EXPORT_LABELS[kind]}</p>
-                <p className="text-xs text-muted-foreground">{DESCRIPTIONS[kind]}</p>
+                <h3 className="font-medium">{EXPORT_LABELS[kind]} file</h3>
+                <p id={`export-${kind}-help`} className="text-xs text-muted-foreground">
+                  {DESCRIPTIONS[kind]}
+                </p>
               </div>
               <form action={`/organize/meetings/export/${kind}`} method="post">
                 <input type="hidden" name="event" value={eventId} />
-                <Button type="submit" variant="outline" size="sm">
+                <Button type="submit" variant="outline" size="sm" aria-describedby={`export-${kind}-help`}>
                   <Download aria-hidden="true" />
                   Download {EXPORT_LABELS[kind].toLowerCase()} CSV
                 </Button>

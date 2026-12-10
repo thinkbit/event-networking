@@ -7,6 +7,8 @@
  */
 import { z } from "zod";
 
+import { formatPercentValue, percentWithOneDecimal } from "./numbers";
+
 /** Raw row of networking.event_dashboard(). `day` is a local date "YYYY-MM-DD", null = all days. */
 export type DashboardRow = {
   day: string | null;
@@ -27,9 +29,9 @@ export type DashboardFigures = {
   requestsAccepted: number;
   meetingsBooked: number;
   meetingsHeld: number;
-  /** Whole percent of requests sent that were accepted; null when no request was sent. */
+  /** Percent (one decimal, 62.5) of requests sent that were accepted; null when no request was sent. */
   acceptanceRate: number | null;
-  /** Whole percent of joined attendees with a complete profile; null when nobody joined. */
+  /** Percent (one decimal) of joined attendees with a complete profile; null when nobody joined. */
   profileCompletionRate: number | null;
 };
 
@@ -53,10 +55,9 @@ export const dashboardRowSchema = z.object({
   meetings_held: count,
 });
 
-/** Whole percent `part / whole` (0-100), or null when `whole` is 0. */
+/** Percent `part / whole` (0-100, one decimal: 62.5), or null when `whole` is 0. */
 export function percentOf(part: number, whole: number): number | null {
-  if (!Number.isFinite(part) || !Number.isFinite(whole) || whole <= 0) return null;
-  return Math.round((Math.min(Math.max(part, 0), whole) / whole) * 100);
+  return percentWithOneDecimal(part, whole);
 }
 
 /** Acceptance rate = accepted requests / requests sent (every status counts as sent). */
@@ -64,9 +65,9 @@ export function acceptanceRate(accepted: number, sent: number): number | null {
   return percentOf(accepted, sent);
 }
 
-/** "40%" or "–" when there is nothing to divide by. */
+/** "40.0%" (always one decimal) or "–" when there is nothing to divide by. */
 export function formatPercent(value: number | null): string {
-  return value === null ? "–" : `${value}%`;
+  return formatPercentValue(value);
 }
 
 export function toFigures(row: DashboardRow): DashboardFigures {

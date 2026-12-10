@@ -88,3 +88,26 @@ No large bug was found, so no bug issue was opened.
 - **CSV injection**: `csv.test.ts` (cells), `exports.test.ts` (attendees, meetings and feedback files with `=`, `+`, `-`, `@`), `route.test.ts` (the downloaded file).
 - **Server code** (Vitest): `meetings/actions.test.ts`, `meetings/export/[kind]/route.test.ts`, `organize/authorization.test.tsx` (dashboard and meetings page), `lib/meetings/event.test.ts`, `organize/security-guard.test.ts`.
 - **End to end** `e2e/organizer-dashboard.spec.ts` (Playwright, 375 and 1440 px): Sample Organizer 01 signs in, opens the dashboard (figures), opens the meetings table from it, filters it, downloads the meetings CSV (BOM, header with `Start (Asia/Manila)` and `Time zone`, both seed meetings, nothing from the other organization's event); an organizer of the other organization gets 403 on the export and on the page. It changes no data. Run it as described in `docs/modules/NET-02.md` (local stack after `npm run db:reset`, `.env.local`, Mailpit); it is not part of CI.
+
+## Stage 4: Polish (NET-08-4)
+
+A UX and accessibility pass over the dashboard, the meetings table and the exports, checked at 375 px and 1440 px. No SQL changes (no migration, no new tables or policies).
+
+### What changed
+| Area | Change |
+|---|---|
+| Numbers | `src/lib/domain/numbers.ts`: counts have thousands separators ("5,012"); percentages always have one decimal ("62.5%", "40.0%"). A rounded percentage never overstates: below 100% it caps at 99.9%, above 0% it floors at 0.1%. Used by the figures, the day table, the chart and the pagination ("Showing 1,001–1,025 of 2,002 meetings"). |
+| Figures | The KPI list is a real description list (`dl` > card > `dt`, `dd`, hint) in one column on a phone, two from 420 px, three from 1024 px. Hints say what the number is of ("2 of 5 requests accepted"). |
+| Chart | New "Meetings by day" bars (`day-chart.tsx`). Not colour alone: booked is an outlined bar, held is a solid bar, every bar has a text label and its number, and the bars are hidden from screen readers because the table below has the same figures. A day with no meetings says "No meetings". |
+| Tables | `ScrollRegion` wraps the day table and the meetings table: it scrolls sideways inside its own card, can be reached with Tab (focus ring) and has a name. The page never scrolls sideways. |
+| Wording and components | The dashboard uses the same event picker as the meetings page. The column "Mark as" is now "Outcome". Export names are headings and each button points to its description (`aria-describedby`). |
+| Focus | After marking a meeting held or no-show, the button disappears; focus moves to the status message so keyboard users are not dropped at the top of the page. |
+| Shared shell | The user-menu button had a visible name (initials) that did not match its accessible name (axe `label-content-name-mismatch`, serious). It now has a screen-reader-only "Open user menu for <name>" and the initials are hidden from assistive technology. |
+
+### Accessibility check (axe)
+`e2e/organizer-accessibility.spec.ts` runs axe (WCAG 2.0/2.1/2.2 A and AA plus best practices) on the dashboard (all days and one day), the meetings table with the exports, and the empty "no match" state, at 375 and 1440 px, and fails on any critical or serious issue. Result: none. The first run found 4 serious ones (description list structure x2, scrollable tables not focusable, user-menu name), all fixed above. A second test asserts the layout: figure cards in 1 column at 375 px and 3 at 1440 px, the page does not scroll sideways, the meetings table scrolls inside its card at 375 px, and the card is keyboard-focusable with a visible ring.
+
+**Licence note:** axe-core is MPL-2.0, which is not on the MIT / Apache / BSD / ISC list. It is **not** added to `package.json`; the test loads the copy that is already installed as a dependency of `eslint-plugin-jsx-a11y` (through `eslint-config-next`) and injects it into the page under test. Nothing is shipped to users. Like the other Playwright tests it needs the local stack and is not run by CI.
+
+### Tests
+`numbers.test.ts`, `dashboard.test.ts` (one decimal), `dashboard.test.tsx` (figures, separators, chart text, scroll region), `meetings.test.tsx` (scroll region, "Outcome", pagination, export descriptions, focus after marking), `authorization.test.tsx` ("40.0%"), and the two Playwright tests above.

@@ -20,10 +20,11 @@ const SEED_ROWS: DashboardRow[] = [
 ];
 
 describe("percentOf / acceptanceRate", () => {
-  it("rounds to a whole percent", () => {
+  it("rounds to one decimal place", () => {
     expect(acceptanceRate(2, 5)).toBe(40);
-    expect(acceptanceRate(1, 3)).toBe(33);
-    expect(acceptanceRate(2, 3)).toBe(67);
+    expect(acceptanceRate(5, 8)).toBe(62.5);
+    expect(acceptanceRate(1, 3)).toBe(33.3);
+    expect(acceptanceRate(2, 3)).toBe(66.7);
     expect(acceptanceRate(5, 5)).toBe(100);
     expect(acceptanceRate(0, 5)).toBe(0);
   });
@@ -44,8 +45,9 @@ describe("percentOf / acceptanceRate", () => {
 describe("formatPercent", () => {
   it("shows a dash when there is no rate", () => {
     expect(formatPercent(null)).toBe("–");
-    expect(formatPercent(40)).toBe("40%");
-    expect(formatPercent(0)).toBe("0%");
+    expect(formatPercent(40)).toBe("40.0%");
+    expect(formatPercent(62.5)).toBe("62.5%");
+    expect(formatPercent(0)).toBe("0.0%");
   });
 });
 
