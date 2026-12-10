@@ -12,6 +12,7 @@ import {
   describeReason,
   rankRecommendations,
   RECOMMENDATION_LIMIT,
+  scoreMatch,
   type GroupRule,
   type MatchAttendee,
   type MatchWeights,
@@ -25,7 +26,32 @@ export const recommendationParamsSchema = z.object({
 
 export type RecommendationParams = z.infer<typeof recommendationParamsSchema>;
 
-/** One row of networking.recommendation_candidates(). */
+/**
+ * Input of the skip / save / unsave server actions (NET-04-2). `save` and `skip` store a row in
+ * networking.recommendation_actions (one per attendee and person: the latest choice wins); `unsave`
+ * deletes the caller's save. Validated on the server; the database re-checks who may be acted on.
+ */
+export const recommendationActionSchema = z.object({
+  eventId: z.uuid(),
+  otherId: z.uuid(),
+  action: z.enum(["save", "skip", "unsave"]),
+});
+
+export type RecommendationActionInput = z.infer<typeof recommendationActionSchema>;
+
+/** Value stored in recommendation_actions.action for a server action. */
+export function storedAction(action: "save" | "skip"): "saved" | "skipped" {
+  return action === "save" ? "saved" : "skipped";
+}
+
+/** What to add to get matches: shown when an attendee has picked no tags. */
+export const TAGS_TO_ADD = [
+  { kind: "interest", title: "Interests", help: "topics you care about, to meet people who share them" },
+  { kind: "offer", title: "What you offer", help: "what you can provide, so people who look for it find you" },
+  { kind: "seek", title: "What you look for", help: "what you need, so people who offer it find you" },
+] as const;
+
+/** One row of networking.recommendation_candidates() and networking.saved_people(). */
 export type CandidateRow = {
   attendee_id: string;
   name: string;
@@ -95,4 +121,36 @@ export function buildRecommendations(
       },
     ];
   });
+}
+
+/**
+ * The Saved list (NET-04-2): every saved person the database still allows to show, each with the
+ * reasons they match. Unlike buildRecommendations() nobody is dropped for a score of 0: you saved
+ * them on purpose, so they stay (with no reasons, if tags changed since). Best match first, equal
+ * scores by name, then id.
+ */
+export function buildSavedList(
+  me: MatchAttendee,
+  rows: readonly CandidateRow[],
+  rules: readonly GroupRule[],
+  tagName: (id: string) => string | undefined,
+  weights?: Partial<MatchWeights>,
+): RecommendedPerson[] {
+  const name = (id: string) => tagName(id) ?? "a tag";
+  return rows
+    .filter((row) => row.attendee_id !== me.id)
+    .map((row) => {
+      const { score, reasons } = scoreMatch(me, candidateToMatchAttendee(row), rules, weights);
+      return {
+        id: row.attendee_id,
+        name: row.name,
+        company: row.company,
+        jobTitle: row.job_title,
+        photoPath: row.photo_path,
+        groupId: row.group_id,
+        score,
+        reasons: reasons.map((reason) => describeReason(reason, name)),
+      };
+    })
+    .sort((x, y) => y.score - x.score || x.name.localeCompare(y.name, "en", { sensitivity: "base" }) || (x.id < y.id ? -1 : 1));
 }

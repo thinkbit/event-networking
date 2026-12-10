@@ -1500,10 +1500,28 @@ export type Database = {
       regenerate_join_code: { Args: { event: string }; Returns: string };
       /**
        * NET-04-1: the people the caller may be recommended in an event (joined, not the caller, not hidden,
-       * not blocked, group pair allowed, something in common), with their tag ids per kind. Ordered by name,
+       * not blocked, group pair allowed, something in common, not already saved or skipped), with their tag ids per kind. Ordered by name,
        * id; page with .range(). Ranked by the app (scoreMatch). Error NW003 when the caller has not joined.
        */
       recommendation_candidates: {
+        Args: { p_event: string };
+        Returns: {
+          attendee_id: string;
+          name: string;
+          company: string | null;
+          job_title: string | null;
+          photo_path: string | null;
+          group_id: string | null;
+          interest_ids: string[];
+          offer_ids: string[];
+          seek_ids: string[];
+        }[];
+      };
+      /**
+       * NET-04-2: the caller's saved people who may still be shown (joined, not hidden, not blocked,
+       * visible, group pair allowed), with tag ids per kind. Error NW003 when the caller has not joined.
+       */
+      saved_people: {
         Args: { p_event: string };
         Returns: {
           attendee_id: string;

@@ -3,8 +3,12 @@ import { describe, expect, it } from "vitest";
 import type { GroupRule, MatchAttendee } from "./matching";
 import {
   buildRecommendations,
+  buildSavedList,
   candidateToMatchAttendee,
+  recommendationActionSchema,
   recommendationParamsSchema,
+  storedAction,
+  TAGS_TO_ADD,
   type CandidateRow,
 } from "./recommendations";
 
@@ -141,5 +145,69 @@ describe("buildRecommendations", () => {
   it("respects a smaller limit", () => {
     const rows = [row("1", "Sample A", { interest_ids: ["ai"] }), row("2", "Sample B", { interest_ids: ["ai"] })];
     expect(buildRecommendations(me({ interest: ["ai"] }), rows, RULES, tagName, { limit: 1 })).toHaveLength(1);
+  });
+});
+
+describe("recommendationActionSchema", () => {
+  const ids = { eventId: "e0000000-0000-4000-8000-000000000001", otherId: "c0000000-0000-4000-8000-000000000002" };
+
+  it("accepts save, skip and unsave", () => {
+    for (const action of ["save", "skip", "unsave"]) {
+      expect(recommendationActionSchema.safeParse({ ...ids, action }).success).toBe(true);
+    }
+  });
+
+  it("rejects unknown actions, bad ids and missing fields", () => {
+    expect(recommendationActionSchema.safeParse({ ...ids, action: "like" }).success).toBe(false);
+    expect(recommendationActionSchema.safeParse({ ...ids, action: "saved" }).success).toBe(false);
+    expect(recommendationActionSchema.safeParse({ ...ids, otherId: "nope", action: "save" }).success).toBe(false);
+    expect(recommendationActionSchema.safeParse({ eventId: ids.eventId, action: "save" }).success).toBe(false);
+  });
+
+  it("maps save and skip to the values stored in recommendation_actions", () => {
+    expect(storedAction("save")).toBe("saved");
+    expect(storedAction("skip")).toBe("skipped");
+  });
+});
+
+describe("TAGS_TO_ADD", () => {
+  it("names the three kinds of tags an attendee can add", () => {
+    expect(TAGS_TO_ADD.map((t) => t.kind)).toEqual(["interest", "offer", "seek"]);
+    expect(TAGS_TO_ADD.map((t) => t.title)).toEqual(["Interests", "What you offer", "What you look for"]);
+  });
+});
+
+describe("buildSavedList", () => {
+  it("shows each saved person with their reasons and ranks the best match first", () => {
+    const viewer = me({ interest: ["ai"], seek: ["cloud"] });
+    const rows = [
+      row("weak", "Aaa Weak", { interest_ids: ["ai"] }),
+      row("strong", "Zzz Strong", { offer_ids: ["cloud"], interest_ids: ["ai"] }),
+    ];
+    const list = buildSavedList(viewer, rows, RULES, tagName);
+    expect(list.map((p) => p.id)).toEqual(["strong", "weak"]);
+    expect(list[0].reasons).toContain("Offers Cloud hosting, which you look for");
+  });
+
+  it("keeps a saved person whose tags no longer match, with no reasons", () => {
+    const list = buildSavedList(me({ interest: ["ai"] }), [row("a", "Sample A", { interest_ids: ["fin"] })], RULES, tagName);
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ id: "a", score: 0, reasons: [] });
+  });
+
+  it("is empty when nobody is saved, and an attendee without tags still sees who they saved", () => {
+    expect(buildSavedList(me(), [], RULES, tagName)).toEqual([]);
+    expect(buildSavedList(me(), [row("a", "Sample A", { interest_ids: ["ai"] })], RULES, tagName)).toHaveLength(1);
+  });
+
+  it("orders equal scores by name, whatever the input order", () => {
+    const viewer = me({ interest: ["ai"] });
+    const rows = [row("2", "Sample B", { interest_ids: ["ai"] }), row("1", "Sample A", { interest_ids: ["ai"] })];
+    expect(buildSavedList(viewer, rows, RULES, tagName).map((p) => p.name)).toEqual(["Sample A", "Sample B"]);
+    expect(buildSavedList(viewer, [...rows].reverse(), RULES, tagName).map((p) => p.name)).toEqual(["Sample A", "Sample B"]);
+  });
+
+  it("never lists the attendee themself", () => {
+    expect(buildSavedList(me({ interest: ["ai"] }), [row("me", "Sample Me", { interest_ids: ["ai"] })], RULES, tagName)).toEqual([]);
   });
 });
