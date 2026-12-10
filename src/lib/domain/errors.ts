@@ -1,5 +1,5 @@
 /**
- * Business error codes raised by the networking RPCs and triggers (SQLSTATE NW001-NW013).
+ * Business error codes raised by the networking RPCs and triggers (SQLSTATE NW001-NW015).
  * supabase-js puts the SQLSTATE in `error.code`. Show `errorMessage(error)` to users; never show
  * raw database messages.
  */
@@ -18,6 +18,8 @@ export const NETWORKING_ERRORS = {
   NW011: "A tag can be something you offer or something you look for, not both.",
   NW012: "Too many join attempts. Wait 15 minutes, then check the code and try again.",
   NW013: "This report was already reviewed. Refresh the page to see its outcome.",
+  NW014: "You are sending messages too quickly. Wait a minute, then try again.",
+  NW015: "Too many wrong badge codes. Wait 15 minutes, then scan the badge again.",
 } as const;
 
 export type NetworkingErrorCode = keyof typeof NETWORKING_ERRORS;

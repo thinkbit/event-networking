@@ -28,7 +28,12 @@ export async function saveContactByCode(_prev: SaveContactState, formData: FormD
 
   const supabase = await createClient();
   const { data: contactId, error } = await supabase.rpc("save_contact_by_badge", { code: parsed.data.code });
-  if (error) return { error: saveContactErrorMessage(error) };
+  if (error) {
+    // A wrong code counts towards the per-user limit (10 in 15 minutes, then NW015 for every code).
+    // save_contact_by_badge cannot record it itself: its error rolls back everything it wrote.
+    if (error.code === "NW005") await supabase.rpc("record_badge_failure");
+    return { error: saveContactErrorMessage(error) };
+  }
 
   // The contact is saved at this point; the cookie is a convenience, so a missing id or row just skips it.
   if (contactId) {
