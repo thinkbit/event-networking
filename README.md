@@ -274,7 +274,7 @@ Attendee profiles and a searchable people directory. Every screen works at 375 p
 
 ### Meeting requests (NET-06)
 
-Send, accept and decline 1:1 meeting requests (`/requests`); accepting assigns a free table; cancel or move meetings and see them in `/agenda`: see [docs/modules/NET-06.md](docs/modules/NET-06.md).
+Send, accept and decline 1:1 meeting requests (`/requests`); accepting assigns a free table; cancel or move meetings and see them in `/agenda`: see [docs/modules/NET-06.md](docs/modules/NET-06.md). Tests: `supabase/tests/{meeting_requests,meeting_complete,meeting_requests_security}.test.sql`, `supabase/tests/concurrency.sh`, `e2e/meeting-requests.spec.ts`.
 
 ### Slots & locations (NET-05)
 

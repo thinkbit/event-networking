@@ -74,3 +74,38 @@ No new tables. New column `meeting_requests.reschedules_meeting_id` (composite F
 
 ### Note for NET-08
 `event_dashboard()` counts requests by status, so a proposal counts as a request sent (and accepted when accepted). Excluding rows with `reschedules_meeting_id` there is a NET-08 decision.
+
+## Stage 3: Test
+
+Tests and a security pass over everything merged for this module (stages 1 and 2). Builds on `feat/net-06-2`.
+
+### What is proved, and where
+| Claim | Test |
+|---|---|
+| Nobody has two scheduled meetings in one slot, and no table hosts two meetings in one slot, as database constraints (the violated index is named, in either attendee position, for a move too; a cancel frees both) | `supabase/tests/meeting_requests_security.test.sql` section 4 |
+| ... even when two accepts for the same slot run at once | `supabase/tests/concurrency.sh` cases 1-3 and 6-7 (real parallel sessions): unrelated pairs and one table give one meeting and `NW002` for the loser, with several tables two meetings at two different tables, never `40P01` |
+| An attendee cannot read or change requests and meetings they are not part of (stranger, attendee of another event, organizer of another organization, anon, platform admin read-only; select, update, delete, insert, forged sender, forged status, direct booking, outbox and audit rows) | `meeting_requests_security.test.sql` sections 1-3 |
+| `NW001`, `NW002`, `NW003`, `NW004` from every entry point that can raise them | `meeting_requests_security.test.sql` section 5 (101 checks in the file; plus the per-feature checks of stages 1 and 2) |
+| Nobody can accept their own request, accept for someone else, or choose the table | `meeting_requests_security.test.sql` sections 2-3: sender, stranger, organizer, platform admin all get `NW003`; table updates by participants fail with `42501`; no function takes a location or a sender as an argument |
+| Every action validates with zod, then uses only its RPC, with exactly the documented arguments; forged form fields never reach the database; errors show only `errors.ts` messages | `src/app/(app)/requests/security.test.ts` (all six actions: `sendRequest`, `acceptRequest`, `declineRequest`, `cancelRequest`, `cancelMeeting`, `proposeNewTime`), `src/lib/domain/meeting-requests-security.test.ts` |
+| Messages and names are plain text; scripts and HTML do not run | `src/components/requests/security.test.tsx` (the markup of a hostile text has exactly the structure of a harmless one), `e2e/meeting-requests.spec.ts` (nothing runs in a real browser, no dialog opens) |
+| Main flow end to end | `e2e/meeting-requests.spec.ts`: 01 requests 04, 04 accepts, both agendas show the same time and table, 01 cancels (cleanup) |
+
+### Security review of the module (findings)
+- Authorization: every server action calls `requireUser()` first, then validates, then calls one RPC. The RPCs check the caller themselves (`NW003`); the pages sit behind the proxy, the `(app)` layout and `getActiveAttendance()`. Nothing relies on a client-side check alone. (Two server-side checks live only in the app and not in the database: a request for a slot that is over cannot be accepted by the action, see "Known gap" below.)
+- Input: every id is a zod uuid, the message is trimmed and limited to 300 characters (code points, like the database); unknown form fields are dropped by zod and never forwarded.
+- Output: user text is rendered as React text (no `dangerouslySetInnerHTML` anywhere in the module); messages keep line breaks with CSS only; names never build links or attributes except through escaped React props. Errors go through `requestErrorMessage()` / `errorMessage()`, which map anything unknown to "Something went wrong. Please try again."; the error screens show no error text.
+- Reminders in the outbox carry e-mail addresses: attendees cannot read the outbox (tested).
+
+### Bug fixed in this stage
+- **`?result=` banner crashed or showed an empty banner** on `/requests` and `/agenda`: the notice text was read with `NOTICES[result]`, which also answers for inherited names. `/requests?result=__proto__` returned an object (React throws "Objects are not valid as a React child", the page showed its error screen), `?result=constructor` rendered an empty status banner. Both pages now use `noticeFor()` (own keys only). Tests: `noticeFor` in `meeting-requests-security.test.ts` and a guard in `requests/security.test.ts` that fails when either page goes back to `NOTICES[...]`. (The same lookup exists on `/profile/blocked` and `/organize/reports`, which belong to other modules.)
+
+### Known gap (not fixed here)
+The database does not look at the clock: `request_meeting`, `propose_new_time` and `accept_meeting_request` accept a slot whose time has passed when called directly (the pages and the accept action hide or refuse such slots). A clock rule in the RPCs also needs the seed (which accepts slots of Dec 10 2026 when it loads) and the tests to move to relative dates, so it is tracked as a separate issue.
+
+### Running them
+```
+bash supabase/tests/run.sh          # SQL checks + concurrency (throwaway Postgres 16)
+npm test                            # unit tests
+npm run test:e2e -- e2e/meeting-requests.spec.ts   # needs the local Supabase stack (docs/modules/NET-02.md)
+```
