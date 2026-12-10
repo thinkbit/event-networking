@@ -25,6 +25,7 @@ const initialState: JoinCodeState = {};
 export function JoinCodeCard({ eventId, eventName, joinCode, joinMode, status, canRegenerate }: JoinCodeCardProps) {
   const [state, formAction, pending] = useActionState(regenerateJoinCode, initialState);
   const [copied, setCopied] = useState<"code" | "link" | null>(null);
+  const [copyFailed, setCopyFailed] = useState(false);
   const [, startTransition] = useTransition();
   const code = state.code ?? joinCode;
   const path = `/join/${code}`;
@@ -39,30 +40,33 @@ export function JoinCodeCard({ eventId, eventName, joinCode, joinMode, status, c
     const value = kind === "code" ? code : `${window.location.origin}${path}`;
     try {
       await navigator.clipboard.writeText(value);
+      setCopyFailed(false);
       setCopied(kind);
       setTimeout(() => setCopied(null), 2000);
     } catch {
       setCopied(null);
+      setCopyFailed(true);
     }
   }
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <p className="font-mono text-2xl font-semibold tracking-[0.2em]" aria-label={`Join code ${code.split("").join(" ")}`}>
-          {code}
+        <p className="font-mono text-2xl font-semibold tracking-[0.2em]">
+          <span className="sr-only">Join code: {code.split("").join(" ")}</span>
+          <span aria-hidden="true">{code}</span>
         </p>
-        <Button type="button" variant="outline" size="sm" onClick={() => copy("code")} aria-label="Copy join code">
+        <Button type="button" variant="outline" size="sm" onClick={() => copy("code")}>
           {copied === "code" ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-          <span>{copied === "code" ? "Copied" : "Copy"}</span>
+          {copied === "code" ? "Copied" : "Copy code"}
         </Button>
       </div>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="text-muted-foreground">Invite link:</span>
         <code className="rounded bg-muted px-1.5 py-0.5 text-xs break-all">{path}</code>
-        <Button type="button" variant="ghost" size="sm" onClick={() => copy("link")} aria-label="Copy invite link">
+        <Button type="button" variant="outline" size="sm" onClick={() => copy("link")}>
           {copied === "link" ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-          <span className="hidden sm:inline">{copied === "link" ? "Copied" : "Copy invite link"}</span>
+          {copied === "link" ? "Copied" : "Copy link"}
         </Button>
       </div>
       <p className="text-sm text-muted-foreground">
@@ -75,6 +79,11 @@ export function JoinCodeCard({ eventId, eventName, joinCode, joinMode, status, c
       <p role="status" aria-live="polite" className="sr-only">
         {copied ? `${copied === "code" ? "Join code" : "Invite link"} copied` : ""}
       </p>
+      {copyFailed && (
+        <p role="alert" className="text-sm text-destructive">
+          Could not copy automatically. Select the code and copy it by hand.
+        </p>
+      )}
 
       {canRegenerate && (
         <div className="space-y-2">

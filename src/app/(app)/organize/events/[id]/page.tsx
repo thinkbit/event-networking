@@ -10,7 +10,7 @@ import { Section } from "@/components/page/section";
 import { Badge } from "@/components/ui/badge";
 import { Notice } from "@/components/ui/notice";
 import { EVENT_STATUS_LABEL, ORG_ROLE_LABEL, canEditEvents, timeZoneOptions } from "@/lib/domain/events";
-import { formatEventDates } from "@/lib/format";
+import { formatEventDateTime, formatEventDayRange } from "@/lib/format";
 import { loadOrganizerEvent } from "@/lib/organizer/events";
 
 export const metadata: Metadata = { title: "Event" };
@@ -33,8 +33,11 @@ export default async function OrganizerEventPage({ params, searchParams }: PageP
         breadcrumbs={[{ label: "Events", href: "/organize/events" }, { label: event.name }]}
         title={event.name}
         badges={<Badge variant={event.status === "open" ? "default" : "outline"}>{EVENT_STATUS_LABEL[event.status]}</Badge>}
-        description={`${orgName} · ${formatEventDates(event.startsOn, event.endsOn)} · ${event.timeZone}${event.venue ? ` · ${event.venue}` : ""}`}
+        description={`${orgName} · ${formatEventDayRange(event.startsOn, event.endsOn)} · ${event.timeZone}${event.venue ? ` · ${event.venue}` : ""}`}
       />
+      <p className="-mt-4 text-xs text-muted-foreground">
+        Created {formatEventDateTime(event.createdAt, event.timeZone)} ({event.timeZone.replaceAll("_", " ")} time)
+      </p>
       {created === "1" && <Notice variant="success">Event created as a draft.</Notice>}
 
       <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
@@ -63,7 +66,7 @@ export default async function OrganizerEventPage({ params, searchParams }: PageP
             <dl className="grid gap-4 text-sm sm:grid-cols-2">
               <div>
                 <dt className="text-muted-foreground">Dates</dt>
-                <dd>{formatEventDates(event.startsOn, event.endsOn)}</dd>
+                <dd>{formatEventDayRange(event.startsOn, event.endsOn)}</dd>
               </div>
               <div>
                 <dt className="text-muted-foreground">Time zone</dt>

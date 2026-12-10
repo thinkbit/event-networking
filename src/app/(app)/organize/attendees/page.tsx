@@ -28,6 +28,7 @@ import {
   type InviteListItem,
   type InviteStatusFilter,
 } from "@/lib/domain/invite-import";
+import { formatEventDateTime } from "@/lib/format";
 import { getMyOrgs, loadOrganizerEvent, loadOrganizerEvents } from "@/lib/organizer/events";
 import { loadEventGroups, loadInvites } from "@/lib/organizer/invites";
 
@@ -139,10 +140,10 @@ export default async function AttendeesPage({ searchParams }: PageProps<"/organi
               count: counts[s],
             }))}
           />
-          <form action="/organize/attendees" method="get" role="search" className="flex items-end gap-2">
+          <form action="/organize/attendees" method="get" role="search" className="flex w-full items-end gap-2 md:w-auto">
             <input type="hidden" name="event" value={event.id} />
             {status !== "all" && <input type="hidden" name="status" value={status} />}
-            <Field id="invite-search" label={ACTIONS.search}>
+            <Field id="invite-search" label={ACTIONS.search} className="min-w-0 flex-1 md:flex-none">
               <Input name="q" type="search" defaultValue={query} placeholder="Name, email or company" className="w-full md:w-64" maxLength={100} />
             </Field>
             <Button type="submit" variant="outline" aria-label="Search the invite list">
@@ -177,7 +178,8 @@ export default async function AttendeesPage({ searchParams }: PageProps<"/organi
           <div className="space-y-2">
             <p className="text-sm text-muted-foreground" aria-live="polite">
               {filtered.length === counts.all ? `${filtered.length} people` : `${filtered.length} of ${counts.all} people`}
-              {filtered.length > shown.length && `, showing the first ${shown.length}. Search to narrow it down.`}
+              {filtered.length > shown.length ? `, showing the first ${shown.length}. Search to narrow it down.` : "."}
+              {counts.joined > 0 && ` Join times are in ${event.timeZone.replaceAll("_", " ")}.`}
             </p>
             {/* On a phone each row becomes a small card (name, email, company, status); from md up it is a table. */}
             <Table label={`Invite list of ${event.name}`} scroll={false}>
@@ -194,7 +196,7 @@ export default async function AttendeesPage({ searchParams }: PageProps<"/organi
                 {shown.map((item) => (
                   <TableRow key={item.id} className="grid grid-cols-[1fr_auto] gap-x-3 px-4 py-3 md:table-row md:p-0">
                     <TableCell className="p-0 font-medium md:px-4 md:py-3">{item.name}</TableCell>
-                    <TableCell className="row-start-2 truncate p-0 text-muted-foreground md:px-4 md:py-3">{item.email}</TableCell>
+                    <TableCell className="row-start-2 break-all p-0 text-muted-foreground md:px-4 md:py-3">{item.email}</TableCell>
                     <TableCell className="row-start-3 p-0 text-muted-foreground md:px-4 md:py-3">
                       <span className="md:hidden">{[item.company, item.groupName].filter(Boolean).join(" · ")}</span>
                       <span className="hidden md:inline">{item.company ?? "—"}</span>
@@ -204,6 +206,9 @@ export default async function AttendeesPage({ searchParams }: PageProps<"/organi
                       <Badge variant={item.status === "joined" ? "default" : "outline"}>
                         {item.status === "joined" ? "Joined" : "Invited"}
                       </Badge>
+                      {item.status === "joined" && item.joinedAt && (
+                        <span className="mt-1 block text-xs text-muted-foreground">{formatEventDateTime(item.joinedAt, event.timeZone)}</span>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}

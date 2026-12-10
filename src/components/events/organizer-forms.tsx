@@ -17,7 +17,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { ACTIONS } from "@/config/copy";
-import { ORG_ROLE_DESCRIPTION, ORG_ROLE_LABEL } from "@/lib/domain/events";
+import { RequiredMark } from "@/components/events/required-mark";
+import { ORG_ROLE_LABEL } from "@/lib/domain/events";
 import type { OrgRole } from "@/lib/supabase/types";
 
 const emptyForm: OrganizerFormState = {};
@@ -36,14 +37,19 @@ export function AddOrganizerForm({ orgId, roles }: { orgId: string; roles: OrgRo
   return (
     <form ref={formRef} action={formAction} className="space-y-4" noValidate>
       <input type="hidden" name="orgId" value={orgId} />
-      <Field id="organizer-email" label="Email" error={errors.email} hint="They need to have signed in to this app once.">
+      <Field id="organizer-email" label={<>Email <RequiredMark /></>} error={errors.email} hint="They need to have signed in to this app once.">
         <Input name="email" type="email" autoComplete="off" required placeholder="name@example.com" />
       </Field>
-      <Field id="organizer-role" label="Role" error={errors.role}>
+      <Field
+        id="organizer-role"
+        label={<>Role <RequiredMark /></>}
+        error={errors.role}
+        hint="What each role can do is listed under Roles."
+      >
         <NativeSelect name="role" defaultValue={roles.includes("staff") ? "staff" : roles[0]}>
           {roles.map((role) => (
             <option key={role} value={role}>
-              {ORG_ROLE_LABEL[role]}: {ORG_ROLE_DESCRIPTION[role]}
+              {ORG_ROLE_LABEL[role]}
             </option>
           ))}
         </NativeSelect>
