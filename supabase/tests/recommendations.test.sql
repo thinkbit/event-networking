@@ -15,8 +15,8 @@
 begin;
 select tests.login('b0000000-0000-4000-8000-000000000011');
 select tests.ok((select array_agg(name order by name) from networking.recommendation_candidates('e0000000-0000-4000-8000-000000000001'))
-  = array['Sample Attendee 02', 'Sample Attendee 04', 'Sample Attendee 05', 'Sample Attendee 07', 'Sample Attendee 10'],
-  'attendee 01 gets exactly the 5 people they match (02, 04, 05, 07, 10)');
+  = array['Sample Attendee 02', 'Sample Attendee 05', 'Sample Attendee 07', 'Sample Attendee 10'],
+  'attendee 01 gets exactly the people they match and have not saved or skipped (02, 05, 07, 10; the seed saved 04)');
 select tests.ok((select count(*) from networking.recommendation_candidates('e0000000-0000-4000-8000-000000000001')
   where attendee_id = 'c0000000-0000-4000-8000-000000000001') = 0,
   'the caller is never recommended to themself');

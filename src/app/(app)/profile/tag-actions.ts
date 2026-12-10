@@ -57,5 +57,6 @@ export async function saveMyTags(input: {
 
   revalidatePath("/profile");
   revalidatePath("/directory");
+  revalidatePath("/recommendations", "layout"); // recommendations and the saved list follow your tags
   return { ok: true, message: "Your tags are saved." };
 }

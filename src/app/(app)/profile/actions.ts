@@ -76,6 +76,7 @@ export async function saveProfile(_prev: ProfileFormState, formData: FormData): 
   if (!data || data.length === 0) return { error: errorMessage({ code: "NW003" }) };
 
   revalidatePath("/profile");
+  revalidatePath("/recommendations", "layout"); // others' recommendations show your name, company and photo
   return { ok: true };
 }
 
@@ -167,5 +168,6 @@ export async function saveVisibility(_prev: VisibilityFormState, formData: FormD
 
   revalidatePath("/profile");
   revalidatePath("/directory");
+  revalidatePath("/recommendations", "layout"); // visibility decides who is recommended to whom
   return { ok: true };
 }
