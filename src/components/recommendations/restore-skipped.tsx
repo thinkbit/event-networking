@@ -5,6 +5,7 @@ import { Undo2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { restoreSkipped } from "@/app/(app)/recommendations/actions";
+import { TOUCH_TARGET } from "@/components/recommendations/styles";
 import { Button } from "@/components/ui/button";
 
 /** "Show skipped people again": brings back everyone the attendee skipped in this event. */
@@ -15,6 +16,7 @@ export function RestoreSkipped({ eventId, count }: { eventId: string; count: num
     <Button
       type="button"
       variant="outline"
+      className={TOUCH_TARGET}
       disabled={pending}
       onClick={() =>
         startTransition(async () => {
