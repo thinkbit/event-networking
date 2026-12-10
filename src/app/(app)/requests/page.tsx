@@ -12,7 +12,14 @@ import { Notice } from "@/components/ui/notice";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { canRequestMeeting } from "@/lib/attendee/directory";
 import { getActiveAttendance, type Attendance } from "@/lib/attendee/attendance";
-import { filterByStatus, groupSlotsByDay, parseStatusFilter, REQUEST_STATUS_LABELS, splitRequests } from "@/lib/domain/meeting-requests";
+import {
+  filterByStatus,
+  groupSlotsByDay,
+  noticeFor,
+  parseStatusFilter,
+  REQUEST_STATUS_LABELS,
+  splitRequests,
+} from "@/lib/domain/meeting-requests";
 import { StatusFilter } from "@/components/requests/status-filter";
 import { loadFreeSlots, loadMyRequests, loadRecipient } from "@/lib/meetings/requests";
 import type { MeetingRequestStatus } from "@/lib/supabase/types";
@@ -36,8 +43,7 @@ export default async function RequestsPage({ searchParams }: PageProps<"/request
   const { active } = await getActiveAttendance();
   const params = await searchParams;
   const to = z.uuid().safeParse(typeof params.to === "string" ? params.to : "");
-  const result = typeof params.result === "string" ? params.result : "";
-  const notice = NOTICES[result];
+  const notice = noticeFor(NOTICES, params.result);
   const status = parseStatusFilter(params.status);
 
   return (
