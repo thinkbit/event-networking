@@ -101,7 +101,7 @@ Tests and a security pass over everything merged for this module (stages 1 and 2
 - **`?result=` banner crashed or showed an empty banner** on `/requests` and `/agenda`: the notice text was read with `NOTICES[result]`, which also answers for inherited names. `/requests?result=__proto__` returned an object (React throws "Objects are not valid as a React child", the page showed its error screen), `?result=constructor` rendered an empty status banner. Both pages now use `noticeFor()` (own keys only). Tests: `noticeFor` in `meeting-requests-security.test.ts` and a guard in `requests/security.test.ts` that fails when either page goes back to `NOTICES[...]`. (The same lookup exists on `/profile/blocked` and `/organize/reports`, which belong to other modules.)
 
 ### Known gap (not fixed here)
-The database does not look at the clock: `request_meeting`, `propose_new_time` and `accept_meeting_request` accept a slot whose time has passed when called directly (the pages and the accept action hide or refuse such slots). A clock rule in the RPCs also needs the seed (which accepts slots of Dec 10 2026 when it loads) and the tests to move to relative dates, so it is tracked as a separate issue.
+The database does not look at the clock: `request_meeting`, `propose_new_time` and `accept_meeting_request` accept a slot whose time has passed when called directly (the pages and the accept action hide or refuse such slots). A clock rule in the RPCs also needs the seed (which accepts slots of Dec 10 2026 when it loads) and the tests to move to relative dates, so it is tracked in [#74](https://github.com/thinkbit/event-networking/issues/74) (NET-06-B01).
 
 ### Running them
 ```
