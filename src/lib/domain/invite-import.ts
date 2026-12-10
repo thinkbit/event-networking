@@ -168,22 +168,22 @@ export const inviteRowSchema = z.object({
   name: z
     .string()
     .trim()
-    .refine((v) => v !== "", "Name is missing.")
-    .refine((v) => charLength(v) <= IMPORT_LIMITS.name, `Name must be at most ${IMPORT_LIMITS.name} characters.`)
-    .refine((v) => !CONTROL_CHARS.test(v), "Name has characters that are not allowed."),
+    .refine((v) => v !== "", "name is missing")
+    .refine((v) => charLength(v) <= IMPORT_LIMITS.name, `name must be at most ${IMPORT_LIMITS.name} characters`)
+    .refine((v) => !CONTROL_CHARS.test(v), "name has characters that are not allowed"),
   email: z
     .string()
     .trim()
     .toLowerCase()
-    .refine((v) => v !== "", "Email is missing.")
-    .refine((v) => v === "" || !looksLikeFormula(v), "Email cannot start with =, +, - or @.")
-    .refine((v) => v === "" || looksLikeFormula(v) || isValidInviteEmail(v), "Email is not valid."),
+    .refine((v) => v !== "", "email is missing")
+    .refine((v) => v === "" || !looksLikeFormula(v), "email cannot start with =, +, - or @")
+    .refine((v) => v === "" || looksLikeFormula(v) || isValidInviteEmail(v), "email is not valid"),
   company: z
     .string()
     .trim()
-    .refine((v) => charLength(v) <= IMPORT_LIMITS.company, `Company must be at most ${IMPORT_LIMITS.company} characters.`)
-    .refine((v) => !CONTROL_CHARS.test(v), "Company has characters that are not allowed."),
-  group: z.string().trim().max(100, "Group name is too long."),
+    .refine((v) => charLength(v) <= IMPORT_LIMITS.company, `company must be at most ${IMPORT_LIMITS.company} characters`)
+    .refine((v) => !CONTROL_CHARS.test(v), "company has characters that are not allowed"),
+  group: z.string().trim().max(100, "group name is too long"),
 });
 
 export type ImportRowStatus = "add" | "duplicate" | "invalid_email" | "unknown_group" | "invalid";
@@ -196,8 +196,17 @@ export type ImportRowResult = {
   company: string;
   group: string;
   status: ImportRowStatus;
+  /** What is wrong, in plain words, written to follow "Row 4: " (lower case, no full stop). */
   message?: string;
 };
+
+/**
+ * One plain sentence for a row that will not be added: "Row 4: email is missing". Row numbers are
+ * file lines, so they match the row numbers in a spreadsheet (the header is row 1).
+ */
+export function describeImportRow(row: Pick<ImportRowResult, "line" | "message">): string {
+  return `Row ${row.line}: ${row.message ?? "this row cannot be added"}`;
+}
 
 export type InviteToAdd = { name: string; email: string; company: string | null; groupId: string | null };
 
@@ -264,21 +273,21 @@ export function buildImportReport(csvText: string, context: ImportContext): Impo
       const other = issues.find((i) => i.path[0] !== "email");
       const email = issues.find((i) => i.path[0] === "email");
       if (other) reject("invalid", other.message);
-      else reject("invalid_email", email?.message ?? "Email is not valid.");
+      else reject("invalid_email", email?.message ?? "email is not valid");
       continue;
     }
     const { name, email, company, group } = parsed.data;
     const groupId = group === "" ? null : (groupsByName.get(group.toLowerCase()) ?? undefined);
     if (groupId === undefined) {
-      reject("unknown_group", `No attendee group called "${group}" in this event.`);
+      reject("unknown_group", `no attendee group called "${group}" in this event`);
       continue;
     }
     if (existing.has(email)) {
-      reject("duplicate", "Already on this event's list.");
+      reject("duplicate", "this email is already on the event's list");
       continue;
     }
     if (seen.has(email)) {
-      reject("duplicate", "Repeats an earlier row in this file.");
+      reject("duplicate", "this email repeats an earlier row in the file");
       continue;
     }
 
@@ -303,6 +312,8 @@ export type InviteListItem = {
   company: string | null;
   groupName: string | null;
   status: AttendeeStatus;
+  /** When the attendee joined (ISO timestamp), shown in the event time zone. Null while invited. */
+  joinedAt?: string | null;
 };
 
 export const INVITE_STATUS_FILTERS = ["all", "invited", "joined"] as const;
