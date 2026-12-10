@@ -4,6 +4,7 @@ import { CalendarDays, MessagesSquare } from "lucide-react";
 
 import { EmptyState } from "@/components/empty-state";
 import { AutoRefresh } from "@/components/messages/auto-refresh";
+import { Page, PageHeader } from "@/components/page/page";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -25,8 +26,8 @@ export default async function MessagesPage() {
 
   if (!active) {
     return (
-      <div className="space-y-6">
-        <h1 className="text-2xl font-semibold tracking-tight">Messages</h1>
+      <Page>
+        <PageHeader title="Messages" />
         <EmptyState
           icon={CalendarDays}
           title="Join an event to send messages"
@@ -37,7 +38,7 @@ export default async function MessagesPage() {
             </Button>
           }
         />
-      </div>
+      </Page>
     );
   }
 
@@ -48,15 +49,9 @@ export default async function MessagesPage() {
   const now = new Date();
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <Page width="narrow">
       <AutoRefresh everyMs={5000} />
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Messages</h1>
-        <p className="text-sm text-muted-foreground">
-          {event.name}
-          {unread > 0 && ` · ${unreadLabel(unread)}`}
-        </p>
-      </div>
+      <PageHeader title="Messages" description={`${event.name}${unread > 0 ? ` · ${unreadLabel(unread)}` : ""}`} />
 
       {threads.length === 0 ? (
         <EmptyState
@@ -119,6 +114,6 @@ export default async function MessagesPage() {
           })}
         </ul>
       )}
-    </div>
+    </Page>
   );
 }

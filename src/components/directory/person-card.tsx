@@ -18,7 +18,16 @@ type PersonCardProps = {
 };
 
 /** One person in the directory: photo, name, title, company. Never shows an email address. */
-export function PersonCard({ id, name, jobTitle, company, groupName, photoUrl, isSelf, tags }: PersonCardProps) {
+export function PersonCard({
+  id,
+  name,
+  jobTitle,
+  company,
+  groupName,
+  photoUrl,
+  isSelf,
+  tags,
+}: PersonCardProps) {
   const subtitle = [jobTitle, company].filter(Boolean).join(" · ");
   return (
     <li className="relative flex items-center gap-3 rounded-xl border bg-card p-4 transition-colors focus-within:ring-[3px] focus-within:ring-ring/50 hover:bg-accent/40">
@@ -29,12 +38,19 @@ export function PersonCard({ id, name, jobTitle, company, groupName, photoUrl, i
       <div className="min-w-0 flex-1">
         <h2 className="font-medium break-words">
           {/* The whole card is clickable through this link's ::after overlay. */}
-          <Link href={`/directory/${id}`} className="outline-none after:absolute after:inset-0 after:content-['']">
+          <Link
+            href={`/directory/${id}`}
+            className="outline-none after:absolute after:inset-0 after:content-['']"
+          >
             {name}
             <span className="sr-only">, view profile</span>
           </Link>
         </h2>
-        {subtitle && <p className="text-sm break-words text-muted-foreground">{subtitle}</p>}
+        {subtitle && (
+          <p className="text-sm break-words text-muted-foreground">
+            {subtitle}
+          </p>
+        )}
         {(groupName || isSelf) && (
           <div className="mt-1.5 flex flex-wrap gap-1.5">
             {isSelf && <Badge>You</Badge>}

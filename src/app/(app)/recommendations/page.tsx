@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Bookmark, CalendarDays, SearchX, Sparkles, Tags } from "lucide-react";
 
 import { EmptyState } from "@/components/empty-state";
+import { Page, PageHeader } from "@/components/page/page";
 import { RecommendationCard } from "@/components/recommendations/recommendation-card";
 import { RestoreSkipped } from "@/components/recommendations/restore-skipped";
 import { PAGE_TITLE_ID, TOUCH_TARGET } from "@/components/recommendations/styles";
@@ -19,8 +20,8 @@ export default async function RecommendationsPage() {
 
   if (!active) {
     return (
-      <div className="space-y-6">
-        <h1 id={PAGE_TITLE_ID} tabIndex={-1} className="text-2xl font-semibold tracking-tight outline-none">Recommended for you</h1>
+      <Page>
+        <PageHeader title="Recommended for you" titleId={PAGE_TITLE_ID} />
         <EmptyState
           icon={CalendarDays}
           title="Join an event to get recommendations"
@@ -31,7 +32,7 @@ export default async function RecommendationsPage() {
             </Button>
           }
         />
-      </div>
+      </Page>
     );
   }
 
@@ -40,25 +41,26 @@ export default async function RecommendationsPage() {
   const photoUrls = await getPhotoUrls(people.map((p) => p.photoPath));
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <h1 id={PAGE_TITLE_ID} tabIndex={-1} className="text-2xl font-semibold tracking-tight outline-none">
-            Recommended for you
-          </h1>
-          <p className="text-sm text-muted-foreground">
+    <Page>
+      <PageHeader
+        title="Recommended for you"
+        titleId={PAGE_TITLE_ID}
+        description={
+          <>
             {event.name}
             {people.length > 0 &&
               ` · ${people.length} ${people.length === 1 ? "person" : "people"}${people.length === RECOMMENDATION_LIMIT ? ` (top ${RECOMMENDATION_LIMIT})` : ""}`}
-          </p>
-        </div>
-        <Button asChild variant="outline" className={TOUCH_TARGET}>
-          <Link href="/recommendations/saved">
-            <Bookmark aria-hidden="true" />
-            Saved
-          </Link>
-        </Button>
-      </div>
+          </>
+        }
+        actions={
+          <Button asChild variant="outline" className={TOUCH_TARGET}>
+            <Link href="/recommendations/saved">
+              <Bookmark aria-hidden="true" />
+              Saved
+            </Link>
+          </Button>
+        }
+      />
 
       {people.length === 0 ? (
         hasNoTags ? (
@@ -130,6 +132,6 @@ export default async function RecommendationsPage() {
           )}
         </section>
       )}
-    </div>
+    </Page>
   );
 }

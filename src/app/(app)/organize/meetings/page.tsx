@@ -1,15 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarX2, Handshake, SearchX, TriangleAlert } from "lucide-react";
+import { CalendarX2, Handshake, SearchX } from "lucide-react";
 import { redirect } from "next/navigation";
 
 import { EmptyState } from "@/components/empty-state";
+import { ErrorBlock } from "@/components/error-block";
+import { EventPicker } from "@/components/event-picker";
 import { ExportPanel } from "@/components/meetings/export-panel";
 import { MeetingsFilters } from "@/components/meetings/meetings-filters";
+import { MeetingsPagination } from "@/components/meetings/meetings-pagination";
 import { MeetingsTable } from "@/components/meetings/meetings-table";
-import { Pagination } from "@/components/meetings/pagination";
-import { ScheduleEventPicker } from "@/components/schedule/event-picker";
+import { Page, PageHeader } from "@/components/page/page";
 import { Button } from "@/components/ui/button";
+import { Notice } from "@/components/ui/notice";
+import { ACTIONS } from "@/config/copy";
 import { requireOrganizer } from "@/lib/auth/session";
 import { eventDays, hasActiveFilters, meetingsHref, parseMeetingsQuery } from "@/lib/domain/meetings";
 import { resolveOrganizerEvent } from "@/lib/meetings/event";
@@ -35,8 +39,8 @@ export default async function MeetingsPage({ searchParams }: PageProps<"/organiz
 
   if (resolved.kind === "none") {
     return (
-      <div className="space-y-6">
-        <h1 className="text-2xl font-semibold tracking-tight">Meetings</h1>
+      <Page>
+        <PageHeader title="Meetings" />
         <EmptyState
           icon={CalendarX2}
           title="No events yet"
@@ -47,7 +51,7 @@ export default async function MeetingsPage({ searchParams }: PageProps<"/organiz
             </Button>
           }
         />
-      </div>
+      </Page>
     );
   }
 
@@ -60,34 +64,33 @@ export default async function MeetingsPage({ searchParams }: PageProps<"/organiz
   const filtered = hasActiveFilters(filters);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Meetings</h1>
-          <p className="text-sm text-muted-foreground">
+    <Page>
+      <PageHeader
+        title="Meetings"
+        description={
+          <>
             Meetings at <span className="font-medium text-foreground">{event.name}</span>. Times are shown in{" "}
             {event.timeZone}.
-          </p>
-        </div>
-        <ScheduleEventPicker events={events} selectedId={event.id} action="/organize/meetings" />
-      </div>
+          </>
+        }
+        actions={<EventPicker events={events} selectedId={event.id} action="/organize/meetings" />}
+      />
 
       <MeetingsFilters eventId={event.id} days={days} options={options} filters={filters} />
       {!filterOptions.ok && (
-        <p role="alert" className="text-sm text-destructive">
+        <Notice variant="error">
           The location and group lists could not be loaded, so those two filters are empty for now. Refresh to try
           again.
-        </p>
+        </Notice>
       )}
 
       {!list.ok ? (
-        <EmptyState
-          icon={TriangleAlert}
+        <ErrorBlock
           title="Could not load the meetings"
           description={list.message}
           action={
             <Button asChild variant="outline">
-              <Link href={meetingsHref(event.id, filters)}>Try again</Link>
+              <Link href={meetingsHref(event.id, filters)}>{ACTIONS.tryAgain}</Link>
             </Button>
           }
         />
@@ -110,7 +113,7 @@ export default async function MeetingsPage({ searchParams }: PageProps<"/organiz
             description="Try another day, status, location or group."
             action={
               <Button asChild variant="outline">
-                <Link href={meetingsHref(event.id)}>Clear filters</Link>
+                <Link href={meetingsHref(event.id)}>{ACTIONS.clearFilters}</Link>
               </Button>
             }
           />
@@ -124,11 +127,11 @@ export default async function MeetingsPage({ searchParams }: PageProps<"/organiz
       ) : (
         <div className="space-y-3">
           <MeetingsTable rows={list.rows} timeZone={event.timeZone} />
-          <Pagination eventId={event.id} filters={filters} total={list.total} />
+          <MeetingsPagination eventId={event.id} filters={filters} total={list.total} />
         </div>
       )}
 
       <ExportPanel eventId={event.id} timeZone={event.timeZone} canExport={role === "owner" || role === "admin"} />
-    </div>
+    </Page>
   );
 }
