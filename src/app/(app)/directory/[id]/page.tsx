@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Handshake, Users } from "lucide-react";
+import { Handshake, MessageSquare, Users } from "lucide-react";
 import { z } from "zod";
 
 import { Breadcrumbs, Page } from "@/components/page/page";
@@ -15,6 +15,7 @@ import { ReportDialog } from "@/components/safety/report-dialog";
 import { Card, CardContent } from "@/components/ui/card";
 import { getActiveAttendance, getPhotoUrl } from "@/lib/attendee/attendance";
 import { canRequestMeeting, loadPerson, loadTaxonomy } from "@/lib/attendee/directory";
+import { canMessage } from "@/lib/attendee/messages";
 
 export const metadata: Metadata = { title: "Profile" };
 
@@ -34,10 +35,12 @@ export default async function PersonPage({ params }: PageProps<"/directory/[id]"
   if (!person) notFound();
 
   const isSelf = person.id === active.attendeeId;
-  const [{ groups, tags }, photoUrl, canRequest] = await Promise.all([
+  const [{ groups, tags }, photoUrl, canRequest, canChat] = await Promise.all([
     loadTaxonomy(active.event.id),
     getPhotoUrl(person.photoPath),
     isSelf ? Promise.resolve(false) : canRequestMeeting(active.attendeeId, person.id),
+    // Chat opens once a meeting between you is accepted; until then there is no Message button.
+    isSelf ? Promise.resolve(false) : canMessage(active.attendeeId, person.id),
   ]);
 
   const tagNames = new Map(tags.map((t) => [t.id, t.name]));
@@ -90,18 +93,32 @@ export default async function PersonPage({ params }: PageProps<"/directory/[id]"
         </p>
       ) : (
         <Section title={`Meet ${person.name}`}>
-          {canRequest ? (
-            <Button asChild>
-              <Link href={`/requests?to=${person.id}`}>
-                <Handshake aria-hidden="true" />
-                Request meeting
-              </Link>
-            </Button>
-          ) : (
+          <div className="flex flex-wrap gap-3">
+            {canRequest && (
+              <Button asChild>
+                <Link href={`/requests?to=${person.id}`}>
+                  <Handshake aria-hidden="true" />
+                  Request meeting
+                </Link>
+              </Button>
+            )}
+            {canChat && (
+              <Button asChild variant={canRequest ? "outline" : "default"}>
+                <Link href={`/messages/${person.id}`}>
+                  <MessageSquare aria-hidden="true" />
+                  Message
+                </Link>
+              </Button>
+            )}
+          </div>
+          {!canRequest && (
             <p className="text-sm text-muted-foreground">
               Meeting requests with this person are not available right now. This can be because of the event&apos;s
               group rules or because the event is not open.
             </p>
+          )}
+          {!canChat && (
+            <p className="text-sm text-muted-foreground">You can message {person.name} once your meeting is accepted.</p>
           )}
         </Section>
       )}
