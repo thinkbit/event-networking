@@ -33,7 +33,7 @@ test("block hides both people from each other, and unblocking brings them back",
 
   // The Blocked list shows who is blocked and offers Unblock.
   await expect(page).toHaveURL(/\/profile\/blocked/);
-  await expect(page.getByRole("status")).toContainText("Blocked.");
+  await expect(page.locator("p[role=status]")).toContainText("Blocked.");
   const list = page.getByRole("list", { name: "Blocked people" });
   await expect(list.getByText("Sample Attendee 04")).toBeVisible();
   await expect(page.getByText("attendee04@example.ph")).toHaveCount(0);
@@ -53,7 +53,7 @@ test("block hides both people from each other, and unblocking brings them back",
   await switchUser(page, ATTENDEE_01);
   await page.goto("/profile/blocked");
   await page.getByRole("button", { name: "Unblock Sample Attendee 04" }).click();
-  await expect(page.getByRole("status")).toContainText("Unblocked.");
+  await expect(page.locator("p[role=status]")).toContainText("Unblocked.");
   await expect(page.getByRole("heading", { name: "You have not blocked anyone" })).toBeVisible();
   await searchDirectory(page, "Sample Attendee 04");
   await expect(page.getByRole("link", { name: /Sample Attendee 04/ }).first()).toBeVisible();
@@ -113,7 +113,7 @@ test("report a profile with a reason and a note, then an organizer dismisses it"
 
   await card.getByLabel(/Your note/).fill("Sample outcome: reviewed, no action.");
   await card.getByRole("button", { name: "Dismiss" }).click();
-  await expect(page.getByRole("status")).toContainText("Report dismissed.");
+  await expect(page.locator("p[role=status]")).toContainText("Report dismissed.");
   await expect(page.getByRole("listitem").filter({ hasText: note })).toHaveCount(0);
 
   // It moved to Dismissed with the organizer's note.
