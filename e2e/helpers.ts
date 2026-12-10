@@ -35,3 +35,18 @@ export async function signIn(page: Page, email = SEED_EMAIL) {
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByLabel("Sign-in code")).toBeHidden();
 }
+
+/** Signs out by dropping the session cookies, then signs in as another seed user. */
+export async function switchUser(page: Page, email: string) {
+  await page.context().clearCookies();
+  await signIn(page, email);
+}
+
+/** Opens a person's profile from the directory by searching for their (fake) name. */
+export async function openPerson(page: Page, name: string) {
+  await page.goto("/directory");
+  await page.getByLabel("Search by name, company or title").locator("visible=true").fill(name);
+  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("link", { name: new RegExp(name) }).first().click();
+  await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+}
