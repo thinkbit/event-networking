@@ -12,6 +12,9 @@
 #      -> exactly one meeting
 #   3. an organizer books one of the people directly (no advisory lock) while the receiver accepts
 #      -> the unique index still stops it: exactly one meeting, the accept answers NW001
+#   4. one attendee accepts a "new time" proposal while the other cancels the meeting
+#   5. the same, with the cancel slowed down instead
+#      -> never a deadlock (40P01); the meeting ends cancelled and no slot stays booked
 set -euo pipefail
 
 TEST_DB="${TEST_DB:-networking_test}"
@@ -32,7 +35,7 @@ A04=c0000000-0000-4000-8000-000000000004 # seller
 U02=b0000000-0000-4000-8000-000000000012
 U04=b0000000-0000-4000-8000-000000000014
 
-# Test-only: a session that sets nw.test_sleep waits after each meeting insert (dropped on exit).
+# Test-only: a session that sets nw.test_sleep waits after each meeting insert or update (dropped on exit).
 "${PSQL[@]}" >/dev/null <<'SQL'
 set client_min_messages = warning;
 create or replace function public.nw_test_delay() returns trigger language plpgsql as $$
@@ -42,7 +45,7 @@ begin
   return null;
 end $$;
 drop trigger if exists nw_test_delay on networking.meetings;
-create trigger nw_test_delay after insert on networking.meetings for each row execute function public.nw_test_delay();
+create trigger nw_test_delay after insert or update on networking.meetings for each row execute function public.nw_test_delay();
 SQL
 
 fail() { echo "not ok - $1"; exit 1; }
@@ -61,17 +64,17 @@ cleanup_slot() {
   sql "delete from networking.meetings where slot_id = '$1'; delete from networking.meeting_requests where slot_id = '$1';" >/dev/null
 }
 
-# accept <user> <request> <seconds to wait after the meeting insert> <outfile>:
+# call_as <user> <seconds to wait after the meeting write> <outfile> <statement>:
 # one transaction that prints "RESULT ok" or "RESULT <sqlstate>".
-accept() {
-  "${PSQL[@]}" >"$4" 2>&1 <<SQL || true
+call_as() {
+  "${PSQL[@]}" >"$3" 2>&1 <<SQL || true
 begin;
 select set_config('request.jwt.claim.sub', '$1', true);
 select set_config('role', 'authenticated', true);
-select set_config('nw.test_sleep', '$3', true);
+select set_config('nw.test_sleep', '$2', true);
 do \$\$
 begin
-  perform networking.accept_meeting_request('$2');
+  perform $4;
   raise notice 'RESULT ok';
 exception when others then
   raise notice 'RESULT %', sqlstate;
@@ -80,6 +83,9 @@ end
 commit;
 SQL
 }
+
+accept() { call_as "$1" "$3" "$4" "networking.accept_meeting_request('$2')"; } # user request delay outfile
+cancel() { call_as "$1" "$3" "$4" "networking.cancel_meeting('$2')"; }          # user meeting delay outfile
 
 result() { grep -o 'RESULT .*' "$1" | head -n1 | sed 's/RESULT //'; }
 
@@ -141,3 +147,46 @@ RB=$(result "$OUT/3b")
 [ "$(scheduled_in_slot "$SLOT")" = 1 ] || fail "the direct booking and the accept must not both create a meeting"
 pass "an accept racing a direct booking of the same attendee in the slot: exactly one meeting, the accept answers NW001"
 cleanup_slot "$SLOT"
+
+# ---------------------------------------------------------------------------------------------
+# 4 and 5. accept a proposal to move a meeting while the meeting is cancelled
+# ---------------------------------------------------------------------------------------------
+TARGET=$(slot_at '2026-12-10 11:30+08')
+cleanup_slot "$TARGET"
+
+setup_move() { # -> sets MEETING and PROPOSAL (01 and 04 meet at $SLOT, 04 proposes $TARGET)
+  local first
+  first=$(new_request "$A01" "$A04" "$SLOT")
+  accept "$U04" "$first" 0 "$OUT/setup"
+  [ "$(result "$OUT/setup")" = ok ] || fail "setup: accepting the first request failed"
+  MEETING=$(sql "select id from networking.meetings where request_id = '$first'")
+  PROPOSAL=$(sql "insert into networking.meeting_requests (event_id, from_attendee_id, to_attendee_id, slot_id, message, reschedules_meeting_id)
+                  values ('$EVENT', '$A04', '$A01', '$TARGET', 'Sample new time', '$MEETING') returning id" | head -n1)
+}
+U01=b0000000-0000-4000-8000-000000000011
+
+for variant in accept-slow cancel-slow; do
+  setup_move
+  if [ "$variant" = accept-slow ]; then
+    accept "$U01" "$PROPOSAL" "$HOLD" "$OUT/4a" &
+    sleep 0.4
+    cancel "$U04" "$MEETING" 0 "$OUT/4b"
+    wait
+    RA=$(result "$OUT/4a"); RC=$(result "$OUT/4b")
+    [ "$RA" = ok ] || fail "$variant: accepting the proposal should succeed, got '$RA'"
+    [ "$RC" = ok ] || fail "$variant: the cancel waits for the move and then cancels, got '$RC'"
+  else
+    cancel "$U04" "$MEETING" "$HOLD" "$OUT/5a" &
+    sleep 0.4
+    accept "$U01" "$PROPOSAL" 0 "$OUT/5b"
+    wait
+    RC=$(result "$OUT/5a"); RA=$(result "$OUT/5b")
+    [ "$RC" = ok ] || fail "$variant: the cancel should succeed, got '$RC'"
+    [ "$RA" = NW004 ] || fail "$variant: a proposal for a cancelled meeting answers NW004, got '$RA'"
+  fi
+  [ "$(sql "select status from networking.meetings where id = '$MEETING'")" = cancelled ] || fail "$variant: the meeting must end cancelled"
+  [ "$(sql "select count(*) from networking.meetings where status = 'scheduled' and slot_id in ('$SLOT', '$TARGET')")" = 0 ] \
+    || fail "$variant: no slot may stay booked by a cancelled meeting"
+  cleanup_slot "$SLOT"; cleanup_slot "$TARGET"
+done
+pass "accepting a new-time proposal while the meeting is cancelled (either one slowed down): no deadlock, the meeting ends cancelled and both slots are free"

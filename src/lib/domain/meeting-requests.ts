@@ -7,7 +7,7 @@
  */
 import { z } from "zod";
 
-import type { MeetingRequestStatus } from "@/lib/supabase/types";
+import type { MeetingRequestStatus, MeetingStatus } from "@/lib/supabase/types";
 import { errorMessage } from "./errors";
 import { DEFAULT_TIME_ZONE, formatSlotLabel, localDay, type TimeRange } from "./slots";
 
@@ -35,6 +35,16 @@ export type SendRequestInput = z.infer<typeof sendRequestInput>;
 /** Accept and decline post only the request id. */
 export const answerRequestInput = z.object({ requestId: idSchema });
 
+/** "Propose a new time" posts the meeting, the new slot and an optional message. */
+export const proposeTimeInput = z.object({
+  meetingId: z.uuid("That link is not valid. Go back and try again."),
+  slotId: sendRequestInput.shape.slotId,
+  message: sendRequestInput.shape.message,
+});
+
+/** Cancelling a meeting posts only its id. */
+export const cancelMeetingInput = z.object({ meetingId: z.uuid("That link is not valid. Go back and try again.") });
+
 /** Characters left in the message box (negative when over the limit). Counts like the database (code points). */
 export function messageCharsLeft(message: string): number {
   return REQUEST_MESSAGE_MAX - [...message.trim()].length;
@@ -47,7 +57,7 @@ export function requestErrorMessage(error: { code?: string | null } | null | und
       return "You already asked this person for that time. Wait for their answer or pick another slot.";
     case "22023":
     case "23514":
-      return `Keep the message to ${REQUEST_MESSAGE_MAX} characters or fewer.`;
+      return `That time or message is not valid. Messages can have up to ${REQUEST_MESSAGE_MAX} characters.`;
     case "23503":
       return errorMessage({ code: "NW005" });
     default:
@@ -111,6 +121,8 @@ export type RequestRecord = {
   message: string | null;
   status: MeetingRequestStatus;
   createdAt: string;
+  /** Set when the request proposes a new time for that (already scheduled) meeting. */
+  reschedulesMeetingId: string | null;
 };
 
 export type RequestView = RequestRecord & {
@@ -120,8 +132,15 @@ export type RequestView = RequestRecord & {
   direction: "received" | "sent";
   startsAt: string;
   endsAt: string;
-  /** Table or room of the meeting an accepted request created. */
+  /** Table or room of the meeting an accepted request created or moved (null once moved again or cancelled). */
   locationName: string | null;
+  /** Status of the meeting this request created or proposes to move. */
+  meetingStatus: MeetingStatus | null;
+  /** An accepted request whose meeting now sits in another slot. */
+  meetingMoved: boolean;
+  /** For a proposal: when the meeting is now (the proposal asks to move it from there). */
+  currentStartsAt: string | null;
+  currentEndsAt: string | null;
 };
 
 export const REQUEST_STATUS_LABELS: Record<MeetingRequestStatus, string> = {
@@ -135,6 +154,60 @@ export const REQUEST_STATUS_LABELS: Record<MeetingRequestStatus, string> = {
 /** Only the receiver of a pending request can accept or decline it. */
 export function canAnswer(request: Pick<RequestView, "direction" | "status">): boolean {
   return request.direction === "received" && request.status === "pending";
+}
+
+/** The sender can withdraw a request until it is answered. */
+export function canWithdraw(request: Pick<RequestView, "direction" | "status">): boolean {
+  return request.direction === "sent" && request.status === "pending";
+}
+
+/**
+ * What the lists show. The database keeps `pending` for a request whose slot has passed (nothing
+ * sweeps it), so it is shown as expired here; an accepted request whose meeting was cancelled is
+ * shown as cancelled (the request itself stays accepted for the organizer's numbers).
+ */
+export function effectiveStatus(
+  request: { status: MeetingRequestStatus; endsAt: string; meetingStatus: MeetingStatus | null },
+  now: Date,
+): MeetingRequestStatus {
+  if (request.status === "pending" && new Date(request.endsAt).getTime() <= now.getTime()) return "expired";
+  if (request.status === "accepted" && request.meetingStatus === "cancelled") return "cancelled";
+  return request.status;
+}
+
+/** True when a slot is over (its request can no longer be accepted). */
+export function slotHasPassed(endsAt: string, now: Date): boolean {
+  return new Date(endsAt).getTime() <= now.getTime();
+}
+
+// ---------------------------------------------------------------------------------------------
+// Status filters (/requests?status=)
+// ---------------------------------------------------------------------------------------------
+
+export const REQUEST_STATUSES = ["pending", "accepted", "declined", "cancelled", "expired"] as const satisfies readonly MeetingRequestStatus[];
+
+const statusFilterSchema = z.enum(REQUEST_STATUSES);
+
+/** The status filter from the query string; anything invalid means "all" (a stale link never breaks the page). */
+export function parseStatusFilter(value: string | string[] | undefined): MeetingRequestStatus | null {
+  const parsed = statusFilterSchema.safeParse(typeof value === "string" ? value.trim() : undefined);
+  return parsed.success ? parsed.data : null;
+}
+
+export function filterByStatus<T extends Pick<RequestView, "status">>(requests: readonly T[], status: MeetingRequestStatus | null): T[] {
+  return status ? requests.filter((r) => r.status === status) : [...requests];
+}
+
+/** How many requests each status has (for the filter chips). */
+export function statusCounts(requests: readonly Pick<RequestView, "status">[]): Record<MeetingRequestStatus, number> {
+  const counts: Record<MeetingRequestStatus, number> = { pending: 0, accepted: 0, declined: 0, cancelled: 0, expired: 0 };
+  for (const request of requests) counts[request.status] += 1;
+  return counts;
+}
+
+/** /requests link with a status filter (none = all). */
+export function requestsHref(status: MeetingRequestStatus | null): string {
+  return status ? `/requests?status=${status}` : "/requests";
 }
 
 /** Pending first (soonest slot first), then answered ones, newest slot first. */
