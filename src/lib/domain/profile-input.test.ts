@@ -6,6 +6,8 @@ import {
   buildPhotoPath,
   charLength,
   checkPhoto,
+  checkPhotoSelection,
+  formatFileSize,
   isOwnPhotoPath,
   isSafeLinkUrl,
   joinCodeSchema,
@@ -304,5 +306,30 @@ describe("scripts and markup in profile text (NET-02-3)", () => {
         { label: "y", url: "data:text/html,<b>" },
       ]),
     ).toEqual([]);
+  });
+});
+
+describe("photo selection (before upload)", () => {
+  it("accepts PNG, JPG and WebP up to 2 MB", () => {
+    for (const type of ["image/png", "image/jpeg", "image/webp", "IMAGE/PNG"]) {
+      expect(checkPhotoSelection({ type, size: 1000 }), type).toBeNull();
+    }
+    expect(checkPhotoSelection({ type: "image/png", size: PHOTO_MAX_BYTES })).toBeNull();
+  });
+
+  it("explains what is wrong with the file", () => {
+    expect(checkPhotoSelection({ type: "image/gif", size: 1000 })).toBe("Use a PNG, JPG or WebP image.");
+    expect(checkPhotoSelection({ type: "", size: 1000 })).toBe("Use a PNG, JPG or WebP image.");
+    expect(checkPhotoSelection({ type: "image/png", size: 0 })).toBe("This file is empty. Choose another photo.");
+    expect(checkPhotoSelection({ type: "image/png", size: PHOTO_MAX_BYTES + 1 })).toBe(
+      "The photo is larger than 2 MB (yours is 2.0 MB). Choose a smaller one.",
+    );
+    expect(checkPhotoSelection({ type: "image/png", size: 5.5 * 1024 * 1024 })).toMatch(/yours is 5\.5 MB/);
+  });
+
+  it("formats file sizes", () => {
+    expect(formatFileSize(500)).toBe("1 KB");
+    expect(formatFileSize(820 * 1024)).toBe("820 KB");
+    expect(formatFileSize(1.5 * 1024 * 1024)).toBe("1.5 MB");
   });
 });

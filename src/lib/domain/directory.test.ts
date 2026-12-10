@@ -7,6 +7,7 @@ import {
   companyOptions,
   directoryQuery,
   filterDirectory,
+  activeFilterCount,
   hasActiveFilters,
   normalizeText,
   paginate,
@@ -178,5 +179,14 @@ describe("visibility setting", () => {
     expect(visibilitySchema.parse("matches")).toBe("matches");
     expect(visibilitySchema.safeParse("friends").success).toBe(false);
     expect(visibilitySchema.safeParse(undefined).success).toBe(false);
+  });
+});
+
+describe("activeFilterCount", () => {
+  it("counts the filters in the sheet and ignores the search text", () => {
+    expect(activeFilterCount(EMPTY_FILTERS)).toBe(0);
+    expect(activeFilterCount({ ...EMPTY_FILTERS, q: "retail" })).toBe(0);
+    expect(activeFilterCount({ ...EMPTY_FILTERS, company: "Sample Retail Corp", groupId: BUYER })).toBe(2);
+    expect(activeFilterCount({ q: "x", company: "c", groupId: BUYER, tagId: AI, kind: "offer" })).toBe(4);
   });
 });

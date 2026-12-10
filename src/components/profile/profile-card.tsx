@@ -11,19 +11,21 @@ type ProfileCardProps = {
   bio: string | null;
   links: ProfileLink[];
   photoUrl: string | null;
+  /** Heading level of the name: "h1" when the card is the page's main content, else "h3". */
+  headingLevel?: "h1" | "h2" | "h3";
 };
 
 /** How the profile looks (the saved values). Links are rendered only for http(s) URLs. */
-export function ProfileCard({ name, jobTitle, company, bio, links, photoUrl }: ProfileCardProps) {
+export function ProfileCard({ name, jobTitle, company, bio, links, photoUrl, headingLevel: Heading = "h3" }: ProfileCardProps) {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-4">
         <Avatar className="size-20 text-xl">
           {photoUrl && <AvatarImage src={photoUrl} alt={`Photo of ${name}`} />}
-          <AvatarFallback aria-label={`No photo yet for ${name}`}>{initials(name)}</AvatarFallback>
+          <AvatarFallback role="img" aria-label={`No photo yet for ${name}`}>{initials(name)}</AvatarFallback>
         </Avatar>
         <div className="min-w-0">
-          <h2 className="text-xl font-semibold break-words">{name}</h2>
+          <Heading className="text-xl font-semibold break-words">{name}</Heading>
           {jobTitle && (
             <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
               <Briefcase aria-hidden="true" className="size-3.5 shrink-0" />
