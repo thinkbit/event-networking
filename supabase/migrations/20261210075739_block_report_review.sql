@@ -54,7 +54,7 @@ grant execute on function networking.my_blocked_attendees(uuid) to authenticated
 -- 4. Organizer review of one report.
 --   p_status: 'dismissed' | 'actioned'. p_remove_attendee is allowed only with 'actioned' and sets
 --   the reported attendee's status to 'removed' (they leave the directory and lose attendee access).
---   Errors: NW003 not an organizer of the event, NW005 no such report, NW012 already reviewed,
+--   Errors: NW003 not an organizer of the event, NW005 no such report, NW013 already reviewed,
 --   22023 for a bad status or for removing without actioning.
 create or replace function networking.review_attendee_report(
   p_report uuid,
@@ -93,7 +93,7 @@ begin
     raise exception 'the note is limited to 2000 characters' using errcode = '22023';
   end if;
   if v_report.status <> 'open' then
-    raise exception 'this report was already reviewed' using errcode = 'NW012';
+    raise exception 'this report was already reviewed' using errcode = 'NW013';
   end if;
 
   update networking.attendee_reports

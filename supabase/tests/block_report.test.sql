@@ -195,7 +195,7 @@ select tests.ok((select status from networking.attendees where id = 'c0000000-00
 select tests.ok((select count(*) from networking.audit_log where target_id = :'seeded_report' and action = 'report.dismissed') = 1,
   'the review is written to the audit log');
 select tests.throws(format($$select networking.review_attendee_report(%L, 'actioned')$$, :'seeded_report'),
-  'NW012', 'a report that was already reviewed cannot be reviewed again (NW012)');
+  'NW013', 'a report that was already reviewed cannot be reviewed again (NW013)');
 rollback;
 
 begin;
