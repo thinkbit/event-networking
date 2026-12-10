@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarX2, CircleCheck, Inbox, Send } from "lucide-react";
+import { CalendarX2, Inbox, Send } from "lucide-react";
 import { z } from "zod";
 
 import { EmptyState } from "@/components/empty-state";
+import { Page, PageHeader } from "@/components/page/page";
 import { RequestForm } from "@/components/requests/request-form";
 import { RequestList } from "@/components/requests/request-list";
 import { Button } from "@/components/ui/button";
+import { Notice } from "@/components/ui/notice";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { canRequestMeeting } from "@/lib/attendee/directory";
 import { getActiveAttendance, type Attendance } from "@/lib/attendee/attendance";
@@ -34,22 +36,17 @@ export default async function RequestsPage({ searchParams }: PageProps<"/request
   const notice = NOTICES[result];
 
   return (
-    <div className="mx-auto max-w-3xl space-y-8">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Meeting requests</h1>
-        <p className="text-sm text-muted-foreground">
-          {active
+    <Page width="narrow">
+      <PageHeader
+        title="Meeting requests"
+        description={
+          active
             ? `Ask people for a 1:1 meeting at ${active.event.name}. When someone accepts, a free table is assigned.`
-            : "Meeting requests belong to an event. Join an event to send and receive them."}
-        </p>
-      </div>
+            : "Meeting requests belong to an event. Join an event to send and receive them."
+        }
+      />
 
-      {notice && (
-        <p role="status" className="flex items-center gap-2 rounded-md border border-brand/30 bg-accent px-3 py-2 text-sm">
-          <CircleCheck aria-hidden="true" className="size-4 shrink-0 text-brand" />
-          {notice}
-        </p>
-      )}
+      {notice && <Notice variant="success">{notice}</Notice>}
 
       {active ? (
         <>
@@ -68,7 +65,7 @@ export default async function RequestsPage({ searchParams }: PageProps<"/request
           }
         />
       )}
-    </div>
+    </Page>
   );
 }
 
