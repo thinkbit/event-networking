@@ -42,10 +42,11 @@ export function UserMenu({ name, email, avatarUrl, role, isOrganizer }: UserMenu
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="rounded-full" aria-label="Open user menu">
+        <Button variant="ghost" size="icon" className="rounded-full">
+          <span className="sr-only">Open user menu for {name}</span>
           <Avatar>
             {avatarUrl && <AvatarImage src={avatarUrl} alt="" referrerPolicy="no-referrer" />}
-            <AvatarFallback className="bg-accent text-xs font-medium text-brand">
+            <AvatarFallback aria-hidden="true" className="bg-accent text-xs font-medium text-brand">
               {initials(name)}
             </AvatarFallback>
           </Avatar>

@@ -96,12 +96,12 @@ describe("/organize (dashboard) on the server", () => {
     expect(html).not.toMatch(/relation|SQLSTATE|stack|at Object/i);
   });
 
-  it("shows the seed figures: 10 joined, 5 requests, 40% accepted, 2 booked, 0 held", async () => {
+  it("shows the seed figures: 10 joined, 5 requests, 40.0% accepted, 2 booked, 0 held", async () => {
     const html = renderToStaticMarkup(await OrganizerDashboardPage(search({ event: EVENT })));
     const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
     expect(text).toMatch(/Attendees joined\s*10\b/);
     expect(text).toMatch(/Requests sent\s*5\b/);
-    expect(text).toMatch(/Acceptance rate\s*40%/);
+    expect(text).toMatch(/Acceptance rate\s*40\.0%/);
     expect(text).toMatch(/Meetings booked\s*2\b/);
     expect(text).toMatch(/Meetings held\s*0\b/);
   });

@@ -1,3 +1,4 @@
+import { ScrollRegion } from "@/components/scroll-region";
 import { Badge } from "@/components/ui/badge";
 import { formatDayLabel } from "@/lib/domain/dashboard";
 import {
@@ -30,10 +31,7 @@ type MeetingsTableProps = { rows: readonly MeetingRow[]; timeZone: string };
 
 export function MeetingsTable({ rows, timeZone }: MeetingsTableProps) {
   return (
-    // `relative` makes this box the containing block of the row status messages (sr-only = absolute).
-    // Without it they sit at the far right of the 760px table, escape the scroll clip and widen the
-    // whole page on a phone.
-    <div className="relative overflow-x-auto rounded-xl border bg-card">
+    <ScrollRegion label={`Meetings of this event, times in ${timeZone}`}>
       <table className="w-full min-w-[760px] text-sm">
         <caption className="sr-only">Meetings of this event, times in {timeZone}</caption>
         <thead className="border-b bg-muted/50 text-left text-xs text-muted-foreground">
@@ -42,7 +40,7 @@ export function MeetingsTable({ rows, timeZone }: MeetingsTableProps) {
             <th scope="col" className="px-4 py-3 font-medium">Location</th>
             <th scope="col" className="px-4 py-3 font-medium">Attendees</th>
             <th scope="col" className="px-4 py-3 font-medium">Status</th>
-            <th scope="col" className="px-4 py-3 font-medium">Mark as</th>
+            <th scope="col" className="px-4 py-3 font-medium">Outcome</th>
           </tr>
         </thead>
         <tbody className="divide-y">
@@ -69,6 +67,6 @@ export function MeetingsTable({ rows, timeZone }: MeetingsTableProps) {
           ))}
         </tbody>
       </table>
-    </div>
+    </ScrollRegion>
   );
 }

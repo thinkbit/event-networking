@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
+import { formatCount } from "@/lib/domain/numbers";
 import { MEETINGS_PAGE_SIZE, meetingsHref, pageCount, type MeetingFilters } from "@/lib/domain/meetings";
 
 type PaginationProps = { eventId: string; filters: MeetingFilters; total: number };
@@ -13,7 +14,7 @@ export function Pagination({ eventId, filters, total }: PaginationProps) {
   return (
     <nav aria-label="Meetings pages" className="flex flex-wrap items-center justify-between gap-3">
       <p className="text-sm text-muted-foreground" aria-live="polite">
-        Showing {first}–{last} of {total} {total === 1 ? "meeting" : "meetings"}
+        Showing {formatCount(first)}–{formatCount(last)} of {formatCount(total)} {total === 1 ? "meeting" : "meetings"}
       </p>
       {pages > 1 && (
         <div className="flex items-center gap-2">
@@ -29,7 +30,7 @@ export function Pagination({ eventId, filters, total }: PaginationProps) {
             </Button>
           )}
           <span className="text-sm tabular-nums">
-            Page {filters.page} of {pages}
+            Page {formatCount(filters.page)} of {formatCount(pages)}
           </span>
           {filters.page < pages ? (
             <Button asChild variant="outline" size="sm">

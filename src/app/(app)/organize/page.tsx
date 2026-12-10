@@ -5,9 +5,11 @@ import { redirect } from "next/navigation";
 import { CalendarX2, TriangleAlert } from "lucide-react";
 
 import { DayTable } from "@/components/dashboard/day-table";
-import { DayFilter, EventPicker } from "@/components/dashboard/dashboard-filters";
+import { DayChart } from "@/components/dashboard/day-chart";
+import { DayFilter } from "@/components/dashboard/dashboard-filters";
 import { KpiGrid } from "@/components/dashboard/kpi-grid";
 import { EmptyState } from "@/components/empty-state";
+import { ScheduleEventPicker } from "@/components/schedule/event-picker";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ACTIVE_EVENT_COOKIE, pickActiveEventId } from "@/lib/active-event";
@@ -72,7 +74,7 @@ export default async function OrganizerDashboardPage({ searchParams }: PageProps
             <Link href={meetingsHref(event.id)}>Meetings &amp; exports</Link>
           </Button>
         </div>
-        <EventPicker events={events} activeEventId={event.id} />
+        <ScheduleEventPicker events={events} selectedId={event.id} action="/organize" />
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <h2 className="text-lg font-medium">{event.name}</h2>
           <Badge variant="outline" className="capitalize">
@@ -124,6 +126,7 @@ function DashboardBody({
         <h2 id="by-day-heading" className="text-base font-semibold">
           By day
         </h2>
+        <DayChart days={dashboard.days} />
         <DayTable total={dashboard.total} days={dashboard.days} selectedDay={selectedDay} />
         <ul className="list-disc space-y-1 pl-5 text-xs text-muted-foreground">
           <li>Requests and meetings are counted on the day of the meeting slot, in the event time zone.</li>

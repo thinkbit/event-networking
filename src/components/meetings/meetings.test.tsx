@@ -5,6 +5,7 @@ import type { MeetingRow } from "@/lib/domain/meetings";
 import { ExportPanel } from "./export-panel";
 import { MeetingsFilters } from "./meetings-filters";
 import { MeetingsTable } from "./meetings-table";
+import { OutcomeButtons } from "./outcome-buttons";
 import { Pagination } from "./pagination";
 
 const EVENT = "e0000000-0000-4000-8000-000000000001";
@@ -26,13 +27,33 @@ const meeting = (overrides: Partial<MeetingRow> = {}): MeetingRow => ({
 });
 
 describe("MeetingsTable layout", () => {
-  it("scrolls inside its own box: the wrapper is positioned, so the sr-only row messages cannot widen the page", () => {
+  it("scrolls inside its own card, which is a labelled region you can reach with the keyboard", () => {
     const html = renderToStaticMarkup(<MeetingsTable rows={[meeting()]} timeZone="Asia/Manila" />);
-    const wrapper = html.match(/^<div class="([^"]*)"/)?.[1] ?? "";
-    expect(wrapper.split(" ")).toEqual(expect.arrayContaining(["relative", "overflow-x-auto"]));
-    // Each row does carry a sr-only status message (the thing that has to be contained).
+    const wrapper = html.match(/^<div ([^>]*)>/)?.[1] ?? "";
+    expect(wrapper).toContain('role="region"');
+    expect(wrapper).toContain('aria-label="Meetings of this event, times in Asia/Manila"');
+    expect(wrapper).toContain('tabindex="0"');
+    const classes = wrapper.match(/class="([^"]*)"/)?.[1].split(" ") ?? [];
+    // `relative` is the stage 3 fix: the sr-only row messages stay inside the scroll box.
+    expect(classes).toEqual(expect.arrayContaining(["relative", "overflow-x-auto"]));
     expect(html).toContain('role="status"');
     expect(html).toContain("sr-only");
+  });
+
+  it("has a table name, column headers and a plain-word 'Outcome' column", () => {
+    const html = renderToStaticMarkup(<MeetingsTable rows={[meeting()]} timeZone="Asia/Manila" />);
+    expect(html).toContain("<caption");
+    expect(html.match(/<th scope="col"/g)).toHaveLength(5);
+    expect(html).toContain(">Outcome</th>");
+    expect(html).not.toContain("Mark as</th>");
+  });
+});
+
+describe("OutcomeButtons keyboard focus", () => {
+  it("has a focusable confirmation, so focus has somewhere to go when the clicked button disappears", () => {
+    const html = renderToStaticMarkup(<OutcomeButtons meetingId={meeting().id} status="scheduled" who="A and B" />);
+    expect(html).toMatch(/<p[^>]*tabindex="-1"[^>]*role="status"|<p[^>]*role="status"[^>]*tabindex="-1"/);
+    expect(html).toContain("Mark the meeting of A and B as held");
   });
 });
 
@@ -121,6 +142,17 @@ describe("ExportPanel", () => {
     expect(html).toContain("Messages and contact notes are never included");
   });
 
+  it("gives each export its own heading and ties the button to its description", () => {
+    const html = renderToStaticMarkup(<ExportPanel eventId={EVENT} timeZone="Asia/Manila" canExport />);
+    expect(html.match(/<h3/g)).toHaveLength(3);
+    // Not the same words as the page heading "Meetings", so a heading list is not ambiguous.
+    expect(html).toContain("Meetings file</h3>");
+    for (const kind of ["attendees", "meetings", "feedback"]) {
+      expect(html).toContain(`id="export-${kind}-help"`);
+      expect(html).toContain(`aria-describedby="export-${kind}-help"`);
+    }
+  });
+
   it("shows no download forms to staff", () => {
     const html = renderToStaticMarkup(<ExportPanel eventId={EVENT} timeZone="Asia/Manila" canExport={false} />);
     expect(html).not.toContain("<form");
@@ -137,6 +169,12 @@ describe("Pagination", () => {
     expect(html).toContain("Page 2 of 3");
     expect(html).toContain(`href="/organize/meetings?event=${EVENT}&amp;day=2026-12-10"`);
     expect(html).toContain(`href="/organize/meetings?event=${EVENT}&amp;day=2026-12-10&amp;page=3"`);
+  });
+
+  it("writes the counts with thousands separators", () => {
+    const html = renderToStaticMarkup(<Pagination eventId={EVENT} filters={{ ...filters, page: 41 }} total={2002} />);
+    expect(html).toContain("Showing 1,001–1,025 of 2,002 meetings");
+    expect(html).toContain("Page 41 of 81");
   });
 
   it("shows no page links for a single page", () => {

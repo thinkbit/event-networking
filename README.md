@@ -45,6 +45,15 @@ Never commit `.env.local` or paste keys into chat, issues or code. Your local da
 ## Module notes
 
 Each module documents its screens, rules, tables, functions and SQL tests in its own file, `docs/modules/<KEY>.md` (for example `docs/modules/NET-04.md`). When you work on a module, add to or edit only that module's file; don't add module sections to this README.
+### Organizer dashboard (NET-08)
+
+For organizers (any org role). Details, tests and checks: `docs/modules/NET-08.md`.
+
+- **Figures** (`/organize`): attendees joined, profiles completed, requests sent, acceptance rate, meetings booked and meetings held, for all days or one event day, with a "Meetings by day" chart (text labels, outlined vs solid bars, same figures in a table). Counts have thousands separators and percentages one decimal ("62.5%"). Computed in the database by `event_dashboard()`.
+- **Meetings table** (`/organize/meetings`): every meeting of the event with both attendees, group, location and status, in the event time zone; filter by day, status, location and attendee group, 25 per page. It scrolls sideways inside its card on a phone.
+- **No-shows**: owners, admins and staff mark a meeting *Held* or *No-show* in the table (`mark_meeting_outcome()`, each change is audited; corrections between the two are allowed, cancelled meetings cannot be marked). Only *Held* counts in the dashboard figure "Meetings held"; a no-show stays in "Meetings booked" and shows as its status in the table.
+- **Exports** (owners and admins only): CSV for attendees, meetings and feedback, streamed in pages of 1,000 rows. Each export writes one audit row and the files never contain messages, notes or badge codes. Cells that start with `=`, `+`, `-` or `@` are neutralized.
+
 ## Scripts
 
 | Command | Does |

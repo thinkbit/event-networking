@@ -27,7 +27,7 @@ test("owner opens the dashboard and the meetings table, then downloads the meeti
   await expect(page.getByRole("heading", { name: "Sample Business Expo 2026" })).toBeVisible();
   const figure = (label: string) => page.locator("dt", { hasText: label }).locator("xpath=following-sibling::dd[1]");
   await expect(figure("Requests sent")).toHaveText("5");
-  await expect(figure("Acceptance rate")).toHaveText("40%");
+  await expect(figure("Acceptance rate")).toHaveText("40.0%");
   await expect(figure("Meetings booked")).toHaveText("2");
   await expect(figure("Meetings held")).toHaveText("0");
 
