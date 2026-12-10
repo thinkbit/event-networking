@@ -6,6 +6,7 @@ import {
   buildSavedList,
   candidateToMatchAttendee,
   recommendationActionSchema,
+  rpcAction,
   recommendationParamsSchema,
   storedAction,
   TAGS_TO_ADD,
@@ -151,8 +152,8 @@ describe("buildRecommendations", () => {
 describe("recommendationActionSchema", () => {
   const ids = { eventId: "e0000000-0000-4000-8000-000000000001", otherId: "c0000000-0000-4000-8000-000000000002" };
 
-  it("accepts save, skip and unsave", () => {
-    for (const action of ["save", "skip", "unsave"]) {
+  it("accepts save, skip, unsave and unskip", () => {
+    for (const action of ["save", "skip", "unsave", "unskip"]) {
       expect(recommendationActionSchema.safeParse({ ...ids, action }).success).toBe(true);
     }
   });
@@ -167,6 +168,13 @@ describe("recommendationActionSchema", () => {
   it("maps save and skip to the values stored in recommendation_actions", () => {
     expect(storedAction("save")).toBe("saved");
     expect(storedAction("skip")).toBe("skipped");
+  });
+
+  it("maps every action to the value the database function expects (NET-04-4)", () => {
+    expect(rpcAction("save")).toBe("saved");
+    expect(rpcAction("skip")).toBe("skipped");
+    expect(rpcAction("unsave")).toBe("unsaved");
+    expect(rpcAction("unskip")).toBe("unskipped");
   });
 });
 
