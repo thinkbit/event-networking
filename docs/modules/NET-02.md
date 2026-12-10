@@ -61,3 +61,47 @@ Do not read `networking.attendees` from app code except for the signed-in user's
   AXE_CORE_PATH=/tmp/axe/node_modules/axe-core/axe.min.js npm run test:e2e -- e2e/a11y.spec.ts
   ```
 - **Tests.** `e2e/polish.spec.ts` (layout at both widths, empty state, photo preview/loading/error/initials fallback, keyboard-only profile form, no horizontal overflow); unit tests for `activeFilterCount` and `checkPhotoSelection`. No migration.
+
+## NET-02-5: blocking and reporting (stretch)
+
+Builds on NET-02-4. What the database already did (tables `attendee_blocks` / `attendee_reports`, `_is_blocked_between` in visibility, meeting requests, accepting, messaging and badge contacts) is unchanged; this stage adds the screens and closes four gaps.
+
+### Screens
+
+| Screen | What it does |
+|---|---|
+| `/directory/<id>` → **Safety** card | **Block** (confirm dialog: what changes, the person is not told) and **Report** (reason as radio buttons, optional note with a counter, "the person is not told"). After a report the dialog confirms and mentions that blocking is also possible. Not shown on your own profile. |
+| `/profile/blocked` (link on `/profile`) | The attendee's Blocked list for the current event with **Unblock**; empty state points to the directory. A status line confirms "Blocked." / "Unblocked.". |
+| `/organize/reports` | Organizer review queue: event picker, filter tabs with counts, a card per report (reported person, reporter, reason, note, time in the event's time zone), **Dismiss** / **Mark actioned** with an optional note and "Also remove from the event" (actioned only). Reviewed reports show status, time and the organizer note. Nav entry "Reports" was already in `src/config/navigation.ts`. |
+
+### Database (migration `20261210075739_block_report_review.sql`)
+
+- **Reports are private to organizers.** The old policy let the reporter read their own report back, which would also expose an organizer's internal note. The select policy is now `can_manage_event(event_id) or is_admin()` (platform admins stay read-only). Attendees can still insert their own report (status `open`, no review fields) and nothing else.
+- **One open report per reporter and person** (`attendee_reports_one_open_per_pair`, partial unique index): a second report is a `23505`, shown as "You already reported this person". Once the first is reviewed, a new report is possible.
+- **`my_blocked_attendees(p_event)`**: SECURITY DEFINER, answers only for the caller's own attendee row (`my_attendee_id`), returns name, company, title and date, never an email.
+- **`review_attendee_report(p_report, p_status, p_note, p_remove_attendee)`**: SECURITY DEFINER; locks the report; `NW005` for a missing report or one the caller does not manage (the same answer, so ids are not probed), `22023` for a bad status, removal without `actioned` or a note over 2000, `NW013` if already reviewed. Updates status and note (the existing trigger sets `reviewed_by` / `reviewed_at`), optionally sets `attendees.status = 'removed'`, writes `audit_log`. New error code **NW013** is in `src/lib/domain/errors.ts` (+ test) and the README table.
+
+### Design notes
+
+- **The reported person is never told.** Reporting inserts one row and nothing else (no outbox email, no audit row, no message); the tests check this. Blocking is equally silent, and the blocked person's own `attendee_blocks` select returns nothing.
+- **Recommendations and messages screens belong to NET-04 and NET-07** and are still placeholders. Blocks are enforced where those screens will read from (`_attendee_visible_to` feeds `attendee_directory` and the recommendation views; `can_message` gates chat), and `block_report.test.sql` proves it at that level.
+- **Forms and React 19.** Passing a Server Action to `<form action>` makes React reset the form when the action ends, which un-checked the chosen reason after a server error. The report and review forms therefore submit through `onSubmit` + `startTransition(formAction(FormData))` and keep their fields in state.
+- **Data access.** The review queue reads `attendees` for names (id, name, company, title, status; no email) in `src/lib/organizer/reports.ts`, organizer-only like `invites.ts`; `data-access.test.ts` allows exactly that one read and checks the select list.
+- `src/components/ui/dialog.tsx` is the shadcn Dialog (Radix, already installed).
+
+### What the tests cover
+
+| Rule | Test |
+|---|---|
+| Block works in both directions: each leaves the other's directory and tags; no meeting request either way; no chat even with an accepted meeting; only the blocker blocks/unblocks; no self-block | `block_report.test.sql` (sections "Blocking works in both directions", "A block also stops messaging", "Only the blocker...") |
+| Unblocking restores directory visibility for both; the Blocked list returns only your own blocks, no email, empty for non-attendees and other events | `block_report.test.sql` ("The Blocked list and unblocking") |
+| Attendees (reporter, reported, bystanders) read 0 reports; other organizations 0; platform admin reads but cannot write; insert rules (own reporter, open, no note, valid reason, not self, one open per pair); no outbox/audit/message on report | `block_report.test.sql` ("Reports: attendees write, only organizers read") |
+| Review: dismiss, actioned, actioned + remove (leaves the directory), audit log, NW003/NW005/NW013/22023, attendee/reporter/other org/platform admin cannot review, anon denied, content immutable | `block_report.test.sql` ("Organizer review") |
+| Input validation (reasons, note trimming and limit, removal only with actioned, status filter) | `src/lib/domain/reports.test.ts` |
+| Block, unblock, both directions, report, duplicate report, organizer dismiss, removal tick, attendees locked out of the queue (375px and 1440px) | `e2e/block-report.spec.ts` |
+| axe: block dialog, report dialog (empty and filled), Blocked list (empty and with a person), review queue (open, remove ticked, empty tab), profile detail with the Safety card | `e2e/a11y-safety.spec.ts` (`AXE_CORE_PATH`, see NET-02-4) |
+
+### Found while testing
+
+- After a server error the report dialog un-checked the chosen reason (React form reset); fixed by posting through `onSubmit` and keeping the fields in state. `block-report.spec.ts` checks that the choice survives.
+- axe read half-faded dialog colors as a contrast problem; the axe helpers now wait for animations to finish before scanning.

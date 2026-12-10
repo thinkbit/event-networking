@@ -17,10 +17,13 @@ const OWN_ROW_ACCESS: Record<string, number> = {
   // Organizer side (NET-01-2): the invite list needs emails. RLS limits these reads to the event's
   // managers, and every caller sits behind requireOrganizer() (checked below).
   "lib/organizer/invites.ts": 2,
+  // NET-02-5: the report review queue needs the names of the reporter and the reported person
+  // (no email: the select list is checked below). Organizer-only like invites.ts.
+  "lib/organizer/reports.ts": 1,
 };
 
 /** Files that may select email because only organizers reach them. */
-const ORGANIZER_ONLY = new Set(["lib/organizer/invites.ts"]);
+const ORGANIZER_ONLY = new Set(["lib/organizer/invites.ts", "lib/organizer/reports.ts"]);
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -53,6 +56,14 @@ describe("attendee data access", () => {
           expect(selected, rel).not.toMatch(/\b(email|badge_code|user_id)\b/);
         }
       }
+    }
+  });
+
+  it("never selects email from the report queue reader", () => {
+    const reader = files.find((f) => f.rel === "lib/organizer/reports.ts");
+    expect(reader).toBeDefined();
+    for (const select of reader!.text.match(/\.select\(\s*["'`][^"'`]*["'`]/g) ?? []) {
+      expect(select).not.toMatch(/\b(email|badge_code|user_id)\b/);
     }
   });
 
