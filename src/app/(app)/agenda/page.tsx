@@ -8,6 +8,7 @@ import { Page, PageHeader } from "@/components/page/page";
 import { Button } from "@/components/ui/button";
 import { getActiveAttendance, type Attendance } from "@/lib/attendee/attendance";
 import { groupAgendaByDay, splitAgenda } from "@/lib/domain/agenda";
+import { noticeFor } from "@/lib/domain/meeting-requests";
 import { loadAgenda } from "@/lib/meetings/agenda";
 
 export const metadata: Metadata = { title: "My agenda" };
@@ -23,7 +24,7 @@ const NOTICES: Record<string, string> = {
 export default async function AgendaPage({ searchParams }: PageProps<"/agenda">) {
   const { active } = await getActiveAttendance();
   const { result } = await searchParams;
-  const notice = typeof result === "string" ? NOTICES[result] : undefined;
+  const notice = noticeFor(NOTICES, result);
 
   return (
     <Page width="narrow">
