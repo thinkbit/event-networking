@@ -1,12 +1,11 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { toast } from "sonner";
 
 import { saveWeights } from "@/app/(app)/organize/matchmaking/actions";
+import { Field, FormActions, FormMessage, SubmitButton } from "@/components/forms/form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   DEFAULT_ORGANIZER_WEIGHTS,
   POINTS_PER_WEIGHT,
@@ -18,18 +17,20 @@ import {
 } from "@/lib/domain/matchmaking-settings";
 
 type Props = { eventId: string; weights: OrganizerWeights; canEdit: boolean };
+type Values = Record<keyof OrganizerWeights, string>;
 
 /** The three weights (0 to 5). Staff see the values but cannot change them (the database refuses too). */
 export function WeightsForm({ eventId, weights, canEdit }: Props) {
-  const [values, setValues] = useState<Record<keyof OrganizerWeights, string>>({
+  const [values, setValues] = useState<Values>({
     sharedInterest: String(weights.sharedInterest),
     offerMeetsSeek: String(weights.offerMeetsSeek),
     groupPair: String(weights.groupPair),
   });
   const [errors, setErrors] = useState<Partial<Record<keyof OrganizerWeights, string>>>({});
+  const [answer, setAnswer] = useState<{ error?: string; success?: string }>({});
   const [pending, startTransition] = useTransition();
 
-  function submit(next: Record<keyof OrganizerWeights, string>) {
+  function submit(next: Values) {
     const problems: typeof errors = {};
     for (const { key } of WEIGHT_FIELDS) {
       const n = Number(next[key]);
@@ -38,6 +39,7 @@ export function WeightsForm({ eventId, weights, canEdit }: Props) {
       }
     }
     setErrors(problems);
+    setAnswer({});
     if (Object.keys(problems).length > 0) return;
 
     startTransition(async () => {
@@ -48,15 +50,14 @@ export function WeightsForm({ eventId, weights, canEdit }: Props) {
           offerMeetsSeek: Number(next.offerMeetsSeek),
           groupPair: Number(next.groupPair),
         });
-        if (result.ok) toast.success(result.message);
-        else toast.error(result.message);
+        setAnswer(result.ok ? { success: result.message } : { error: result.message });
       } catch {
-        toast.error("Something went wrong. Please try again.");
+        setAnswer({ error: "Something went wrong. Please try again." });
       }
     });
   }
 
-  const defaults: Record<keyof OrganizerWeights, string> = {
+  const defaults: Values = {
     sharedInterest: String(DEFAULT_ORGANIZER_WEIGHTS.sharedInterest),
     offerMeetsSeek: String(DEFAULT_ORGANIZER_WEIGHTS.offerMeetsSeek),
     groupPair: String(DEFAULT_ORGANIZER_WEIGHTS.groupPair),
@@ -76,10 +77,15 @@ export function WeightsForm({ eventId, weights, canEdit }: Props) {
           const n = Number(values[key]);
           const valid = values[key].trim() !== "" && Number.isInteger(n) && n >= WEIGHT_MIN && n <= WEIGHT_MAX;
           return (
-            <div key={key} className="grid content-start gap-1.5">
-              <Label htmlFor={`weight-${key}`}>{label}</Label>
+            <Field
+              key={key}
+              id={`weight-${key}`}
+              label={label}
+              hint={`${help} ${valid ? `Each is worth ${n * POINTS_PER_WEIGHT} points.` : ""}`.trim()}
+              error={errors[key]}
+              className="content-start"
+            >
               <Input
-                id={`weight-${key}`}
                 type="number"
                 inputMode="numeric"
                 min={WEIGHT_MIN}
@@ -87,20 +93,9 @@ export function WeightsForm({ eventId, weights, canEdit }: Props) {
                 step={1}
                 value={values[key]}
                 disabled={!canEdit || pending}
-                aria-invalid={errors[key] ? true : undefined}
-                aria-describedby={`weight-${key}-help${errors[key] ? ` weight-${key}-error` : ""}`}
                 onChange={(e) => setValues((v) => ({ ...v, [key]: e.target.value }))}
-                className="h-11 sm:h-9"
               />
-              <p id={`weight-${key}-help`} className="text-sm text-muted-foreground">
-                {help} {valid ? `Each is worth ${n * POINTS_PER_WEIGHT} points.` : ""}
-              </p>
-              {errors[key] && (
-                <p id={`weight-${key}-error`} role="alert" className="text-sm text-destructive">
-                  {errors[key]}
-                </p>
-              )}
-            </div>
+            </Field>
           );
         })}
       </div>
@@ -113,23 +108,23 @@ export function WeightsForm({ eventId, weights, canEdit }: Props) {
       </p>
 
       {canEdit ? (
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={pending} className="h-11 sm:h-9">
-            {pending ? "Saving…" : "Save weights"}
-          </Button>
+        <FormActions>
+          <SubmitButton pending={pending} pendingLabel="Saving…">
+            Save weights
+          </SubmitButton>
           <Button
             type="button"
             variant="outline"
             disabled={pending}
-            className="h-11 sm:h-9"
             onClick={() => {
               setValues(defaults);
               submit(defaults);
             }}
           >
-            Reset to defaults
+            Restore defaults
           </Button>
-        </div>
+          <FormMessage error={answer.error} success={answer.success} />
+        </FormActions>
       ) : (
         <p className="text-sm font-medium" role="note">
           Only owners and admins can change the weights. You can still preview recommendations.

@@ -61,7 +61,7 @@ describe("/organize/matchmaking", () => {
     expect(html).toContain("Featured people");
     expect(html).toContain("Save weights");
     expect(html).toContain('id="pin-person"');
-    expect(html).toContain("Unpin Sample Attendee 10 from Buyer");
+    expect(html).toContain("Remove Sample Attendee 10 from Buyer");
     expect(html).toContain("Preview recommendations");
   });
 
@@ -72,7 +72,7 @@ describe("/organize/matchmaking", () => {
     expect(html).toContain("Only owners and admins can pin or unpin people.");
     expect(html).not.toContain("Save weights");
     expect(html).not.toContain('id="pin-person"');
-    expect(html).not.toContain("Unpin");
+    expect(html).not.toContain("Remove Sample");
     expect(html).toContain("Sample Attendee 10</span> is featured to everyone in");
     expect(html).toContain(`/organize/matchmaking/preview?event=${EVENT}`);
   });

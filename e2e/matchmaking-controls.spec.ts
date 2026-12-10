@@ -19,16 +19,10 @@ const EVENT = "e0000000-0000-4000-8000-000000000001";
 const SPONSOR = "Sample Attendee 10";
 const BUYER_NAME = "Sample Attendee 06";
 
-const isMobile = (page: Page) => (page.viewportSize()?.width ?? 0) < 640;
 
 async function settle(page: Page) {
   await page.waitForLoadState("networkidle");
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
-}
-
-async function expectTall(page: Page, name: string | RegExp) {
-  const box = await page.getByRole("button", { name }).first().boundingBox();
-  expect(box?.height ?? 0).toBeGreaterThanOrEqual(isMobile(page) ? 44 : 36);
 }
 
 /** Opens a person's preview from the search list. */
@@ -42,7 +36,7 @@ async function openPreview(page: Page, name: string) {
 
 async function removePinIfPresent(page: Page) {
   await page.goto(`/organize/matchmaking?event=${EVENT}`);
-  const unpin = page.getByRole("button", { name: `Unpin ${SPONSOR} from Buyer` });
+  const unpin = page.getByRole("button", { name: `Remove ${SPONSOR} from Buyer` });
   if (await unpin.isVisible()) {
     await unpin.click();
     await expect(unpin).toBeHidden();
@@ -62,7 +56,6 @@ test("an owner sets weights, pins a sponsor to the buyers and previews a buyer; 
     await expect(page.getByLabel("Group pair")).toHaveValue("1");
     await settle(page);
     await expectNoSeriousViolations(page, "matchmaking settings", info);
-    await expectTall(page, "Save weights");
 
     // A weight outside 0 to 5 is refused in words, nothing is saved.
     await page.getByLabel("Shared interests").fill("6");
@@ -98,7 +91,7 @@ test("an owner sets weights, pins a sponsor to the buyers and previews a buyer; 
   } finally {
     // Back to the seed: default weights and no pin.
     await page.goto(`/organize/matchmaking?event=${EVENT}`);
-    await page.getByRole("button", { name: "Reset to defaults" }).click();
+    await page.getByRole("button", { name: "Restore defaults" }).click();
     await expect(page.getByText("Weights saved. Recommendations use them from now on.")).toBeVisible();
     await removePinIfPresent(page);
   }

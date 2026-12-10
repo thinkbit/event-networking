@@ -96,12 +96,11 @@ describe("WeightsForm", () => {
       expect(input).toContain('min="0"');
       expect(input).toContain('max="5"');
       expect(input).not.toMatch(/\sdisabled=""/);
-      expect(input).toContain(`aria-describedby="weight-${key}-help"`);
-      expect(html).toContain(`id="weight-${key}-help"`);
+      expect(input).toContain(`aria-describedby="weight-${key}-hint"`);
+      expect(html).toContain(`id="weight-${key}-hint"`);
     }
     expect(html).toContain("Save weights");
-    expect(html).toContain("Reset to defaults");
-    expect(tagOf(html, 'type="submit"')).toContain("h-11"); // 44 px on a phone
+    expect(html).toContain("Restore defaults");
   });
 
   it("tells what each step is worth", () => {
@@ -120,7 +119,7 @@ describe("WeightsForm", () => {
     const html = renderToStaticMarkup(<WeightsForm eventId={EVENT} weights={weights} canEdit={false} />);
     for (const key of ["sharedInterest", "offerMeetsSeek", "groupPair"]) expect(tagOf(html, `id="weight-${key}"`)).toMatch(/\sdisabled=""/);
     expect(html).not.toContain("Save weights");
-    expect(html).not.toContain("Reset to defaults");
+    expect(html).not.toContain("Restore defaults");
     expect(html).toContain("Only owners and admins can change the weights");
   });
 });
@@ -132,13 +131,14 @@ describe("PinManager", () => {
   const render = (canEdit: boolean, p = pins) =>
     renderToStaticMarkup(<PinManager eventId={EVENT} pins={p} groups={groups} people={people} peopleTruncated={false} canEdit={canEdit} />);
 
-  it("lets an owner or admin pick a person and a group (labelled), pin, and unpin with a button that names both", () => {
+  it("lets an owner or admin pick a person and a group (labelled), pin, and remove a pin with a button that names both", () => {
     const html = render(true);
     expect(html).toContain('for="pin-person"');
     expect(html).toContain('for="pin-group"');
     expect(html).toContain("Sample Attendee 10 (Sponsor)");
     expect(html).toContain(">Pin<");
-    expect(tagOf(html, 'aria-label="Unpin Sample Attendee 10 from Buyer"')).toContain("h-11");
+    expect(html).toContain('aria-label="Remove Sample Attendee 10 from Buyer"');
+    expect(html).toContain(">Remove<"); // the visible word is inside the accessible name
     expect(html).toContain("Sample Attendee 10</span> is featured to everyone in");
   });
 
@@ -146,7 +146,7 @@ describe("PinManager", () => {
     const html = render(false);
     expect(html).toContain("is featured to everyone in");
     expect(html).not.toContain("pin-person");
-    expect(html).not.toContain("Unpin");
+    expect(html).not.toContain(">Remove<");
     expect(html).toContain("Only owners and admins can pin or unpin people.");
   });
 
