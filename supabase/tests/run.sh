@@ -47,4 +47,15 @@ for test in "$ROOT"/supabase/tests/*.test.sql; do
   total=$((total + n))
   echo "ok  $(basename "$test"): $n checks"
 done
+# Real two-session races (cannot be written in a single SQL file).
+if [ -f "$ROOT/supabase/tests/concurrency.sh" ]; then
+  if ! race_out="$(TEST_DB="$TEST_DB" bash "$ROOT/supabase/tests/concurrency.sh" 2>&1)"; then
+    echo "$race_out"
+    echo "FAILED: concurrency.sh"
+    exit 1
+  fi
+  n=$(grep -c "^ok - " <<<"$race_out" || true)
+  total=$((total + n))
+  echo "ok  concurrency.sh: $n checks"
+fi
 echo "PASSED: $total checks"

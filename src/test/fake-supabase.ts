@@ -8,21 +8,23 @@ type Result = { data?: unknown; error?: { code?: string; message?: string } | nu
  * come from `tables[table]` (or a function of the recorded chain); `rpc` is a plain vi.fn.
  */
 export function fakeSupabase() {
-  const calls: { table: string; chain: string[] }[] = [];
+  const calls: { table: string; chain: string[]; args: unknown[][] }[] = [];
   const tables: Record<string, Result | ((chain: string[]) => Result)> = {};
   const rpc = vi.fn<(...args: unknown[]) => Promise<Result>>(async () => ({ data: null, error: null }));
 
   function from(table: string) {
     const chain: string[] = [];
-    calls.push({ table, chain });
+    const args: unknown[][] = []; // arguments of each chained call, parallel to `chain`
+    calls.push({ table, chain, args });
     const resolve = () => {
       const entry = tables[table] ?? { data: null, error: null };
       return Promise.resolve(typeof entry === "function" ? entry(chain) : entry);
     };
     const builder: Record<string, unknown> = {};
     for (const method of ["select", "insert", "update", "delete", "upsert", "eq", "in", "order", "limit", "single", "maybeSingle"]) {
-      builder[method] = () => {
+      builder[method] = (...callArgs: unknown[]) => {
         chain.push(method);
+        args.push(callArgs);
         return builder;
       };
     }
