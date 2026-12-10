@@ -45,6 +45,15 @@ export const proposeTimeInput = z.object({
 /** Cancelling a meeting posts only its id. */
 export const cancelMeetingInput = z.object({ meetingId: z.uuid("That link is not valid. Go back and try again.") });
 
+/**
+ * Text of the `?result=` banner on /requests and /agenda. Only keys the page defines count: a plain
+ * `notices[key]` would also answer for inherited names (`?result=__proto__` is an object, which
+ * React cannot render, so the page crashed; `?result=constructor` showed an empty banner).
+ */
+export function noticeFor(notices: Readonly<Record<string, string>>, key: unknown): string | undefined {
+  return typeof key === "string" && Object.hasOwn(notices, key) ? notices[key] : undefined;
+}
+
 /** Characters left in the message box (negative when over the limit). Counts like the database (code points). */
 export function messageCharsLeft(message: string): number {
   return REQUEST_MESSAGE_MAX - [...message.trim()].length;
