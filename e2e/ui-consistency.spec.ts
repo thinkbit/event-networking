@@ -104,6 +104,14 @@ for (const theme of ["light", "dark"] as const) {
       await page.getByRole("link", { name: /Sample / }).first().click();
       await page.waitForURL(/\/directory\/[0-9a-f-]{36}/);
       await checkPages(page, [["person", new URL(page.url()).pathname]], theme, info);
+
+      // Sample Attendee 01 has two accepted meetings in the seed: a conversation with one partner and a
+      // reschedule page for one meeting.
+      await checkPages(page, [["conversation", "/messages/c0000000-0000-4000-8000-000000000002"]], theme, info);
+      await page.goto("/agenda");
+      await page.getByRole("link", { name: /Propose a new time for the meeting/ }).first().click();
+      await page.waitForURL(/\/agenda\/[0-9a-f-]{36}\/reschedule/);
+      await checkPages(page, [["reschedule", new URL(page.url()).pathname]], theme, info);
     });
 
     test("attendee pages (invited, not joined yet)", async ({ page }, info) => {

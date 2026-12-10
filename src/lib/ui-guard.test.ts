@@ -131,8 +131,10 @@ describe("shared components replace one-off markup", () => {
   const notShared = (file: string, ...shared: string[]) => !shared.some((s) => rel(file) === s);
 
   it("builds no page title by hand: every page heading is PageHeader's", () => {
-    // /login is the one exception: a centred sign-in card outside the app shell, with the product name as its title.
-    const pages = walk(path.join(SRC, "app")).filter((f) => /\/page\.tsx$/.test(f) && !f.endsWith("login/page.tsx"));
+    // Two screens keep their own title on purpose: /login (a centred sign-in card outside the app shell, with the
+    // product name as its title) and a conversation (messages/[id]: the partner's avatar and a link to their profile).
+    const OWN_TITLE = ["login/page.tsx", "messages/[id]/page.tsx"];
+    const pages = walk(path.join(SRC, "app")).filter((f) => /\/page\.tsx$/.test(f) && !OWN_TITLE.some((own) => f.endsWith(own)));
     const bad = pages.filter((f) => /<h1\b/.test(stripComments(read(f))));
     expect(bad.map(rel)).toEqual([]);
   });

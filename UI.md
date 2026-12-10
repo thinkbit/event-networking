@@ -41,7 +41,7 @@ export default async function Page() {
 | Placeholder | A page whose module is not built yet. Replace it when you build the page. | `PlaceholderPage` |
 | Full-screen message | 403, 404, sign-in problems: outside the app shell. | `FullPageMessage` |
 
-`/login` is the one page with its own title: a centred card outside the shell.
+Two screens keep their own title on purpose (the guard lists them): `/login`, a centred card outside the shell, and a conversation (`/messages/[id]`), whose header is the partner's avatar and a link to their profile.
 
 ## 2. Lists
 

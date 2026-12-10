@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarClock, CalendarX2, CircleCheck } from "lucide-react";
+import { CalendarClock, CalendarX2 } from "lucide-react";
 
 import { AgendaList } from "@/components/agenda/agenda-list";
 import { EmptyState } from "@/components/empty-state";
 import { Page, PageHeader } from "@/components/page/page";
 import { Button } from "@/components/ui/button";
+import { Notice } from "@/components/ui/notice";
 import { getActiveAttendance, type Attendance } from "@/lib/attendee/attendance";
 import { groupAgendaByDay, splitAgenda } from "@/lib/domain/agenda";
 import { noticeFor } from "@/lib/domain/meeting-requests";
@@ -37,12 +38,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
         }
       />
 
-      {notice && (
-        <p role="status" className="flex items-center gap-2 rounded-md border border-brand/30 bg-accent px-3 py-2 text-sm">
-          <CircleCheck aria-hidden="true" className="size-4 shrink-0 text-brand" />
-          {notice}
-        </p>
-      )}
+      {notice && <Notice variant="success">{notice}</Notice>}
 
       {active ? (
         <Meetings active={active} />
