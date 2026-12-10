@@ -1367,6 +1367,13 @@ export type Database = {
       };
       /** Recipient only. Returns the meeting id. Errors NW001-NW006. */
       accept_meeting_request: { Args: { request_id: string }; Returns: string };
+      /**
+       * Sends a meeting request as the caller (NET-06-1). Message max 300 characters (trimmed, blank = null).
+       * Returns the request id. Errors NW003 (group rule, block, other event), NW005 (slot), NW006, 22023, 23505.
+       */
+      request_meeting: { Args: { p_to_attendee: string; p_slot: string; p_message?: string | null }; Returns: string };
+      /** Recipient declines a pending request (NET-06-1). Errors NW003, NW004 (already answered), NW005. */
+      decline_meeting_request: { Args: { p_request: string }; Returns: undefined };
       /** Slot ids where the attendee is busy (meeting or blocked availability). */
       attendee_busy_slots: { Args: { attendee: string }; Returns: string[] };
       /** Saves the scanned attendee as a contact. Returns the contact id. Errors NW003, NW005. */
@@ -1605,6 +1612,15 @@ export type Database = {
           source: "qr" | "meeting";
           saved_at: string;
         }[];
+      };
+      /**
+       * NET-04-3: the caller saves ('saved'), skips ('skipped') or unsaves ('unsaved') another attendee
+       * of the same event. A target in another event, unknown, not joined, blocked or hidden raises
+       * NW005 (same answer for all). Errors: NW003, NW005, 22023.
+       */
+      set_recommendation_action: {
+        Args: { p_event: string; p_other: string; p_action: "saved" | "skipped" | "unsaved" };
+        Returns: undefined;
       };
     };
     Enums: {
