@@ -187,3 +187,25 @@ describe("organizer roles", () => {
     });
   });
 });
+
+describe("crafted event input (NET-01-3)", () => {
+  it("rejects malformed and injected dates with a field message", () => {
+    for (const bad of ["2027-1-5", "2027-02-30", "27-01-01", "2027-01-01T00:00", "2027-01-01' or '1'='1", "tomorrow"]) {
+      const result = parseEventInput({ ...valid, startsOn: bad });
+      expect(result.ok, bad).toBe(false);
+      expect(!result.ok && result.errors.startsOn, bad).toBe("Start date must be a valid date.");
+    }
+  });
+
+  it("rejects a time zone that is not an IANA name, including SQL-looking text", () => {
+    for (const bad of ["Asia/Manila'; drop table events; --", "../../etc/passwd", "GMT+8"]) {
+      expect(parseEventInput({ ...valid, timeZone: bad }).ok, bad).toBe(false);
+    }
+  });
+
+  it("ignores extra fields and never trusts a status from the form", () => {
+    const result = parseEventInput({ ...valid, status: "open", org_id: "x" } as unknown as Parameters<typeof parseEventInput>[0]);
+    expect(result.ok && Object.keys(result.data).sort()).toEqual(["description", "endsOn", "name", "startsOn", "timeZone", "venue"]);
+  });
+});
+

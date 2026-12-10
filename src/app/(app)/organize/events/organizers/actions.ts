@@ -17,8 +17,9 @@ import { loadMyOrgs } from "@/lib/organizer/events";
 import { createClient } from "@/lib/supabase/server";
 import type { OrgRole } from "@/lib/supabase/types";
 
-export type OrganizerFormState = { ok?: boolean; errors?: OrganizerFieldErrors; error?: string };
-export type OrganizerRowState = { ok?: boolean; error?: string };
+/** `status: 403` marks a caller who may not do this; nothing was changed. */
+export type OrganizerFormState = { ok?: boolean; errors?: OrganizerFieldErrors; error?: string; status?: 403 };
+export type OrganizerRowState = { ok?: boolean; error?: string; status?: 403 };
 
 const idSchema = z.uuid();
 const PAGE = "/organize/events/organizers";
@@ -33,7 +34,7 @@ async function myRoleIn(orgId: string): Promise<OrgRole | null> {
 export async function addOrganizer(_prev: OrganizerFormState, formData: FormData): Promise<OrganizerFormState> {
   await requireOrganizer();
   const orgId = idSchema.safeParse(formData.get("orgId")?.toString());
-  if (!orgId.success) return { error: errorMessage({ code: "NW005" }) };
+  if (!orgId.success) return { error: errorMessage({ code: "NW005" }), status: 403 };
 
   const parsed = parseOrganizerInput({
     email: formData.get("email")?.toString(),
@@ -47,6 +48,7 @@ export async function addOrganizer(_prev: OrganizerFormState, formData: FormData
       errors: {
         role: parsed.data.role === "owner" ? "Only owners can add owners." : "Only owners and admins can add organizers.",
       },
+      status: 403,
     };
   }
 
@@ -93,18 +95,21 @@ export async function changeOrganizerRole(_prev: OrganizerRowState, formData: Fo
   if (!isOrgRole(role)) return { error: "Choose owner, admin or staff." };
 
   const target = await targetRow(formData);
-  if (!target) return { error: errorMessage({ code: "NW005" }) };
+  if (!target) return { error: errorMessage({ code: "NW005" }), status: 403 };
   const { row, actor, ownerCount, supabase } = target;
-  if (row.role === role) return { ok: true };
   if (!canAssignOrgRole(actor, row.role) || !canAssignOrgRole(actor, role)) {
-    return { error: row.role === "owner" || role === "owner" ? "Only owners can change owner roles." : errorMessage({ code: "NW003" }) };
+    return {
+      error: row.role === "owner" || role === "owner" ? "Only owners can change owner roles." : errorMessage({ code: "NW003" }),
+      status: 403,
+    };
   }
+  if (row.role === role) return { ok: true };
   const lastOwner = lastOwnerError(row.role, role, ownerCount);
   if (lastOwner) return { error: lastOwner };
 
   const { data, error } = await supabase.from("org_roles").update({ role }).eq("id", row.id).select("id");
   if (error) return { error: error.code === "23514" ? LAST_OWNER_MESSAGE : errorMessage(error) };
-  if (!data || data.length === 0) return { error: errorMessage({ code: "NW003" }) };
+  if (!data || data.length === 0) return { error: errorMessage({ code: "NW003" }), status: 403 };
 
   revalidatePath(PAGE);
   return { ok: true };
@@ -114,17 +119,17 @@ export async function changeOrganizerRole(_prev: OrganizerRowState, formData: Fo
 export async function removeOrganizer(_prev: OrganizerRowState, formData: FormData): Promise<OrganizerRowState> {
   await requireOrganizer();
   const target = await targetRow(formData);
-  if (!target) return { error: errorMessage({ code: "NW005" }) };
+  if (!target) return { error: errorMessage({ code: "NW005" }), status: 403 };
   const { row, actor, ownerCount, supabase } = target;
   if (!canAssignOrgRole(actor, row.role)) {
-    return { error: row.role === "owner" ? "Only owners can remove owners." : errorMessage({ code: "NW003" }) };
+    return { error: row.role === "owner" ? "Only owners can remove owners." : errorMessage({ code: "NW003" }), status: 403 };
   }
   const lastOwner = lastOwnerError(row.role, null, ownerCount);
   if (lastOwner) return { error: lastOwner };
 
   const { data, error } = await supabase.from("org_roles").delete().eq("id", row.id).select("id");
   if (error) return { error: error.code === "23514" ? LAST_OWNER_MESSAGE : errorMessage(error) };
-  if (!data || data.length === 0) return { error: errorMessage({ code: "NW003" }) };
+  if (!data || data.length === 0) return { error: errorMessage({ code: "NW003" }), status: 403 };
 
   revalidatePath(PAGE);
   return { ok: true };
