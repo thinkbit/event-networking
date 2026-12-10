@@ -12,15 +12,19 @@ import { Notice } from "@/components/ui/notice";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { canRequestMeeting } from "@/lib/attendee/directory";
 import { getActiveAttendance, type Attendance } from "@/lib/attendee/attendance";
-import { groupSlotsByDay, splitRequests } from "@/lib/domain/meeting-requests";
+import { filterByStatus, groupSlotsByDay, parseStatusFilter, REQUEST_STATUS_LABELS, splitRequests } from "@/lib/domain/meeting-requests";
+import { StatusFilter } from "@/components/requests/status-filter";
 import { loadFreeSlots, loadMyRequests, loadRecipient } from "@/lib/meetings/requests";
+import type { MeetingRequestStatus } from "@/lib/supabase/types";
 
 export const metadata: Metadata = { title: "Meeting requests" };
 
 const NOTICES: Record<string, string> = {
   sent: "Request sent. You will see the answer here.",
-  accepted: "Accepted. The meeting is booked and a table is assigned: see it under the request below.",
+  accepted: "Accepted. The meeting is booked and a table is assigned: see it under the request below and in My agenda.",
   declined: "Declined. The request is closed.",
+  cancelled: "Request cancelled.",
+  proposed: "New time proposed. The meeting only moves when the other person accepts.",
 };
 
 /**
@@ -34,6 +38,7 @@ export default async function RequestsPage({ searchParams }: PageProps<"/request
   const to = z.uuid().safeParse(typeof params.to === "string" ? params.to : "");
   const result = typeof params.result === "string" ? params.result : "";
   const notice = NOTICES[result];
+  const status = parseStatusFilter(params.status);
 
   return (
     <Page width="narrow">
@@ -51,7 +56,7 @@ export default async function RequestsPage({ searchParams }: PageProps<"/request
       {active ? (
         <>
           {to.success && to.data !== active.attendeeId && <NewRequest active={active} toId={to.data} />}
-          <Requests active={active} />
+          <Requests active={active} status={status} />
         </>
       ) : (
         <EmptyState
@@ -117,13 +122,19 @@ async function NewRequest({ active, toId }: { active: Attendance; toId: string }
   );
 }
 
-async function Requests({ active }: { active: Attendance }) {
+async function Requests({ active, status }: { active: Attendance; status: MeetingRequestStatus | null }) {
   const requests = await loadMyRequests(active.event.id, active.attendeeId);
-  const { inbox, sent, pendingInbox } = splitRequests(requests);
+  const all = splitRequests(requests);
+  const pendingInbox = all.pendingInbox;
+  const inbox = filterByStatus(all.inbox, status);
+  const sent = filterByStatus(all.sent, status);
+  const filterLabel = status ? REQUEST_STATUS_LABELS[status].toLowerCase() : null;
   const timeZone = active.event.timeZone;
 
   return (
     <>
+      {requests.length > 0 && <StatusFilter active={status} requests={requests} />}
+
       <section aria-labelledby="inbox-heading" className="space-y-3">
         <h2 id="inbox-heading" className="flex items-center gap-2 text-lg font-semibold">
           <Inbox aria-hidden="true" className="size-5 text-muted-foreground" />
@@ -132,7 +143,16 @@ async function Requests({ active }: { active: Attendance }) {
         </h2>
         {inbox.length === 0 ? (
           <p className="rounded-xl border border-dashed bg-card px-4 py-6 text-center text-sm text-muted-foreground">
-            No requests for you yet. Complete your profile so the right people find you.
+            {filterLabel ? (
+              <>
+                No {filterLabel} requests in your inbox.{" "}
+                <Link href="/requests" className="font-medium text-foreground underline underline-offset-4">
+                  Show all
+                </Link>
+              </>
+            ) : (
+              "No requests for you yet. Complete your profile so the right people find you."
+            )}
           </p>
         ) : (
           <RequestList label="Requests you received" requests={inbox} timeZone={timeZone} />
@@ -146,11 +166,22 @@ async function Requests({ active }: { active: Attendance }) {
         </h2>
         {sent.length === 0 ? (
           <p className="rounded-xl border border-dashed bg-card px-4 py-6 text-center text-sm text-muted-foreground">
-            You have not asked anyone yet.{" "}
-            <Link href="/directory" className="font-medium text-foreground underline underline-offset-4">
-              Browse people
-            </Link>{" "}
-            and choose Request meeting.
+            {filterLabel ? (
+              <>
+                No {filterLabel} requests that you sent.{" "}
+                <Link href="/requests" className="font-medium text-foreground underline underline-offset-4">
+                  Show all
+                </Link>
+              </>
+            ) : (
+              <>
+                You have not asked anyone yet.{" "}
+                <Link href="/directory" className="font-medium text-foreground underline underline-offset-4">
+                  Browse people
+                </Link>{" "}
+                and choose Request meeting.
+              </>
+            )}
           </p>
         ) : (
           <RequestList label="Requests you sent" requests={sent} timeZone={timeZone} />
