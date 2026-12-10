@@ -15,6 +15,10 @@
 #   4. one attendee accepts a "new time" proposal while the other cancels the meeting
 #   5. the same, with the cancel slowed down instead
 #      -> never a deadlock (40P01); the meeting ends cancelled and no slot stays booked
+#   6. (NET-06-3) two UNRELATED pairs accept at once and only one table is in use
+#      -> one meeting, one table, the loser answers NW002 and its request stays pending
+#   7. (NET-06-3) two unrelated pairs accept at once with several tables
+#      -> two meetings at two different tables, nobody twice in the slot
 set -euo pipefail
 
 TEST_DB="${TEST_DB:-networking_test}"
@@ -23,6 +27,7 @@ HOLD=1.5 # seconds session 1 stays inside its transaction while session 2 starts
 OUT="$(mktemp -d)"
 cleanup() {
   rm -rf "$OUT"
+  "${PSQL[@]}" -c "update networking.locations set active = true where event_id = 'e0000000-0000-4000-8000-000000000001'" >/dev/null 2>&1 || true
   "${PSQL[@]}" -c "drop trigger if exists nw_test_delay on networking.meetings; drop function if exists public.nw_test_delay();" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
@@ -190,3 +195,47 @@ for variant in accept-slow cancel-slow; do
   cleanup_slot "$SLOT"; cleanup_slot "$TARGET"
 done
 pass "accepting a new-time proposal while the meeting is cancelled (either one slowed down): no deadlock, the meeting ends cancelled and both slots are free"
+
+# ---------------------------------------------------------------------------------------------
+# 6 and 7. two unrelated pairs accept the same slot at the same moment
+# ---------------------------------------------------------------------------------------------
+TABLE1=91000000-0000-4000-8000-000000000001
+SLOT=$(slot_at '2026-12-10 11:45+08')
+cleanup_slot "$SLOT"
+
+# 6. one table in use: 01 -> 04 and 03 -> 02 are different people, so only the table is contended.
+sql "update networking.locations set active = false where event_id = '$EVENT' and id <> '$TABLE1'" >/dev/null
+R1=$(new_request "$A01" "$A04" "$SLOT")
+R2=$(new_request "$A03" "$A02" "$SLOT")
+accept "$U04" "$R1" "$HOLD" "$OUT/6a" &
+sleep 0.4
+accept "$U02" "$R2" 0 "$OUT/6b"
+wait
+RA=$(result "$OUT/6a"); RB=$(result "$OUT/6b")
+[ "$RA" = ok ] || fail "6: the first accept should succeed, got '$RA'"
+[ "$RB" = NW002 ] || fail "6: the second accept must answer NW002 (no free table), got '$RB'"
+[ "$(scheduled_in_slot "$SLOT")" = 1 ] || fail "6: one table must host exactly one meeting in the slot"
+[ "$(sql "select count(*) from networking.meetings where slot_id = '$SLOT' and location_id = '$TABLE1' and status = 'scheduled'")" = 1 ] \
+  || fail "6: the one meeting must be at the one table in use"
+[ "$(sql "select status from networking.meeting_requests where id = '$R2'")" = pending ] || fail "6: the request that lost the table stays pending"
+pass "two unrelated pairs accept for the only free table at once: exactly one meeting, the other gets NW002 and stays pending"
+cleanup_slot "$SLOT"
+
+# 7. several tables: both succeed, at different tables.
+sql "update networking.locations set active = true where event_id = '$EVENT'" >/dev/null
+R1=$(new_request "$A01" "$A04" "$SLOT")
+R2=$(new_request "$A03" "$A02" "$SLOT")
+accept "$U04" "$R1" "$HOLD" "$OUT/7a" &
+sleep 0.4
+accept "$U02" "$R2" 0 "$OUT/7b"
+wait
+RA=$(result "$OUT/7a"); RB=$(result "$OUT/7b")
+[ "$RA" = ok ] || fail "7: the first accept should succeed, got '$RA'"
+[ "$RB" = ok ] || fail "7: the second accept should succeed at another table, got '$RB'"
+[ "$(scheduled_in_slot "$SLOT")" = 2 ] || fail "7: both pairs must be booked"
+[ "$(sql "select count(distinct location_id) from networking.meetings where slot_id = '$SLOT' and status = 'scheduled'")" = 2 ] \
+  || fail "7: the two meetings must be at two different tables"
+[ "$(sql "select count(*) from (select attendee_id from networking.meeting_participants where slot_id = '$SLOT' and status = 'scheduled' group by attendee_id having count(*) > 1) d")" = 0 ] \
+  || fail "7: nobody may be in two meetings in the slot"
+pass "two unrelated pairs accept the same slot at once with several tables: two meetings at two different tables"
+cleanup_slot "$SLOT"
