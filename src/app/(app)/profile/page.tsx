@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarDays, CircleCheck } from "lucide-react";
+import { Ban, CalendarDays, CircleCheck } from "lucide-react";
 
 import { EmptyState } from "@/components/empty-state";
 import { ProfileTagsSection } from "@/components/interests/profile-tags-section";
@@ -152,6 +152,25 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
             </CardHeader>
             <CardContent>
               <VisibilityForm key={`${attendeeId}-${profile.visibility}`} attendeeId={attendeeId} initial={profile.visibility} />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">
+                <h2>Blocked people</h2>
+              </CardTitle>
+              <CardDescription>
+                People you blocked in {event.name} cannot be found by you, and cannot find you.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button asChild variant="outline">
+                <Link href="/profile/blocked">
+                  <Ban aria-hidden="true" />
+                  Manage blocked people
+                </Link>
+              </Button>
             </CardContent>
           </Card>
         </div>
