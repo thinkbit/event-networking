@@ -196,6 +196,7 @@ RPCs and triggers raise SQLSTATE codes; supabase-js puts them in `error.code`. M
 | `NW006` | Event not open |
 | `NW007` | Invite required (invite-only event, caller's email not invited) |
 | `NW008` | Slot layout conflicts with slots that already have bookings |
+| `NW012` | Too many join attempts: 10 failed joins in 15 minutes (NET-01-3, see `docs/modules/NET-01.md`) |
 
 Plain Postgres codes you will also see: `42501` (RLS/privilege or a guard trigger), `23505` (unique, e.g. a lost double-booking race), `23503` (composite FK, e.g. cross-event reference), `23P01` (overlapping slots), `23514` (check).
 

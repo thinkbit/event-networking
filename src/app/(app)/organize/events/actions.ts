@@ -24,9 +24,11 @@ export type EventFormState = {
   errors?: EventFieldErrors;
   /** Anything else (permissions, network). */
   error?: string;
+  /** 403 when the caller may not do this (not an owner/admin of the org, or the event is not theirs). */
+  status?: 403;
 };
 
-export type StatusFormState = { ok?: boolean; error?: string };
+export type StatusFormState = { ok?: boolean; error?: string; status?: 403 };
 
 const idSchema = z.uuid();
 const NOT_ALLOWED = "Only owners and admins can create or edit events.";
@@ -52,7 +54,7 @@ function eventWriteError(error: { code?: string | null; message?: string | null 
     if (message.includes("events_name_length")) return { errors: { name: "Event name is required." } };
     return { error: "Some details are not valid. Check the form and try again." };
   }
-  if (error.code === "42501") return { error: NOT_ALLOWED };
+  if (error.code === "42501") return { error: NOT_ALLOWED, status: 403 };
   return { error: errorMessage(error) };
 }
 
@@ -73,7 +75,7 @@ export async function createEvent(_prev: EventFormState, formData: FormData): Pr
   const orgs = await loadMyOrgs();
   const orgId = idSchema.safeParse(formData.get("orgId")?.toString());
   const org = orgId.success ? orgs.find((o) => o.orgId === orgId.data) : undefined;
-  if (!org || !canEditEvents(org.role)) return { error: NOT_ALLOWED };
+  if (!org || !canEditEvents(org.role)) return { error: NOT_ALLOWED, status: 403 };
 
   const parsed = readEventForm(formData);
   if (!parsed.ok) return { errors: parsed.errors };
@@ -104,8 +106,9 @@ export async function createEvent(_prev: EventFormState, formData: FormData): Pr
 export async function updateEvent(_prev: EventFormState, formData: FormData): Promise<EventFormState> {
   await requireOrganizer();
   const found = await loadOrganizerEvent(formData.get("eventId")?.toString() ?? "");
-  if (!found) return { error: errorMessage({ code: "NW005" }) };
-  if (!canEditEvents(found.role)) return { error: NOT_ALLOWED };
+  // Another org's event and an unknown id look the same (RLS hides it), so nothing leaks either way.
+  if (!found) return { error: errorMessage({ code: "NW005" }), status: 403 };
+  if (!canEditEvents(found.role)) return { error: NOT_ALLOWED, status: 403 };
 
   const parsed = readEventForm(formData);
   if (!parsed.ok) return { errors: parsed.errors };
@@ -117,7 +120,7 @@ export async function updateEvent(_prev: EventFormState, formData: FormData): Pr
     .eq("id", found.event.id)
     .select("id");
   if (error) return eventWriteError(error);
-  if (!data || data.length === 0) return { error: NOT_ALLOWED };
+  if (!data || data.length === 0) return { error: NOT_ALLOWED, status: 403 };
 
   revalidatePath("/organize/events");
   revalidatePath(`/organize/events/${found.event.id}`);
@@ -128,13 +131,15 @@ export async function updateEvent(_prev: EventFormState, formData: FormData): Pr
 export async function changeEventStatus(_prev: StatusFormState, formData: FormData): Promise<StatusFormState> {
   await requireOrganizer();
   const found = await loadOrganizerEvent(formData.get("eventId")?.toString() ?? "");
-  if (!found) return { error: errorMessage({ code: "NW005" }) };
-  if (!canEditEvents(found.role)) return { error: "Only owners and admins can change an event's status." };
+  if (!found) return { error: errorMessage({ code: "NW005" }), status: 403 };
+  if (!canEditEvents(found.role)) return { error: "Only owners and admins can change an event's status.", status: 403 };
 
   const to = formData.get("status")?.toString();
   const from = found.event.status;
   if (!isEventStatus(to) || !canTransitionEventStatus(from, to)) {
-    return { error: `A ${from} event cannot move to ${to ?? "that status"}. Events go from draft to open to closed.` };
+    // Only known status names are echoed back, never raw form input.
+    const target = isEventStatus(to) ? to : "that status";
+    return { error: `A ${from} event cannot move to ${target}. Events go from draft to open to closed.` };
   }
 
   const supabase = await createClient();

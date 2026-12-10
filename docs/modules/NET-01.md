@@ -60,3 +60,28 @@ Creating an organization from the UI, attendee invites / CSV import / join code 
 
 ### Tests
 - SQL: `supabase/tests/invites.test.sql` (24 checks: import adds only new emails as invited, in-file and existing duplicates skipped, one queued invite each, re-import adds nobody, invalid rows and foreign groups rejected with nothing written, staff can import but other orgs, attendees and anon cannot, regenerate by owner only, old code fails with NW005, an invited email joins with the new code, any other email gets NW007).
+
+## Stage 3: Test (NET-01-3)
+
+### Security fixes
+- **403 on every organizer action.** `createEvent`, `updateEvent`, `changeEventStatus`, `addOrganizer`, `changeOrganizerRole`, `removeOrganizer`, `importInvites` and `regenerateJoinCode` return `status: 403` with no write when the caller is not allowed (staff for owner/admin actions, or not an organizer of the event's org). Another org's event and an unknown id return the same answer, so the response does not reveal whether an event exists. Staff asking for a role "change" to the same role now get 403 too (before, they got `ok`).
+- **No echo of form input.** `changeEventStatus` no longer puts the submitted status into its error message; only known status names are shown.
+- **CSV rows are validated with zod** (`inviteRowSchema` in `src/lib/domain/invite-import.ts`): name and company length and control characters, email format. Blank and all-blank spreadsheet rows are skipped and the report keeps the real line numbers (a quoted cell with line breaks counts its lines). Limits are unchanged and checked on the server for both the uploaded file and the hidden `csv` field: 1 MB, 2000 rows.
+- **Formula cells are stored as text.** A name or company that starts with `=`, `+`, `-`, `@`, tab or carriage return gets a leading `'` (OWASP CSV injection), in the app (`csvSafeText`) and again in `import_invites` (`networking._csv_safe_text`). An email that starts like that is refused (row "invalid email" in the app, 23514 in the database).
+- **Join attempts are rate-limited per user.** After a failed `join_event` the app calls `record_join_failure()`; `join_event` raises **NW012** once the caller has 10 failures in the last 15 minutes. Unknown, draft, closed and uninvited codes all count and all get NW012 once blocked, so repeated wrong codes do not reveal whether an event exists. Unknown codes always answer NW005, whatever org the event is in.
+- **Errors never pass database text through.** `errorMessage()` maps known codes to fixed messages and everything else to "Something went wrong"; tests cover SQL text, constraint names and another org's event name.
+
+### Database (`20261210051600_net01_security.sql`)
+- Table `join_failures` (user_id, created_at; RLS on; the user reads only their own rows; no client can insert, update or delete: only `record_join_failure()` writes). Rows older than a day are cleared on each insert.
+- `record_join_failure()` (SECURITY DEFINER, signed-in users), `_join_failures_recent(uid)` and `_csv_safe_text(text)` (internal, not callable by clients).
+- `join_event` and `import_invites` are re-created with the limit and the formula guard.
+
+### Tests
+- Unit: `src/lib/domain/events.test.ts` (dates, crafted dates and time zones, status transitions), `src/lib/domain/invite-import.test.ts` (blank, malformed, duplicate and formula rows, 10,000-row and >1 MB files), `src/lib/domain/errors.test.ts` (NW012, no leaked database text).
+- Actions (vitest with a fake Supabase client, `src/test/fake-supabase.ts`): `organize/events/actions.test.ts`, `organize/events/organizers/actions.test.ts`, `organize/attendees/actions.test.ts`, `event-actions.test.ts`. Each asserts 403 and no write for staff and other orgs, and the rate-limit calls.
+- SQL: `supabase/tests/net01_security.test.sql` (47 checks): cross-org read, update and delete of events and attendees; staff vs status, roles and join code; attendee vs invite list; `join_event` NW006 (draft, closed), NW007 (uninvited), NW005 (unknown); the rate limit; formula cells.
+- End-to-end: `e2e/events-invites.spec.ts` signs in as organizer01@example.com, creates an event, opens it, imports a 3-row CSV and sees 3 invited attendees. Run it with `npm run test:e2e` on the local stack (Supabase + Mailpit), like `profile-directory.spec.ts`.
+
+### Notes
+- Removed attendees still count as duplicates on import (the unique index covers every status), so re-inviting a removed person needs their row restored, not a new import.
+- Known gaps tracked as issues: a client that calls the `join_event` RPC directly (not through the app) is not counted by the limit (#54), and `add_org_role` answers differently for emails with and without an account (#55).
