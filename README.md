@@ -276,6 +276,7 @@ Add a section to `rls_test.sql` for every new table or policy (`tests.login(uuid
 | File | Exports |
 |---|---|
 | `matching.ts` | `matchScore(a, b, rules, weights?)` → `{ score, reasons[] }` (shared interests, offer↔seek both ways, group-pair bonus; 0 when the group rules forbid both directions), `isGroupPairAllowed`, `canMeet`, `rankRecommendations`, `describeReason`, `DEFAULT_MATCH_WEIGHTS` |
+| `recommendations.ts` | `buildRecommendations(me, candidateRows, rules, tagName)` (top 20 with plain-words reasons), `recommendationParamsSchema`; see [docs/modules/NET-04.md](docs/modules/NET-04.md). `matching.ts` also exports `scoreMatch` (alias `matchScore`) |
 | `slots.ts` | `generateSlots(window)` (mirror of `generate_slots`), `overlaps`, `findConflicts`, `isBusy`, `zonedTimeToUtc(day, time, tz = "Asia/Manila")`, `localDay`, `formatLocalTime`, `formatSlotLabel` |
 | `profile.ts` | `profileCompleteness(profile)` → `{ percent, items, missing }` (8 equal items), `isProfileComplete` |
 | `errors.ts` | `NETWORKING_ERRORS`, `errorMessage(error)` |
