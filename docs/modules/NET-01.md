@@ -135,3 +135,10 @@ Rendered every page of the module at 375 px and 1440 px with a stub of the Supab
 - Unit `src/lib/domain/event-duplicate.test.ts`: copy name and length limit, date shift helpers, the window-day plan, form validation, the copied/left-out lists.
 - Action `src/app/(app)/organize/events/duplicate-actions.test.ts`: 403 with no call for staff and other orgs, validation before any call, the RPC arguments, the redirect, no database text.
 - End-to-end `e2e/events-duplicate.spec.ts`: axe (blank, errors, filled) on the duplicate screen, blank dates, the end date following the start, and the copy as a draft with a new code and nobody invited. Run with `npm run test:e2e` on the local stack.
+
+### Security pass (after merge)
+- `duplicate_event`: execute for signed-in users only (not `anon`/`public`), `search_path = ''`, role checked before anything is read or written; staff NW003, another org / attendee / unknown event NW005 (one answer). Crafted direct calls: an invalid slug or an over-long name is refused (23514), a null slug fails (23502); nothing is created.
+- `duplicateEvent`: 403 with no database call for anyone but owners/admins of the source org; zod on name and dates; the role is checked again in the database; database text is never shown. The copy stays in the source org (there is no org parameter).
+- The page: another org's event is "not found"; a failed load shows the generic error page with no error text; `/organize` is behind the organizer route guard.
+- **Fixed:** the copy's notice read `skipped` from the URL with `Number()`, so a crafted link (`?duplicated=1&skipped=Infinity`) showed "Infinity meeting windows…". `parseSkippedParam()` (`src/lib/domain/event-duplicate.ts`) shows only a whole number 0 to 999 written as digits, otherwise nothing (unit test in `event-duplicate.test.ts`).
+- Not changed (older than this stage, low risk): the database accepts an event name with a line break and dates from year 1 to 9999 from a direct write, as a direct `events` insert or update by an owner already does; the app's forms refuse both.

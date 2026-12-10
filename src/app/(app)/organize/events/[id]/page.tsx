@@ -9,6 +9,7 @@ import { JoinCodeCard } from "@/components/invites/join-code-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { parseSkippedParam } from "@/lib/domain/event-duplicate";
 import { EVENT_STATUS_LABEL, ORG_ROLE_LABEL, canEditEvents, timeZoneOptions } from "@/lib/domain/events";
 import { formatEventDateTime, formatEventDayRange } from "@/lib/format";
 import { loadOrganizerEvent } from "@/lib/organizer/events";
@@ -18,6 +19,7 @@ export const metadata: Metadata = { title: "Event" };
 export default async function OrganizerEventPage({ params, searchParams }: PageProps<"/organize/events/[id]">) {
   const { id } = await params;
   const { created, duplicated, skipped } = await searchParams;
+  const skippedWindows = parseSkippedParam(skipped);
   // Unknown ids and events of other organizations look the same: not found.
   const found = await loadOrganizerEvent(id);
   if (!found) notFound();
@@ -57,8 +59,8 @@ export default async function OrganizerEventPage({ params, searchParams }: PageP
           <p role="status" className="text-sm text-muted-foreground">
             Event duplicated as a draft with a new join code. Tags, groups, rules, locations and meeting windows were copied; nobody is
             invited yet.
-            {Number(skipped) > 0 &&
-              ` ${Number(skipped)} meeting ${Number(skipped) === 1 ? "window was" : "windows were"} outside the new dates and not copied.`}
+            {skippedWindows > 0 &&
+              ` ${skippedWindows} meeting ${skippedWindows === 1 ? "window was" : "windows were"} outside the new dates and not copied.`}
           </p>
         )}
         {canEdit && (
