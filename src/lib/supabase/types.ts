@@ -1498,6 +1498,25 @@ export type Database = {
       };
       /** NET-01-2: owners/admins replace the event's join code; returns the new code. Errors NW003, NW005. */
       regenerate_join_code: { Args: { event: string }; Returns: string };
+      /**
+       * NET-04-1: the people the caller may be recommended in an event (joined, not the caller, not hidden,
+       * not blocked, group pair allowed, something in common), with their tag ids per kind. Ordered by name,
+       * id; page with .range(). Ranked by the app (scoreMatch). Error NW003 when the caller has not joined.
+       */
+      recommendation_candidates: {
+        Args: { p_event: string };
+        Returns: {
+          attendee_id: string;
+          name: string;
+          company: string | null;
+          job_title: string | null;
+          photo_path: string | null;
+          group_id: string | null;
+          interest_ids: string[];
+          offer_ids: string[];
+          seek_ids: string[];
+        }[];
+      };
     };
     Enums: {
       [_ in never]: never;
