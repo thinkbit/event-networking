@@ -56,6 +56,15 @@ export function planWindowDays(
   return { kept, skipped };
 }
 
+/**
+ * The `skipped` count the duplicate action puts in the copy's URL. Only a small whole number is
+ * shown; anything else in a crafted link ("Infinity", "1e9", repeated params) shows nothing.
+ */
+export function parseSkippedParam(value: string | string[] | undefined): number {
+  if (typeof value !== "string" || !/^\d{1,3}$/.test(value)) return 0;
+  return Number(value);
+}
+
 // ------------------------------------------------------------------------------------------
 // Form input (validated again on the server)
 // ------------------------------------------------------------------------------------------
