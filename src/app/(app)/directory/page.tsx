@@ -2,7 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarDays, EyeOff, SearchX, Users } from "lucide-react";
 
-import { DirectoryFiltersForm } from "@/components/directory/directory-filters";
+import { DirectoryFilterSheet } from "@/components/directory/directory-filter-sheet";
+import {
+  CarriedFilters,
+  DirectoryFilterPanel,
+  DirectorySearchBar,
+  FilterFields,
+} from "@/components/directory/directory-filters";
 import { PersonCard } from "@/components/directory/person-card";
 import { EmptyState } from "@/components/empty-state";
 import { TagChips } from "@/components/interests/tag-chips";
@@ -11,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { getActiveAttendance, getPhotoUrls } from "@/lib/attendee/attendance";
 import { loadDirectory } from "@/lib/attendee/directory";
 import {
+  activeFilterCount,
   companyOptions,
   directoryQuery,
   filterDirectory,
@@ -85,79 +92,100 @@ export default async function DirectoryPage({ searchParams }: PageProps<"/direct
         </p>
       )}
 
-      <DirectoryFiltersForm filters={filters} companies={companies} groups={groups} tags={tags} active={isFiltered} />
+      <div className="lg:grid lg:grid-cols-[16rem_minmax(0,1fr)] lg:items-start lg:gap-8">
+        {/* 1440px: search and filters on the side. */}
+        <aside aria-label="Filters" className="hidden lg:sticky lg:top-6 lg:block">
+          <DirectoryFilterPanel filters={filters} companies={companies} groups={groups} tags={tags} active={isFiltered} />
+        </aside>
 
-      {entries.length === 0 ? (
-        <EmptyState
-          icon={Users}
-          title="No one to show yet"
-          description="Attendees appear here after they join the event and when their profile is visible to you."
-        />
-      ) : results.length === 0 ? (
-        <EmptyState
-          icon={SearchX}
-          title="No one matches your search"
-          description="Try a different spelling, or remove a filter."
-          action={
-            <Button asChild variant="outline">
-              <Link href="/directory">Clear filters</Link>
-            </Button>
-          }
-        />
-      ) : (
-        <section aria-label="Results" className="space-y-4">
-          <p role="status" className="text-sm text-muted-foreground">
-            {isFiltered
-              ? `${page.total} of ${entries.length} ${entries.length === 1 ? "person" : "people"} match`
-              : `${page.total} ${page.total === 1 ? "person" : "people"}`}
-          </p>
-          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {page.items.map((person) => (
-              <PersonCard
-                key={person.id}
-                id={person.id}
-                name={person.name}
-                jobTitle={person.jobTitle}
-                company={person.company}
-                groupName={person.groupId ? (groupNames.get(person.groupId) ?? null) : null}
-                photoUrl={person.photoPath ? (photoUrls.get(person.photoPath) ?? null) : null}
-                isSelf={person.id === attendeeId}
-                tags={
-                  person.tagsByKind ? (
-                    <TagChips selection={person.tagsByKind as TagSelection} tags={tagNames} emptyText={null} />
-                  ) : null
-                }
-              />
-            ))}
-          </ul>
+        <div className="min-w-0 space-y-6">
+          {/* 375px: search on top, the other filters in a sheet. */}
+          <div className="space-y-3 lg:hidden">
+            <DirectorySearchBar filters={filters} />
+            <DirectoryFilterSheet count={activeFilterCount(filters)} active={isFiltered}>
+              <CarriedFilters filters={filters} omit="filters" />
+              <FilterFields idPrefix="dir-sheet" filters={filters} companies={companies} groups={groups} tags={tags} />
+            </DirectoryFilterSheet>
+          </div>
 
-          {page.pageCount > 1 && (
-            <nav aria-label="Pages" className="flex items-center justify-between gap-3">
-              {page.page > 1 ? (
-                <Button asChild variant="outline">
-                  <Link href={pageHref(page.page - 1)} rel="prev">
-                    Previous
-                  </Link>
+          {entries.length === 0 ? (
+            <EmptyState
+              icon={Users}
+              title="No one to show yet"
+              description="People appear here once they have joined the event and made their profile visible. Check back soon, and complete your own profile so others can find you."
+              action={
+                <Button asChild>
+                  <Link href="/profile">Complete your profile</Link>
                 </Button>
-              ) : (
-                <span />
-              )}
-              <span className="text-sm text-muted-foreground">
-                Page {page.page} of {page.pageCount}
-              </span>
-              {page.page < page.pageCount ? (
+              }
+            />
+          ) : results.length === 0 ? (
+            <EmptyState
+              icon={SearchX}
+              title="No one matches these filters"
+              description="Try a different spelling or fewer filters, or start over."
+              action={
                 <Button asChild variant="outline">
-                  <Link href={pageHref(page.page + 1)} rel="next">
-                    Next
-                  </Link>
+                  <Link href="/directory">Clear filters</Link>
                 </Button>
-              ) : (
-                <span />
+              }
+            />
+          ) : (
+            <section aria-label="Results" className="space-y-4">
+              <p role="status" aria-live="polite" className="text-sm text-muted-foreground">
+                {isFiltered
+                  ? `${page.total} of ${entries.length} ${entries.length === 1 ? "person" : "people"} match`
+                  : `${page.total} ${page.total === 1 ? "person" : "people"}`}
+              </p>
+              <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 min-[1700px]:grid-cols-3">
+                {page.items.map((person) => (
+                  <PersonCard
+                    key={person.id}
+                    id={person.id}
+                    name={person.name}
+                    jobTitle={person.jobTitle}
+                    company={person.company}
+                    groupName={person.groupId ? (groupNames.get(person.groupId) ?? null) : null}
+                    photoUrl={person.photoPath ? (photoUrls.get(person.photoPath) ?? null) : null}
+                    isSelf={person.id === attendeeId}
+                    tags={
+                      person.tagsByKind ? (
+                        <TagChips selection={person.tagsByKind as TagSelection} tags={tagNames} emptyText={null} />
+                      ) : null
+                    }
+                  />
+                ))}
+              </ul>
+
+              {page.pageCount > 1 && (
+                <nav aria-label="Pages" className="flex items-center justify-between gap-3">
+                  {page.page > 1 ? (
+                    <Button asChild variant="outline">
+                      <Link href={pageHref(page.page - 1)} rel="prev">
+                        Previous
+                      </Link>
+                    </Button>
+                  ) : (
+                    <span />
+                  )}
+                  <span className="text-sm text-muted-foreground">
+                    Page {page.page} of {page.pageCount}
+                  </span>
+                  {page.page < page.pageCount ? (
+                    <Button asChild variant="outline">
+                      <Link href={pageHref(page.page + 1)} rel="next">
+                        Next
+                      </Link>
+                    </Button>
+                  ) : (
+                    <span />
+                  )}
+                </nav>
               )}
-            </nav>
+            </section>
           )}
-        </section>
-      )}
+        </div>
+      </div>
     </div>
   );
 }

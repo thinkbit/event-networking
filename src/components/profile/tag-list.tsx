@@ -5,7 +5,7 @@ export function TagList({ title, names }: { title: string; names: string[] }) {
   if (names.length === 0) return null;
   return (
     <div className="space-y-1.5">
-      <h3 className="text-sm font-medium">{title}</h3>
+      <h2 className="text-sm font-medium">{title}</h2>
       <ul className="flex flex-wrap gap-1.5">
         {names.map((name) => (
           <li key={name}>

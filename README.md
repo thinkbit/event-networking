@@ -221,12 +221,29 @@ Cancelling a meeting (status `cancelled`) frees both the slot and the location. 
 
 `supabase/seed.sql` holds **fake** data only (fixed ids listed at the top): 2 orgs (`Sample Events PH`, `Other Sample Org`), 4 organizer/admin accounts, event 1 "Sample Business Expo 2026" (open, join code `EXPO2026`, invite-only) with 4 groups + rules, 2 tag categories with 10 tags, 12 attendees (`attendeeNN@example.ph`; 10 joined, 2 invited; one `matches`-only, one `hidden`, one block), 2 meeting windows (17 slots incl. a break), 5 locations (one sponsor booth), 5 requests (2 accepted through the real RPC → 2 meetings), 3 messages, a contact, saved/skipped, a report and outbox rows; event 2 "Sample Tech Summit 2027" (draft, other org) with 2 invites.
 
-### Profiles and join (NET-02-1)
+### Profiles & directory (NET-02)
 
-- **Join:** `/` (My events) has a join-code form and `/join/<code>` is the invite link (a button confirms; opening the link never joins by itself). Both call `join_event()`; joining twice returns the same attendee. Joining sets the `nw_event` cookie to that event. Server actions: `src/app/(app)/event-actions.ts` (`joinEvent`, `switchEvent`).
-- **Profile:** `/profile` shows and edits the profile of the **current event** (display name, job title, company, bio up to 500 characters, up to 10 links) with a completeness meter. Switching events (`/` or the switcher on `/profile`) shows that event's profile. Server-side validation (zod) is in `src/lib/domain/profile-input.ts` (`parseProfileInput`, `checkPhoto`, `joinCodeSchema`); `profileCompleteness(profile, { includeTags: false })` scores the six fields this page edits (the two tag items come with NET-03).
-- **Photos:** private Storage bucket `profile-photos` (2 MB, PNG/JPEG/WebP, enforced by the bucket and by `checkPhoto`, which also sniffs the file header), path `<event_id>/<attendee_id>/<uuid>.<ext>`, shown with signed URLs. Policies on `storage.objects` use `can_write_profile_photo(name)` (only your own folder, joined attendee) and `can_read_profile_photo(name)` (organizers of the event, or an attendee who `can_see_attendee` the owner; platform admins and other events cannot). Migration `*_profile_photos_storage.sql`, tests in `supabase/tests/profile_photos.test.sql`.
-- Server Actions accept request bodies up to 3 MB (`next.config.ts`) so a 2 MB photo fits.
+Attendee profiles and a searchable people directory. Every screen works at 375 px (phones) and 1440 px, by keyboard, and passes axe (no critical or serious issues). Details per stage: [docs/modules/NET-02.md](docs/modules/NET-02.md).
+
+**Joining**
+- `/` (My events) has a join-code form, and `/join/<code>` is the invite link: a button confirms, opening the link never joins by itself. Both call `join_event()`; joining twice returns the same attendee. Joining sets the `nw_event` cookie to that event and opens the profile. Invite-only events (`join_mode = invite`) accept only people whose email is on the invite list.
+- Someone who has joined several events picks the current one on `/` or with the switcher on `/profile`; the profile, directory and every other page then show that event. Server actions: `src/app/(app)/event-actions.ts` (`joinEvent`, `switchEvent`).
+
+**Profile (`/profile`)**
+- Display name (required), job title, company, a bio of up to 500 characters (the counter shows how many are left) and up to 10 links. Only `http(s)` links are kept; scripts and markup in text show as plain text. Validation runs on the server with zod: `src/lib/domain/profile-input.ts` (`parseProfileInput`, `checkPhoto`, `joinCodeSchema`). After a failed save the focus moves to the first field with an error.
+- **Photo:** PNG, JPG or WebP up to 2 MB. Choosing a file shows a preview before anything is uploaded, the button shows "Uploading…" while it runs, and problems are explained in plain words (too large with the size, wrong type). The server checks the real file header (not the extension) and the size again. Without a photo, or if the image cannot be loaded, people see initials. Photos are stored in the private bucket `profile-photos` (`<event_id>/<attendee_id>/<uuid>.<ext>`, signed URLs); policies use `can_write_profile_photo` / `can_read_profile_photo` (`supabase/tests/profile_photos.test.sql`). Server Actions accept bodies up to 3 MB (`next.config.ts`).
+- **Completeness meter:** a percentage bar plus the names of what is still missing. It scores six equal items (name, job title, company, a bio of at least 20 characters, a photo, a link); the two tag items (interests, offer/seek) are not scored here: they are picked in the "Interests & intents" section further down the page. Logic: `profileCompleteness()` in `src/lib/domain/profile.ts`.
+
+**Directory (`/directory`) and profiles (`/directory/<id>`)**
+- Lists the people of the current event from the `attendee_directory` view (name, title, company, group, tags, photo; never an email or badge code). At 375 px it shows one card per row, a search box and a **Filters** button that opens a sheet; at 1440 px the search and filters sit in a column beside a grid of cards.
+- Search (name, company, title; every word must match, accents and case ignored) and the company, group, tag and "tag as" filters combine with AND, live in the URL (`?q=&company=&group=&tag=&kind=&page=`) and can be shared. "Clear filters" restores the list. When nothing matches, the page says "No one matches these filters" with a Clear filters button; an empty event says to check back and complete your own profile. Logic: `src/lib/domain/directory.ts`; reads: `src/lib/attendee/directory.ts`.
+- A profile page shows bio, links, group and tags, and a **Request meeting** button when `can_request_meeting()` allows it (group rules, blocks, event open). An id from another event, a hidden attendee or an unknown id is a plain 404.
+
+**Visibility**
+- On `/profile` ("Who can see my profile"): `everyone`, `matches` (only people the rules say you match with) or `hidden`. It is applied by the database (`can_see_attendee`), so the directory, tags, photos and profile pages all follow it. Organizers always see everyone, and people who already share a meeting request or meeting with you still see you. People who were removed from the event leave the directory.
+- Event A never sees event B: every query goes through `attendee_directory` or an RLS policy; the `attendees` table is read only for your own row (`src/lib/attendee/data-access.test.ts` enforces this).
+
+**Tests:** unit tests in `src/lib/domain` and `src/components`, SQL tests `supabase/tests/{profiles,profile_photos,directory,profiles_security}.test.sql`, and Playwright tests in `e2e/` (`npm run test:e2e`, needs the local stack; the axe spec needs `AXE_CORE_PATH`, see `docs/modules/NET-02.md`).
 
 ### Slots & locations (NET-05)
 

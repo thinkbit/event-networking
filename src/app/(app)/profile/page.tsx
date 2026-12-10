@@ -79,8 +79,8 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
         </p>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[2fr_3fr]">
-        <div className="space-y-6">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <div className="min-w-0 space-y-6">
           <Card>
             <CardHeader>
               <CardTitle className="text-lg">
@@ -107,7 +107,7 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
           </Card>
         </div>
 
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <Card>
             <CardHeader>
               <CardTitle className="text-lg">
@@ -137,7 +137,7 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <PhotoForm key={attendeeId} attendeeId={attendeeId} hasPhoto={profile.photoPath !== null} />
+              <PhotoForm key={attendeeId} attendeeId={attendeeId} name={profile.name} currentPhotoUrl={photoUrl} />
             </CardContent>
           </Card>
 
