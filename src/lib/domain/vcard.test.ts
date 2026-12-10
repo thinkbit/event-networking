@@ -80,8 +80,20 @@ describe("buildVCard", () => {
 
   it("escapes commas, semicolons and backslashes in text values", () => {
     const out = buildVCard({ name: "Sample, Attendee; 05", company: "A\\B, C; D" });
-    expect(out).toContain("FN:Sample\\, Attendee\; 05");
-    expect(out).toContain("ORG:A\\\\B\\, C\; D");
+    expect(out).toContain("FN:Sample\\, Attendee\\; 05");
+    expect(out).toContain("ORG:A\\\\B\\, C\\; D");
+  });
+
+  it("keeps the structured fields intact when a value contains a semicolon", () => {
+    const out = buildVCard({ name: "Acme; Inc Sample", company: "Acme; Inc", jobTitle: "Head; Sales" });
+    const unescapedSplit = (line: string) => line.split(/(?<!\\);/);
+    const lines = out.split("\r\n");
+    const n = lines.find((l) => l.startsWith("N:")) ?? "";
+    const org = lines.find((l) => l.startsWith("ORG:")) ?? "";
+    expect(unescapedSplit(n.slice(2))).toHaveLength(5); // family;given;additional;prefix;suffix
+    expect(unescapedSplit(org.slice(4))).toHaveLength(1); // one component: the semicolon is escaped
+    expect(org).toBe("ORG:Acme\\; Inc");
+    expect(lines).toContain("TITLE:Head\\; Sales");
   });
 
   it("does not include a private note or anything but the listed fields", () => {
@@ -92,7 +104,7 @@ describe("buildVCard", () => {
 
 describe("escapeVCardText", () => {
   it("escapes the special characters and line breaks", () => {
-    expect(escapeVCardText("a,b;c\\d\ne\r\nf")).toBe("a\\,b\;c\\\\d\\ne\\nf");
+    expect(escapeVCardText("a,b;c\\d\ne\r\nf")).toBe("a\\,b\\;c\\\\d\\ne\\nf");
   });
 });
 
