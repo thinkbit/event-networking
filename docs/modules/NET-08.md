@@ -68,7 +68,7 @@ Staff run the event day (view meetings, mark held / no-show) but cannot export: 
 The Data API returns at most `max_rows` (1,000, `supabase/config.jsonc`) rows per call, so the NET-08-2 exports, which asked for every row in one call, would have been **cut off at 1,000 rows without any error** (checked against the local stack: one REST call on a 5,012-attendee event returns 1,000 rows).
 - `export_attendees / export_meetings / export_feedback (event, p_limit default 1000, p_offset default 0)`: a page of at most 1,000 rows in a total order (ends with the row id, so pages never overlap or skip). The audit row is written by the page at offset 0 only, with the total row count: **one export = one audit row**. A refused call (any page) writes nothing.
 - The route reads page after page (`offset += rows received`, until an empty page, so it also works if the API is set to return fewer rows) and **streams** the CSV: the header and first page are ready before the response starts, so a refused export is a clean status code; a page that fails later errors the stream, so the browser shows a failed download instead of a file that looks complete but is cut short.
-- Measured: 5,012 attendees (5,000 added to the seed event) export in 6 calls in about 25 ms in the database and 1.3 s through the running app including sign-in; 2,002 meetings and 1,002 feedback rows in under 0.3 s.
+- Measured: 5,012 attendees (5,000 added to the seed event) export in 6 calls in about 25 ms in the database and 1.3 s through the running app (signed in, real PostgREST); 2,002 meetings and 1,002 feedback rows in under 0.3 s.
 
 ### Fixes in this stage (each has a test that fails without it)
 | Bug | Fix | Test |
