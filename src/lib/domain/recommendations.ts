@@ -29,12 +29,12 @@ export type RecommendationParams = z.infer<typeof recommendationParamsSchema>;
 /**
  * Input of the skip / save / unsave server actions (NET-04-2). `save` and `skip` store a row in
  * networking.recommendation_actions (one per attendee and person: the latest choice wins); `unsave`
- * deletes the caller's save. Validated on the server; the database re-checks who may be acted on.
+ * deletes the caller's save and `unskip` (the Undo of a skip) deletes the caller's skip. Validated on the server; the database re-checks who may be acted on.
  */
 export const recommendationActionSchema = z.object({
   eventId: z.uuid(),
   otherId: z.uuid(),
-  action: z.enum(["save", "skip", "unsave"]),
+  action: z.enum(["save", "skip", "unsave", "unskip"]),
 });
 
 export type RecommendationActionInput = z.infer<typeof recommendationActionSchema>;
@@ -42,6 +42,20 @@ export type RecommendationActionInput = z.infer<typeof recommendationActionSchem
 /** Value stored in recommendation_actions.action for a server action. */
 export function storedAction(action: "save" | "skip"): "saved" | "skipped" {
   return action === "save" ? "saved" : "skipped";
+}
+
+/** Value of p_action of networking.set_recommendation_action() for a server action. */
+export function rpcAction(action: RecommendationActionInput["action"]): "saved" | "skipped" | "unsaved" | "unskipped" {
+  switch (action) {
+    case "save":
+      return "saved";
+    case "skip":
+      return "skipped";
+    case "unsave":
+      return "unsaved";
+    case "unskip":
+      return "unskipped";
+  }
 }
 
 /** What to add to get matches: shown when an attendee has picked no tags. */
