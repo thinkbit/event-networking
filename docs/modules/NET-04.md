@@ -34,7 +34,7 @@ The app then ranks the rows with `buildRecommendations()` (`src/lib/domain/recom
 - SQL: `supabase/tests/recommendations.test.sql` (22 checks: exact result sets, self, group rules, hidden incl. with a shared request, matches-only, blocks both ways, invited attendees, no tags, no private columns, NW003 for non-attendees / other events, anon denied).
 
 ### Not in this stage
-Save and skip (stage 2), organizer weights and pinned recommendations (`/organize/matchmaking` stays a placeholder).
+Save and skip (stage 2), organizer weights and pinned recommendations (stage 5; `/organize/matchmaking` was a placeholder until then).
 
 ## Stage 2: Complete
 
@@ -117,3 +117,46 @@ Migration `20261210151640_unskip_recommendation.sql` replaces `networking.set_re
 | `supabase/tests/recommendation_undo.test.sql` (19 checks) | skip then undo brings the person back; `unskipped` leaves a save, `unsaved` leaves a skip; another attendee's skip is never touched; undo works for a person who is now hidden; NW005, NW003, 22023, anon denied; privileges and `search_path` unchanged |
 | `e2e/recommendations-polish.spec.ts` | axe on every page and viewport; 375 px: single column, no sideways scroll, buttons at least 44 px; Skip then Undo; Undo disappears after about 5 seconds; keyboard focus after Save; skeleton while loading |
 
+## Stage 5: Stretch (organizer controls)
+
+**Screens:** `/organize/matchmaking` (weights and pins) and `/organize/matchmaking/preview` (one attendee's recommendations). Both are for organizers (`requireOrganizer()`); the settings page shows its controls only to **owners and admins**, the preview works for **any organizer role**.
+
+### Weights
+- Table `networking.matchmaking_settings` (migration `20261210174041_matchmaking_controls.sql`): one optional row per event, `weight_shared_interest` (default 2), `weight_offer_meets_seek` (4), `weight_group_pair` (1), each `smallint` with `check (between 0 and 5)`, plus `updated_at` and `updated_by` stamped by a trigger (never taken from the client). **No row = the defaults.**
+- One weight step is `POINTS_PER_WEIGHT = 5` points (`src/lib/domain/matchmaking-settings.ts`): the defaults give 10 / 20 / 5, the numbers of stage 1, so nothing changes for an event that never sets weights. `weightsToPoints()` turns the 0-5 values into the `MatchWeights` that `scoreMatch()` already accepted.
+- Used everywhere a person is ranked: Recommended for you, the Saved list and the preview. `loadContext()` (`src/lib/attendee/recommendations.ts`) reads the row under RLS (attendees of the event may read it) and every ranking passes the weights on.
+- **Weight 0 switches a factor off.** `scoreMatch()` now adds the group-pair bonus only when something that still counts matched (`score > 0`) and the group-pair weight is above 0, so a pair that only matched through a factor set to 0 scores 0 and is not recommended. With the default weights `score > 0` is the same as "has a reason", so nothing changes for them. `networking._is_match` (used for "visible to matches") does not know about weights: the database may offer a candidate that the app then ranks 0 and drops, never the other way round.
+- Validation (`matchmakingWeightsInput`): a number or plain digits, whole, 0 to 5. `z.coerce` would turn `null`, `""` and `[]` into 0 (a factor silently switched off), so the schema only coerces numeric text.
+- Owners and admins write (insert/update/delete policies check `has_org_role(<event's org>, ['owner','admin'])`); staff, attendees, other organizations and platform admins cannot, and anon has no access.
+
+### Pins ("Featured")
+- Table `networking.matchmaking_pins`: `(event_id, attendee_id, to_group_id)` unique, composite foreign keys to `attendees (event_id, id)` and `attendee_groups (event_id, id)` (a person or group of another event is refused, `23503`), deleted with the person or the group. Insert and delete for owners and admins; **no update** (add or remove). Organizers and platform admins read; **attendees cannot read the table**, they only get the result from `featured_people()`.
+- `networking.featured_people(p_event)` (attendees): the people pinned to the caller's group who are joined, not the caller, not `hidden`, not blocked either way, visible to the caller (`_attendee_visible_to`), in a group pair that may meet in at least one direction, and not already saved or skipped by the caller. They do **not** need to match. Errors: NW003 for a caller who has not joined the event.
+- `buildRecommendationsWithFeatured()` puts them first (best score, then name) with `featured: true`, de-duplicates them against the ranked matches and keeps the total at the top 20. The card shows a **Featured** badge (text plus a star icon) and, when there is no reason, "Suggested by the event organizers."
+
+### Preview
+- `networking.preview_recommendation_candidates(p_event, p_attendee)` and `networking.preview_featured_people(p_event, p_attendee)`: **any organizer of the event** (`can_manage_event`), else NW003; the attendee must be a joined attendee of the event, else NW005.
+- Both call the same internal functions as the attendee's own lists (`_recommendation_candidates_for` and `_featured_people_for`, not executable by clients) with `personal = false`: **blocks, saves and skips are not applied**. They are private to the attendee (a block must stay invisible to the blocked person, and organizers cannot read `recommendation_actions`), and leaving them out is the only way a preview cannot reveal them by omission. Hidden attendees are still never recommended.
+- `recommendation_candidates()` keeps its signature and rows; it is now a thin wrapper over the internal function with `personal = true`.
+- The page lists up to 20 attendees matching a name search (`attendee_directory`, never `attendees`: no email or badge code), then shows the ranked list with rank, score, reasons and Featured. Photos are not loaded in the preview.
+
+### Tests added
+| Where | What |
+|---|---|
+| `src/lib/domain/matchmaking-settings.test.ts` | defaults equal the stage 1 points; weights to points; damaged rows fall back to defaults; 0-5 whole numbers (edges, text, `null`, `""`, NaN, fractions); pin, unpin and preview inputs |
+| `src/lib/domain/recommendations-featured.test.ts` | **weighting:** a higher weight reorders, weight 0 drops a factor (and the group bonus never rescues it), group weight 0 removes the bonus and its reason, Saved list uses the weights. **Pinning:** featured first, flagged, shown without a match, listed once, ordered, within the top 20 and a smaller limit, nobody pinned = unchanged |
+| `src/lib/attendee/recommendations-featured.test.ts` | the attendee loader reads the event's weights and the pins (and never sends an attendee id) |
+| `src/lib/organizer/matchmaking.test.ts` | the preview loader (preview functions with the attendee id, weights, pins first, bad ids, fixed errors), owner/admin vs staff, directory reads without email, LIKE escaping |
+| `src/app/(app)/organize/matchmaking/actions.test.ts` | session first, bad input never queries, staff answered "only owners and admins", duplicate and foreign-key pins, unpin deleting nothing, no database text |
+| `src/app/(app)/organize/matchmaking/pages.test.tsx` | owner sees the controls; staff sees values and pins but no controls and still has the preview; preview for any organizer; empty and error states; no echo of the search term |
+| `src/components/matchmaking/matchmaking.test.tsx` | Featured label, labelled fields with hints, staff markup |
+| `supabase/tests/matchmaking_controls.test.sql` (72 checks) | RLS of both tables for owner, admin, staff, attendee, other organization, platform admin and anon; limits (0-5, no update of a pin, foreign keys); `featured_people()` (group, joined, hidden, blocked, saved, group rules, tag ids); preview functions (staff yes, attendee/other org/platform admin NW003, NW005, ignores blocks, saves and skips); the refactored `recommendation_candidates()` is unchanged; privileges and `search_path` |
+| `e2e/matchmaking-controls.spec.ts` | Playwright at 375 px and 1440 px: weights saved and refused, pin and remove, preview with Featured, the attendee sees Featured, staff cannot edit, attendees are turned away, axe on both screens, keyboard order (needs the local stack) |
+
+### Known limits
+- The "Person to feature" list shows the first 500 attendees by name (the page says when it is cut); a name search for pins would remove the limit.
+- Pins and weights are not written to the audit log.
+
+
+### UI conventions
+The screens follow `UI.md` (merged from NET-UI while this stage was open): `Page` / `PageHeader` (the preview has the breadcrumb Matchmaking › Preview recommendations), `Section`, `Field`, `NativeSelect`, `SubmitButton` / `FormMessage` (weights and pin forms answer inline; removing a pin answers with a toast), `ItemList`, `ErrorBlock`, `RouteError` and `PageSkeleton`. Action words come from `ACTIONS` ("Remove", "Search"); "Restore defaults" puts 2 / 4 / 1 back. The preview page is also in `e2e/ui-consistency.spec.ts`.

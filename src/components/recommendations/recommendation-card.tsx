@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { Handshake } from "lucide-react";
+import { Handshake, Star } from "lucide-react";
 
 import { PersonCard } from "@/components/directory/person-card";
 import { ReasonList } from "@/components/recommendations/reason-list";
 import { RecommendationActions } from "@/components/recommendations/recommendation-actions";
 import { TOUCH_TARGET } from "@/components/recommendations/styles";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { RecommendedPerson } from "@/lib/domain/recommendations";
 
@@ -33,7 +34,13 @@ export function RecommendationCard({ person, eventId, mode, groupName, photoUrl,
       isSelf={false}
       tags={
         <div className="space-y-3">
-          <ReasonList name={person.name} reasons={person.reasons} />
+          {person.featured && (
+            <Badge variant="secondary">
+              <Star aria-hidden="true" />
+              Featured
+            </Badge>
+          )}
+          <ReasonList name={person.name} reasons={person.reasons} featured={person.featured} />
           {/* z-10 keeps the buttons above the card's click-through profile link. */}
           <div className="relative z-10 flex flex-wrap items-center gap-2">
             {mode === "saved" &&

@@ -56,6 +56,7 @@ const ORGANIZER: [string, string][] = [
   ["meetings", `/organize/meetings?event=${EVENT}`],
   ["reports", `/organize/reports?event=${EVENT}`],
   ["matchmaking", "/organize/matchmaking"],
+  ["matchmaking preview", `/organize/matchmaking/preview?event=${EVENT}`],
 ];
 
 const ADMIN: [string, string][] = [["admin", "/admin"]];

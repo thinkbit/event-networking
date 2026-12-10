@@ -811,6 +811,78 @@ export type Database = {
           },
         ];
       };
+      /** NET-04-5: weight (0-5) of each match factor for one event. No row = defaults 2, 4, 1. Owners/admins write. */
+      matchmaking_settings: {
+        Row: {
+          event_id: string;
+          weight_shared_interest: number;
+          weight_offer_meets_seek: number;
+          weight_group_pair: number;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        Insert: {
+          event_id: string;
+          weight_shared_interest?: number;
+          weight_offer_meets_seek?: number;
+          weight_group_pair?: number;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          event_id?: string;
+          weight_shared_interest?: number;
+          weight_offer_meets_seek?: number;
+          weight_group_pair?: number;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "matchmaking_settings_event_id_fkey";
+            columns: ["event_id"];
+            isOneToOne: true;
+            referencedRelation: "events";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      /** NET-04-5: attendee_id is featured to everyone in to_group_id. Organizers read; owners/admins insert and delete. */
+      matchmaking_pins: {
+        Row: {
+          id: string;
+          event_id: string;
+          attendee_id: string;
+          to_group_id: string;
+          created_by: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          event_id: string;
+          attendee_id: string;
+          to_group_id: string;
+          created_by?: string | null;
+          created_at?: string;
+        };
+        Update: Record<string, never>;
+        Relationships: [
+          {
+            foreignKeyName: "matchmaking_pins_attendee_fkey";
+            columns: ["event_id", "attendee_id"];
+            isOneToOne: false;
+            referencedRelation: "attendees";
+            referencedColumns: ["event_id", "id"];
+          },
+          {
+            foreignKeyName: "matchmaking_pins_group_fkey";
+            columns: ["event_id", "to_group_id"];
+            isOneToOne: false;
+            referencedRelation: "attendee_groups";
+            referencedColumns: ["event_id", "id"];
+          },
+        ];
+      };
       meeting_windows: {
         Row: {
           id: string;
@@ -1614,6 +1686,58 @@ export type Database = {
        */
       recommendation_candidates: {
         Args: { p_event: string };
+        Returns: {
+          attendee_id: string;
+          name: string;
+          company: string | null;
+          job_title: string | null;
+          photo_path: string | null;
+          group_id: string | null;
+          interest_ids: string[];
+          offer_ids: string[];
+          seek_ids: string[];
+        }[];
+      };
+      /**
+       * NET-04-5: the people the organizers pinned to the caller's group who may be shown to the caller
+       * (joined, not hidden, not blocked, visible, group pair allowed, not saved or skipped). They need not match.
+       * Error NW003 when the caller has not joined.
+       */
+      featured_people: {
+        Args: { p_event: string };
+        Returns: {
+          attendee_id: string;
+          name: string;
+          company: string | null;
+          job_title: string | null;
+          photo_path: string | null;
+          group_id: string | null;
+          interest_ids: string[];
+          offer_ids: string[];
+          seek_ids: string[];
+        }[];
+      };
+      /**
+       * NET-04-5 (organizers, any role): what recommendation_candidates() would offer p_attendee, without their
+       * private blocks, saves and skips. Errors NW003 (not an organizer of the event), NW005 (not a joined attendee).
+       */
+      preview_recommendation_candidates: {
+        Args: { p_event: string; p_attendee: string };
+        Returns: {
+          attendee_id: string;
+          name: string;
+          company: string | null;
+          job_title: string | null;
+          photo_path: string | null;
+          group_id: string | null;
+          interest_ids: string[];
+          offer_ids: string[];
+          seek_ids: string[];
+        }[];
+      };
+      /** NET-04-5 (organizers, any role): the pinned people featured_people() would show p_attendee. Errors NW003, NW005. */
+      preview_featured_people: {
+        Args: { p_event: string; p_attendee: string };
         Returns: {
           attendee_id: string;
           name: string;
