@@ -1419,9 +1419,9 @@ export type Database = {
       };
       /** Marks a meeting held or no_show (any org role) and logs it. Returns the status. Errors NW003, NW004, 22023. */
       mark_meeting_outcome: { Args: { p_meeting: string; p_status: string }; Returns: string };
-      /** CSV rows, owner/admin only; writes an audit_log row export.attendees. Errors NW003. */
+      /** CSV rows, owner/admin only; writes an audit_log row export.attendees. Errors NW003. One page (p_limit clamped to 1-1000, default 1000; p_offset default 0); only the page at offset 0 writes the audit row. */
       export_attendees: {
-        Args: { p_event: string };
+        Args: { p_event: string; p_limit?: number; p_offset?: number };
         Returns: {
           name: string;
           email: string;
@@ -1434,9 +1434,9 @@ export type Database = {
           time_zone: string;
         }[];
       };
-      /** CSV rows, owner/admin only; writes an audit_log row export.meetings. Errors NW003. */
+      /** CSV rows, owner/admin only; writes an audit_log row export.meetings. Errors NW003. One page (p_limit clamped to 1-1000, default 1000; p_offset default 0); only the page at offset 0 writes the audit row. */
       export_meetings: {
-        Args: { p_event: string };
+        Args: { p_event: string; p_limit?: number; p_offset?: number };
         Returns: {
           meeting_id: string;
           day: string;
@@ -1457,9 +1457,9 @@ export type Database = {
           booked_at: string;
         }[];
       };
-      /** CSV rows (no messages, no contact notes), owner/admin only; writes export.feedback. Errors NW003. */
+      /** CSV rows (no messages, no contact notes), owner/admin only; writes export.feedback. Errors NW003. One page (p_limit clamped to 1-1000, default 1000; p_offset default 0); only the page at offset 0 writes the audit row. */
       export_feedback: {
-        Args: { p_event: string };
+        Args: { p_event: string; p_limit?: number; p_offset?: number };
         Returns: {
           meeting_id: string;
           day: string;
