@@ -1,18 +1,11 @@
-import { Skeleton } from "@/components/ui/skeleton";
+import { Page } from "@/components/page/page";
+import { PageSkeleton } from "@/components/page-skeleton";
 
-/** Shown while the agenda loads. */
+/** Shown while the agenda (or the "propose a new time" page) loads: same width and header shape. */
 export default function AgendaLoading() {
   return (
-    <div className="mx-auto max-w-3xl space-y-6" role="status" aria-label="Loading your agenda">
-      <div className="space-y-2">
-        <Skeleton className="h-8 w-40" />
-        <Skeleton className="h-4 w-72" />
-      </div>
-      <Skeleton className="h-6 w-32" />
-      {Array.from({ length: 3 }, (_, i) => (
-        <Skeleton key={i} className="h-28 w-full rounded-xl" />
-      ))}
-      <span className="sr-only">Loading…</span>
-    </div>
+    <Page width="narrow">
+      <PageSkeleton label="Loading your agenda" />
+    </Page>
   );
 }

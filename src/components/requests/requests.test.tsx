@@ -32,7 +32,7 @@ describe("RequestList", () => {
   it("shows a pending request you received with Accept and Decline, named for the sender", () => {
     const html = renderToStaticMarkup(<RequestList label="Requests you received" requests={[request()]} timeZone="Asia/Manila" />);
     expect(html).toContain("Sample Attendee 01");
-    expect(html).toContain("Thu 10 Dec, 09:00–09:15");
+    expect(html).toContain("Thu 10 Dec, 9:00–9:15 AM");
     expect(html).toContain("Pending");
     expect(html).toContain('aria-label="Accept the request from Sample Attendee 01"');
     expect(html).toContain('aria-label="Decline the request from Sample Attendee 01"');
@@ -81,8 +81,8 @@ describe("RequestForm", () => {
     const html = renderToStaticMarkup(<RequestForm toAttendeeId="c0000000-0000-4000-8000-000000000004" toName="Sample Attendee 04" days={days} />);
     expect(html).toContain("Thu 10 Dec");
     expect(html).toContain("Fri 11 Dec");
-    expect(html).toContain("09:00–09:15");
-    expect(html).toContain("13:00–13:15");
+    expect(html).toContain("9:00–9:15 AM");
+    expect(html).toContain("1:00–1:15 PM");
     expect(html.match(/type="radio"/g)).toHaveLength(2);
     expect(html).toContain('name="slotId"');
   });
@@ -93,20 +93,21 @@ describe("RequestForm", () => {
     expect(html).toContain("300 of 300 characters left");
     expect(html).toContain('name="toAttendeeId"');
     expect(html).not.toContain('name="fromAttendeeId"');
-    expect(html).toContain("Send request to Sample Attendee 04");
+    expect(html).toContain('aria-label="Send request to Sample Attendee 04"');
+    expect(html).toContain(">Send request</button>");
   });
 });
 
 describe("RequestList (complete)", () => {
   it("lets the sender cancel a pending request, and nobody else", () => {
     const sent = renderToStaticMarkup(<RequestList label="x" requests={[request({ direction: "sent" })]} timeZone="Asia/Manila" />);
-    expect(sent).toContain('aria-label="Cancel the request to Sample Attendee 01"');
+    expect(sent).toContain('aria-label="Cancel request to Sample Attendee 01"');
     const received = renderToStaticMarkup(<RequestList label="x" requests={[request()]} timeZone="Asia/Manila" />);
-    expect(received).not.toContain("Cancel the request");
+    expect(received).not.toContain("Cancel request to");
     const answered = renderToStaticMarkup(
       <RequestList label="x" requests={[request({ direction: "sent", status: "declined" })]} timeZone="Asia/Manila" />,
     );
-    expect(answered).not.toContain("Cancel the request");
+    expect(answered).not.toContain("Cancel request to");
   });
 
   it("marks a new-time proposal and says where the meeting is now", () => {
@@ -126,8 +127,8 @@ describe("RequestList (complete)", () => {
       />,
     );
     expect(html).toContain("New time");
-    expect(html).toContain("Thu 10 Dec, 11:30–11:45");
-    expect(html).toContain("Asks to move your meeting from Thu 10 Dec, 09:00–09:15");
+    expect(html).toContain("Thu 10 Dec, 11:30–11:45 AM");
+    expect(html).toContain("Asks to move your meeting from Thu 10 Dec, 9:00–9:15 AM");
     expect(html).toContain("Accept the request");
   });
 
@@ -136,7 +137,7 @@ describe("RequestList (complete)", () => {
     expect(html).toContain("Expired");
     expect(html).toContain("can no longer be answered");
     expect(html).not.toContain("Accept the request");
-    expect(html).not.toContain("Cancel the request");
+    expect(html).not.toContain("Cancel request to");
   });
 
   it("shows a cancelled meeting as cancelled for the other attendee", () => {

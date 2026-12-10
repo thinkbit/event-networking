@@ -20,22 +20,29 @@ const STATUS_VARIANT = {
   expired: "outline",
 } as const;
 
-/** One list of requests (Inbox or Sent). Pending ones you received carry Accept and Decline; pending ones you sent can be cancelled. */
+/**
+ * One list of requests (Inbox or Sent). Pending ones you received carry Accept and Decline; pending
+ * ones you sent can be cancelled. Each card leads with the person and the time (event time zone,
+ * 12-hour clock); the status is a word, not only a colour.
+ */
 export function RequestList({ label, requests, timeZone }: { label: string; requests: RequestView[]; timeZone: string }) {
   return (
     <ul aria-label={label} className="space-y-3">
       {requests.map((request) => (
         <li key={request.id} className="space-y-3 rounded-xl border bg-card p-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
-            <div className="min-w-0">
+            <div className="min-w-0 space-y-1">
               <p className="truncate font-medium">
-                <Link href={`/directory/${request.otherId}`} className="underline-offset-4 hover:underline">
+                <Link
+                  href={`/directory/${request.otherId}`}
+                  className="rounded-sm underline underline-offset-4 outline-none hover:decoration-2 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                >
                   {request.otherName}
                 </Link>
               </p>
-              <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                <CalendarClock aria-hidden="true" className="size-4 shrink-0" />
-                {requestTimeLabel(request, timeZone)}
+              <p className="flex items-center gap-1.5 text-sm font-medium tabular-nums">
+                <CalendarClock aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                <time dateTime={request.startsAt}>{requestTimeLabel(request, timeZone)}</time>
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">

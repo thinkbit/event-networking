@@ -9,7 +9,8 @@ import { z } from "zod";
 
 import type { MeetingRequestStatus, MeetingStatus } from "@/lib/supabase/types";
 import { errorMessage } from "./errors";
-import { DEFAULT_TIME_ZONE, formatSlotLabel, localDay, type TimeRange } from "./slots";
+import { formatTimeRange } from "./meeting-time";
+import { DEFAULT_TIME_ZONE, localDay, type TimeRange } from "./slots";
 
 export const REQUEST_MESSAGE_MAX = 300;
 
@@ -106,13 +107,13 @@ export function formatDayLabel(day: string): string {
   );
 }
 
-/** Groups slots by local day in the event time zone, each slot with its "09:00–09:15" label. */
+/** Groups slots by local day in the event time zone, each slot with its "9:00–9:15 AM" label. */
 export function groupSlotsByDay(slots: readonly SlotOption[], timeZone: string = DEFAULT_TIME_ZONE): SlotDay[] {
   const days = new Map<string, SlotDay>();
   for (const slot of slots) {
     const day = localDay(new Date(slot.startsAt), timeZone);
     const group = days.get(day) ?? { day, label: formatDayLabel(day), slots: [] };
-    group.slots.push({ ...slot, label: formatSlotLabel(range(slot), timeZone) });
+    group.slots.push({ ...slot, label: formatTimeRange(slot.startsAt, slot.endsAt, timeZone) });
     days.set(day, group);
   }
   return [...days.values()].sort((a, b) => a.day.localeCompare(b.day));
@@ -240,9 +241,8 @@ export function splitRequests<T extends Pick<RequestView, "direction" | "status"
   return { inbox, sent, pendingInbox: inbox.filter((r) => r.status === "pending").length };
 }
 
-/** "Thu 10 Dec, 09:00–09:15" in the event time zone. */
+/** "Thu 10 Dec, 9:00–9:15 AM" in the event time zone. */
 export function requestTimeLabel(request: Pick<RequestView, "startsAt" | "endsAt">, timeZone: string = DEFAULT_TIME_ZONE): string {
-  const start = new Date(request.startsAt);
-  const day = formatDayLabel(localDay(start, timeZone));
-  return `${day}, ${formatSlotLabel({ startsAt: start, endsAt: new Date(request.endsAt) }, timeZone)}`;
+  const day = formatDayLabel(localDay(new Date(request.startsAt), timeZone));
+  return `${day}, ${formatTimeRange(request.startsAt, request.endsAt, timeZone)}`;
 }

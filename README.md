@@ -308,7 +308,35 @@ Attendee profiles and a searchable people directory. Every screen works at 375 p
 
 ### Meeting requests (NET-06)
 
-Send, accept and decline 1:1 meeting requests (`/requests`); accepting assigns a free table; cancel or move meetings and see them in `/agenda`: see [docs/modules/NET-06.md](docs/modules/NET-06.md). Tests: `supabase/tests/{meeting_requests,meeting_complete,meeting_requests_security}.test.sql`, `supabase/tests/concurrency.sh`, `e2e/meeting-requests.spec.ts`.
+Attendees ask each other for a 1:1 meeting at a free time; accepting books the time and a table, and the database guarantees nobody is double-booked. Times are shown in the event's time zone with a 12-hour clock ("1:00–1:20 PM"). Screens, functions and tests per stage: [docs/modules/NET-06.md](docs/modules/NET-06.md).
+
+**Requests** (`/requests`)
+- **Request meeting** on someone's profile or in Saved people opens the **request dialog** (`/requests?to=<attendee id>`): the times that are free for both of you, grouped by day, and an optional message (up to 300 characters, with a counter). A time is free when neither of you has a meeting or a blocked slot then, you have not already asked this person for it, and it has not started. **Send request** stays disabled until a time is picked. When the group rules, a block, the person's visibility or a closed event rule the pair out, the dialog says the person is not available instead.
+- Sending calls `request_meeting()`; the sender is always the signed-in attendee. Asking the same person for the same time twice is refused (`23505`). A request shows as **Pending** to both people until it is answered.
+- **Inbox** (requests you received, pending first) and **Sent**, with status filters (All, Pending, Accepted, Declined, Cancelled, Expired; `?status=`). The sender can **Cancel request** while it is pending. A pending request whose time has passed shows as **Expired** and can no longer be answered.
+
+**Accept and decline**
+- Only the recipient answers. **Accept** goes through `accept_meeting_request()` only: it books the time and assigns a free table automatically (a table reserved for either person's group first, then the organizer's table order; nobody picks or changes the table), and expires the other pending requests that involve either person at that time. **Decline** closes the request (`decline_meeting_request()`).
+- Errors are shown in plain words: `NW001` one of you is already busy then, `NW002` no table is free then, `NW003` not allowed, `NW004` already answered, cancelled or expired.
+- While an answer runs, both buttons are disabled and the one used shows a spinner with "Accepting…" or "Declining…"; a double click sends one answer.
+- Accepting queues a `meeting.accepted` row and a `meeting.reminder` row for each attendee in the outbox. Nothing is ever sent.
+
+**Agenda, cancel and reschedule** (`/agenda`)
+- **My agenda** lists your scheduled meetings by day. Each one leads with the start time and the table in large type ("9:15 AM · Table 4"), then the time range and length ("9:15–9:30 AM · 15 min") and the other person.
+- **Cancel** (asks first; cannot be undone): either attendee can cancel a scheduled meeting (`cancel_meeting()`). The time and the table are free again, the other person sees it under **Cancelled** and gets a `meeting.cancelled` outbox row, and pending new-time proposals for it are cancelled.
+- **Propose new time** (`/agenda/<meeting id>/reschedule`, `propose_new_time()`): either attendee picks another time that is free for both. This sends the other person a pending request marked **New time**; the meeting moves only when they accept (same checks as any accept, and it keeps its table when that table is free at the new time). A newer proposal from the same person replaces their older one; the other person can accept, decline or propose another time.
+
+**No double-booking** (the database decides, see "No double-booking: how the database guarantees it" above)
+- One scheduled meeting per attendee per time (`meeting_participants_attendee_slot_key`) and one per table per time (`meetings_location_slot_key`); slots of an event never overlap. Cancelled meetings free both.
+- Accepts for the same time run one at a time (a per-slot lock): the second one gets `NW001` or `NW002`, never a deadlock. Organizer bookings and moved meetings hit the same unique indexes.
+- The app only offers free times as a convenience; it never relies on "check, then insert".
+
+**Phones, keyboards and screen readers (NET-06-4)**
+- axe reports no critical or serious issues on the request dialog, the Inbox and Sent lists, the agenda and the cancel dialog, light and dark, at 375 px and 1440 px.
+- At 375 px the request dialog fits the screen: its title, message and buttons stay in place and the times scroll inside it. Buttons and times are at least 44 px tall on a phone.
+- The dialog opens with focus on itself (its title is read first); Tab and the arrow keys pick a time; Escape or Cancel closes it and puts focus on the page title. After any action, focus moves to the result message.
+
+Tests: `supabase/tests/{meeting_requests,meeting_complete,meeting_requests_security}.test.sql`, `supabase/tests/concurrency.sh`, unit tests in `src/lib/domain` and `src/components/{requests,agenda}`, and `e2e/meeting-requests.spec.ts` plus `e2e/meeting-requests-polish.spec.ts` (`npm run test:e2e`, needs the local stack).
 
 ### Slots & locations (NET-05)
 

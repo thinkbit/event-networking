@@ -46,10 +46,23 @@ describe("groupAgendaByDay", () => {
     expect(days.map((d) => d.day)).toEqual(["2026-12-10", "2026-12-11"]);
     expect(days[0]?.label).toBe("Thu 10 Dec");
     expect(days[0]?.meetings.map((m) => [m.id, m.timeLabel, m.locationName, m.otherName])).toEqual([
-      ["early", "09:00–09:15", "Table 1", "Sample Attendee 02"],
-      ["late", "11:00–11:15", "Table 2", "Sample Attendee 02"],
+      ["early", "9:00–9:15 AM", "Table 1", "Sample Attendee 02"],
+      ["late", "11:00–11:15 AM", "Table 2", "Sample Attendee 02"],
     ]);
-    expect(days[1]?.meetings[0]?.timeLabel).toBe("13:00–13:15");
+    expect(days[1]?.meetings[0]?.timeLabel).toBe("1:00–1:15 PM");
+  });
+
+  it("gives each meeting an at-a-glance headline, start, end and length in the event time zone (NET-06-4)", () => {
+    const [day] = groupAgendaByDay([meeting({ startsAt: "2026-12-10T01:15:00Z", endsAt: "2026-12-10T01:30:00Z", locationName: "Table 4" })], "Asia/Manila");
+    const entry = day?.meetings[0];
+    expect(entry?.glanceLabel).toBe("9:15 AM · Table 4");
+    expect(entry?.startLabel).toBe("9:15 AM");
+    expect(entry?.endLabel).toBe("9:30 AM");
+    expect(entry?.minutes).toBe(15);
+    // Same instant, other event time zone: the label follows the event, not the server.
+    expect(groupAgendaByDay([meeting({ startsAt: "2026-12-10T01:15:00Z", locationName: "Table 4" })], "UTC")[0]?.meetings[0]?.glanceLabel).toBe(
+      "1:15 AM · Table 4",
+    );
   });
 
   it("uses the event time zone for the day, not UTC", () => {

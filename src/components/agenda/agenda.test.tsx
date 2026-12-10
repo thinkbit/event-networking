@@ -25,8 +25,10 @@ describe("AgendaList", () => {
     const html = renderToStaticMarkup(<AgendaList days={days} />);
     expect(html).toContain("Thu 10 Dec");
     expect(html).toContain("Fri 11 Dec");
-    expect(html).toContain("09:00–09:15");
-    expect(html).toContain("13:00–13:15");
+    expect(html).toContain("9:00 AM · Table 1");
+    expect(html).toContain("1:00 PM · Table 3");
+    expect(html).toContain("9:00–9:15 AM");
+    expect(html).toContain("1:00–1:15 PM");
     expect(html).toContain("Table 1");
     expect(html).toContain("Table 3");
     expect(html).toContain("Sample Attendee 02");
@@ -37,7 +39,7 @@ describe("AgendaList", () => {
   it("offers Cancel and Propose new time on every meeting, with labels that name the other person", () => {
     const html = renderToStaticMarkup(<AgendaList days={groupAgendaByDay([meeting()], "Asia/Manila")} />);
     expect(html).toContain('aria-label="Cancel the meeting with Sample Attendee 02"');
-    expect(html).toContain('aria-label="Propose a new time for the meeting with Sample Attendee 02"');
+    expect(html).toContain('aria-label="Propose new time for the meeting with Sample Attendee 02"');
     expect(html).toContain('href="/agenda/20000000-0000-4000-8000-000000000001/reschedule"');
   });
 

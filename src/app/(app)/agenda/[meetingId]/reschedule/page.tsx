@@ -8,10 +8,9 @@ import { Page, PageHeader } from "@/components/page/page";
 import { RescheduleForm } from "@/components/requests/reschedule-form";
 import { Card, CardContent } from "@/components/ui/card";
 import { getActiveAttendance } from "@/lib/attendee/attendance";
-import { groupSlotsByDay } from "@/lib/domain/meeting-requests";
+import { groupSlotsByDay, requestTimeLabel } from "@/lib/domain/meeting-requests";
 import { loadMyScheduledMeeting } from "@/lib/meetings/agenda";
 import { loadFreeSlots } from "@/lib/meetings/requests";
-import { formatSlotLabel } from "@/lib/domain/slots";
 
 export const metadata: Metadata = { title: "Propose a new time" };
 
@@ -30,7 +29,7 @@ export default async function ReschedulePage({ params }: PageProps<"/agenda/[mee
 
   const slots = await loadFreeSlots(active.event.id, active.attendeeId, meeting.otherId);
   const days = groupSlotsByDay(slots, active.event.timeZone);
-  const now = formatSlotLabel({ startsAt: new Date(meeting.startsAt), endsAt: new Date(meeting.endsAt) }, active.event.timeZone);
+  const now = requestTimeLabel(meeting, active.event.timeZone);
 
   return (
     <Page width="narrow">
