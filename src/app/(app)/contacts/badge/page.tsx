@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
-import { ArrowLeft, CalendarDays, UserPlus } from "lucide-react";
+import { CalendarDays, UserPlus } from "lucide-react";
 
 import { QrCode } from "@/components/contacts/qr-code";
 import { EmptyState } from "@/components/empty-state";
+import { Page, PageHeader } from "@/components/page/page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getActiveAttendance } from "@/lib/attendee/attendance";
@@ -13,6 +14,8 @@ import { badgeLink } from "@/lib/domain/contacts";
 import { getSiteUrl } from "@/lib/env";
 
 export const metadata: Metadata = { title: "My badge" };
+
+const CRUMBS = [{ label: "My contacts", href: "/contacts" }, { label: "My badge" }];
 
 /** The request's own origin, used only when NEXT_PUBLIC_SITE_URL is not set. */
 async function requestOrigin(): Promise<string | undefined> {
@@ -32,8 +35,8 @@ export default async function BadgePage() {
 
   if (!active) {
     return (
-      <div className="space-y-6">
-        <h1 className="text-2xl font-semibold tracking-tight">My badge</h1>
+      <Page>
+        <PageHeader title="My badge" breadcrumbs={CRUMBS} />
         <EmptyState
           icon={CalendarDays}
           title="Join an event to get your badge"
@@ -44,15 +47,15 @@ export default async function BadgePage() {
             </Button>
           }
         />
-      </div>
+      </Page>
     );
   }
 
   const code = await loadMyBadgeCode(active.event.id);
   if (!code) {
     return (
-      <div className="space-y-6">
-        <h1 className="text-2xl font-semibold tracking-tight">My badge</h1>
+      <Page>
+        <PageHeader title="My badge" breadcrumbs={CRUMBS} />
         <EmptyState
           title="Your badge is not ready"
           description="We could not find your badge for this event. Try again in a moment, or check that you have joined the event."
@@ -62,26 +65,19 @@ export default async function BadgePage() {
             </Button>
           }
         />
-      </div>
+      </Page>
     );
   }
 
   const link = badgeLink(getSiteUrl(await requestOrigin()), code);
 
   return (
-    <div className="mx-auto max-w-md space-y-4">
-      <Button asChild variant="ghost" size="sm" className="-ml-2">
-        <Link href="/contacts">
-          <ArrowLeft aria-hidden="true" />
-          My contacts
-        </Link>
-      </Button>
+    <Page width="card">
+      <PageHeader title="My badge" breadcrumbs={CRUMBS} />
 
       <Card>
         <CardHeader className="text-center">
-          <CardTitle>
-            <h1 className="text-xl">{active.profile.name}</h1>
-          </CardTitle>
+          <CardTitle className="text-xl">{active.profile.name}</CardTitle>
           <CardDescription>
             {[active.profile.jobTitle, active.profile.company].filter(Boolean).join(" · ") || active.event.name}
           </CardDescription>
@@ -111,6 +107,6 @@ export default async function BadgePage() {
           Add someone else&apos;s badge
         </Link>
       </Button>
-    </div>
+    </Page>
   );
 }

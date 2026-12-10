@@ -5,6 +5,7 @@ import { CalendarDays, CheckCircle2, Contact, Download, QrCode as QrIcon, UserPl
 import { EmptyState } from "@/components/empty-state";
 import { NoteEditor } from "@/components/contacts/note-editor";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Page, PageHeader } from "@/components/page/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { getActiveAttendance, getPhotoUrls } from "@/lib/attendee/attendance";
@@ -26,8 +27,8 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
 
   if (!active) {
     return (
-      <div className="space-y-6">
-        <h1 className="text-2xl font-semibold tracking-tight">Contacts &amp; badge</h1>
+      <Page>
+        <PageHeader title="Contacts & badge" />
         <EmptyState
           icon={CalendarDays}
           title="Join an event to use your badge and contacts"
@@ -38,7 +39,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
             </Button>
           }
         />
-      </div>
+      </Page>
     );
   }
 
@@ -46,30 +47,27 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
   const photoUrls = await getPhotoUrls(contacts.map((c) => c.photoPath));
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">My contacts</h1>
-          <p className="text-sm text-muted-foreground">
-            {active.event.name}
-            {contacts.length > 0 && ` · ${contacts.length} ${contacts.length === 1 ? "contact" : "contacts"}`}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button asChild variant="outline">
-            <Link href="/contacts/badge">
-              <QrIcon aria-hidden="true" />
-              My badge
-            </Link>
-          </Button>
-          <Button asChild>
-            <Link href="/contacts/add">
-              <UserPlus aria-hidden="true" />
-              Add contact
-            </Link>
-          </Button>
-        </div>
-      </div>
+    <Page width="narrow">
+      <PageHeader
+        title="My contacts"
+        description={`${active.event.name}${contacts.length > 0 ? ` · ${contacts.length} ${contacts.length === 1 ? "contact" : "contacts"}` : ""}`}
+        actions={
+          <>
+            <Button asChild variant="outline">
+              <Link href="/contacts/badge">
+                <QrIcon aria-hidden="true" />
+                My badge
+              </Link>
+            </Button>
+            <Button asChild>
+              <Link href="/contacts/add">
+                <UserPlus aria-hidden="true" />
+                Add contact
+              </Link>
+            </Button>
+          </>
+        }
+      />
 
       {result === "saved" && (
         <p role="status" className="flex items-center gap-2 rounded-xl border bg-accent/40 p-3 text-sm">
@@ -143,6 +141,6 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
           })}
         </ul>
       )}
-    </div>
+    </Page>
   );
 }

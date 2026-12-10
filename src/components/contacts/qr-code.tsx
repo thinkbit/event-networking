@@ -12,7 +12,8 @@ const QUIET_ZONE = 4; // modules of empty border the QR spec asks for
 
 /**
  * A QR code as inline SVG, drawn from the module matrix (no HTML injected). Always dark on light,
- * whatever the theme, because scanners need the contrast. Server component: no JS is shipped.
+ * whatever the theme, because scanners need the contrast: the `qr-ink` and `qr-paper` tokens have the
+ * same value in light and dark mode on purpose. Server component: no JS is shipped.
  */
 export function QrCode({ value, label, className }: Props) {
   const { size, data } = create(value, { errorCorrectionLevel: "M" }).modules;
@@ -33,8 +34,8 @@ export function QrCode({ value, label, className }: Props) {
       shapeRendering="crispEdges"
       className={className}
     >
-      <rect width={total} height={total} className="fill-white" />
-      <path d={path} className="fill-black" />
+      <rect width={total} height={total} className="fill-qr-paper" />
+      <path d={path} className="fill-qr-ink" />
     </svg>
   );
 }

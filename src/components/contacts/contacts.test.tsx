@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
@@ -24,8 +27,20 @@ describe("QrCode (NET-07-2)", () => {
   });
 
   it("is dark on light whatever the theme, so it can be scanned", () => {
-    expect(html).toContain("fill-white");
-    expect(html).toContain("fill-black");
+    // The QR uses its own tokens (no hardcoded colour); they must not change with the theme.
+    expect(html).toContain("fill-qr-paper");
+    expect(html).toContain("fill-qr-ink");
+    const css = readFileSync(path.join(process.cwd(), "src/app/globals.css"), "utf8");
+    const light = css.slice(css.indexOf("\n:root {"), css.indexOf("\n.dark {"));
+    const dark = css.slice(css.indexOf("\n.dark {"), css.indexOf("@theme inline"));
+    const value = (block: string, token: string) => new RegExp(`${token}:\\s*([^;]+);`).exec(block)?.[1];
+    for (const token of ["--qr-ink", "--qr-paper"]) {
+      expect(value(light, token), `${token} in :root`).toBeTruthy();
+      expect(value(dark, token), `${token} in .dark`).toBe(value(light, token));
+    }
+    // Black ink on white paper: ink is darker than paper.
+    expect(value(light, "--qr-ink")).toBe("oklch(0 0 0)");
+    expect(value(light, "--qr-paper")).toBe("oklch(1 0 0)");
   });
 
   it("is deterministic and depends on the value", () => {
