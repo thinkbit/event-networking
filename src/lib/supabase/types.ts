@@ -27,6 +27,8 @@ export type RecommendationAction = "saved" | "skipped";
 export type MeetingRequestStatus = "pending" | "accepted" | "declined" | "cancelled" | "expired";
 export type MeetingStatus = "scheduled" | "cancelled" | "held" | "no_show";
 export type ContactSource = "qr" | "meeting";
+/** How a sponsor met a lead: scanned their badge, a held meeting, or both (NET-08-5). */
+export type LeadMetVia = "scanned" | "meeting" | "both";
 export type ReportReason = "spam" | "inappropriate" | "harassment" | "fake_profile" | "other";
 export type ReportStatus = "open" | "dismissed" | "actioned";
 export type OutboxStatus = "queued" | "sent" | "failed";
@@ -424,6 +426,8 @@ export type Database = {
           owner_attendee_id: string;
           contact_attendee_id: string;
           note: string | null;
+          /** The owner chose to share the note in their sponsor lead report (NET-08-5). */
+          note_shared: boolean;
           source: ContactSource;
           created_at: string;
           updated_at: string;
@@ -434,6 +438,7 @@ export type Database = {
           owner_attendee_id: string;
           contact_attendee_id: string;
           note?: string | null;
+          note_shared?: boolean;
           source: ContactSource;
           created_at?: string;
           updated_at?: string;
@@ -444,6 +449,7 @@ export type Database = {
           owner_attendee_id?: string;
           contact_attendee_id?: string;
           note?: string | null;
+          note_shared?: boolean;
           source?: ContactSource;
           created_at?: string;
           updated_at?: string;
@@ -1467,6 +1473,44 @@ export type Database = {
           attendee_b_company: string | null;
           attendee_b_group: string | null;
           booked_at: string;
+        }[];
+      };
+      /** Every sponsor/exhibitor of the event with their lead counts. Any org role of the event's organization (NW003). */
+      sponsor_lead_summary: {
+        Args: { p_event: string };
+        Returns: {
+          sponsor_id: string;
+          name: string;
+          company: string | null;
+          group_name: string;
+          leads: number;
+          scanned: number;
+          met: number;
+          shared_notes: number;
+        }[];
+      };
+      /** One page of a sponsor's leads with the total. Caller: an org role of the event, or the sponsor (p_sponsor null = me). Others NW003; a non-sponsor target 22023. Notes only when shared; no email. */
+      sponsor_leads: {
+        Args: { p_event: string; p_sponsor?: string | null; p_limit?: number; p_offset?: number };
+        Returns: {
+          lead_id: string;
+          name: string;
+          job_title: string | null;
+          company: string | null;
+          met_via: LeadMetVia;
+          shared_note: string | null;
+          total: number;
+        }[];
+      };
+      /** Lead CSV rows (no email): owner/admin of the organization, or the sponsor for their own leads; NW003 otherwise. One page (p_limit 1-1000); the page at offset 0 writes the audit row export.sponsor_leads. */
+      export_sponsor_leads: {
+        Args: { p_event: string; p_sponsor?: string | null; p_limit?: number; p_offset?: number };
+        Returns: {
+          name: string;
+          job_title: string | null;
+          company: string | null;
+          met_via: LeadMetVia;
+          shared_note: string | null;
         }[];
       };
       /** CSV rows (no messages, no contact notes), owner/admin only; writes export.feedback. Errors NW003. One page (p_limit clamped to 1-1000, default 1000; p_offset default 0); only the page at offset 0 writes the audit row. */
