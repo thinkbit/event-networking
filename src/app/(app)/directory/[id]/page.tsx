@@ -59,6 +59,7 @@ export default async function PersonPage({ params }: PageProps<"/directory/[id]"
             bio={person.bio}
             links={person.links}
             photoUrl={photoUrl}
+            headingLevel="h1"
           />
 
           {groupName && (
