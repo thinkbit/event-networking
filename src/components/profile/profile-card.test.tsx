@@ -64,3 +64,21 @@ describe("PersonCard", () => {
     expect(html).not.toMatch(/@example\./);
   });
 });
+
+describe("ProfileCard headings and fallbacks", () => {
+  const base = { jobTitle: null, company: null, bio: null, links: [], photoUrl: null };
+
+  it("uses an h3 for the name by default and an h1 when it is the page's main content", () => {
+    expect(renderToStaticMarkup(<ProfileCard name="Sample Attendee 01" {...base} />)).toContain("<h3");
+    const main = renderToStaticMarkup(<ProfileCard name="Sample Attendee 01" {...base} headingLevel="h1" />);
+    expect(main).toContain("<h1");
+    expect(main).not.toContain("<h3");
+  });
+
+  it("shows initials, labelled as a missing photo, when there is no photo", () => {
+    const html = renderToStaticMarkup(<ProfileCard name="Sample Attendee 01" {...base} />);
+    expect(html).toContain(">SA<");
+    expect(html).toContain('aria-label="No photo yet for Sample Attendee 01"');
+    expect(html).not.toContain("<img");
+  });
+});

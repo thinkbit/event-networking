@@ -1,4 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+
+import { signIn } from "./helpers";
 
 /**
  * NET-02-3: an invited attendee signs in, joins the seed event, completes their profile, finds
@@ -8,8 +10,6 @@ import { expect, test, type Page } from "@playwright/test";
  * the seed event (join code EXPO2026) but has not joined; "Sample Attendee 02" is a joined,
  * visible attendee. The sign-in code arrives in Mailpit (local Supabase never sends real email).
  */
-const MAILPIT = process.env.E2E_MAILPIT_URL ?? "http://127.0.0.1:54324";
-const EMAIL = "attendee11@example.ph";
 const JOIN_CODE = "EXPO2026";
 
 // A valid 1x1 PNG.
@@ -17,37 +17,6 @@ const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
   "base64",
 );
-
-async function latestCode(page: Page, since: number): Promise<string> {
-  let code = "";
-  await expect
-    .poll(
-      async () => {
-        const list = await page.request.get(`${MAILPIT}/api/v1/search`, { params: { query: `to:${EMAIL}` } });
-        const messages = ((await list.json()) as { messages?: { ID: string; Created: string }[] }).messages ?? [];
-        const fresh = messages.filter((m) => new Date(m.Created).getTime() >= since - 5_000);
-        if (fresh.length === 0) return "";
-        const detail = await page.request.get(`${MAILPIT}/api/v1/message/${fresh[0].ID}`);
-        const body = ((await detail.json()) as { Text?: string }).Text ?? "";
-        code = body.match(/\b(\d{6})\b/)?.[1] ?? "";
-        return code;
-      },
-      { message: "sign-in code email in Mailpit", timeout: 30_000 },
-    )
-    .not.toBe("");
-  return code;
-}
-
-async function signIn(page: Page) {
-  const startedAt = Date.now();
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(EMAIL);
-  await page.getByRole("button", { name: "Email me a sign-in code" }).click();
-  await expect(page.getByLabel("Sign-in code")).toBeVisible();
-  await page.getByLabel("Sign-in code").fill(await latestCode(page, startedAt));
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByLabel("Sign-in code")).toBeHidden();
-}
 
 test("join the seed event, complete a profile, find another attendee and open their profile", async ({ page }) => {
   await signIn(page);
@@ -74,7 +43,7 @@ test("join the seed event, complete a profile, find another attendee and open th
   await page.locator("#photo-file").setInputFiles({ name: "me.png", mimeType: "image/png", buffer: PNG });
   await page.getByRole("button", { name: "Upload photo" }).click();
   await expect(page.getByText("Photo updated.")).toBeVisible();
-  await expect(page.getByAltText("Photo of Sample Attendee 11")).toBeVisible();
+  await expect(page.getByAltText("Photo of Sample Attendee 11").first()).toBeVisible();
 
   // A file that is not an image is refused even with an image extension.
   await page.locator("#photo-file").setInputFiles({
@@ -87,7 +56,7 @@ test("join the seed event, complete a profile, find another attendee and open th
 
   // Find another attendee in the directory and open their profile.
   await page.goto("/directory");
-  await page.getByLabel("Search by name, company or title").fill("Sample Attendee 02");
+  await page.getByLabel("Search by name, company or title").locator("visible=true").fill("Sample Attendee 02");
   await page.getByRole("button", { name: "Search" }).click();
   const person = page.getByRole("link", { name: /Sample Attendee 02/ });
   await expect(person).toBeVisible();
