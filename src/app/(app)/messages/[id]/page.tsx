@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -12,6 +12,13 @@ import { canMessage, loadChatPartner, loadThreadMessages } from "@/lib/attendee/
 import { initials } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Conversation" };
+
+/**
+ * NET-07-4: when the on-screen keyboard opens, the page shrinks to the space above it (Chrome on
+ * Android), so the message box, which sticks to the bottom of the screen, stays visible. Safari on
+ * iOS ignores this; ThreadView lifts the box there (keyboardInset()).
+ */
+export const viewport: Viewport = { width: "device-width", initialScale: 1, interactiveWidget: "resizes-content" };
 
 /**
  * One conversation, with the person whose attendee id is in the URL (inside the CURRENT event). An id
@@ -51,7 +58,7 @@ export default async function ConversationPage({ params }: PageProps<"/messages/
           </Avatar>
         }
         actions={
-          <Button asChild variant="outline" size="sm">
+          <Button asChild variant="outline" size="sm" className="h-11 sm:h-8">
             <Link href={`/directory/${partner.id}`}>View profile</Link>
           </Button>
         }

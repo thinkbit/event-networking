@@ -245,3 +245,34 @@ export function formatMessageTime(iso: string, now: Date, timeZone: string = DEF
     ? clock
     : `${monthDay(timeZone).format(at)}, ${clock}`;
 }
+
+/**
+ * The accessible name of a thread in the Messages list (NET-07-4): "Sample Attendee 02, 1 unread
+ * message, open conversation", with "closed" when no message can be sent any more (the meeting was
+ * cancelled; the history stays readable). Set as one string so screen readers get no stray pauses.
+ */
+export function threadLinkLabel(name: string, unreadCount: number, canSend = true): string {
+  const unread = unreadCount > 0 ? `, ${unreadLabel(unreadCount)}` : "";
+  return `${name}${unread}${canSend ? "" : ", closed"}, open conversation`;
+}
+
+/** What a screen reader hears after a message is sent from the open conversation. */
+export const MESSAGE_SENT_ANNOUNCEMENT = "Message sent.";
+
+/**
+ * What a screen reader hears when a poll brings new messages from the other person (NET-07-4): their
+ * name and the text, or how many arrived and the latest text. Null when nothing new came from them:
+ * my own messages, messages already on screen and "Read" changes are not announced.
+ */
+export function newMessagesAnnouncement(
+  before: readonly ChatMessage[],
+  after: readonly ChatMessage[],
+  meId: string,
+  otherName: string,
+): string | null {
+  const shown = new Set(before.map((m) => m.id));
+  const fresh = after.filter((m) => !shown.has(m.id) && m.senderId !== meId);
+  if (fresh.length === 0) return null;
+  const latest = fresh[fresh.length - 1].body.replace(/\s+/g, " ").trim();
+  return fresh.length === 1 ? `${otherName}: ${latest}` : `${fresh.length} new messages from ${otherName}. Latest: ${latest}`;
+}

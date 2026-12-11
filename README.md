@@ -341,6 +341,40 @@ Attendees ask each other for a 1:1 meeting at a free time; accepting books the t
 
 Tests: `supabase/tests/{meeting_requests,meeting_complete,meeting_requests_security}.test.sql`, `supabase/tests/concurrency.sh`, unit tests in `src/lib/domain` and `src/components/{requests,agenda}`, and `e2e/meeting-requests.spec.ts` plus `e2e/meeting-requests-polish.spec.ts` (`npm run test:e2e`, needs the local stack).
 
+### Messaging & contacts (NET-07)
+
+Attendees chat once a meeting between them is accepted, and save each other as contacts by scanning a badge QR or by holding a meeting. Screens, functions and tests per stage: [docs/modules/NET-07.md](docs/modules/NET-07.md).
+
+**When chat opens** (`/messages`, `/messages/<attendee id>`)
+- Two attendees can message each other once they share a meeting that is **not cancelled** (accepted and scheduled, held or no-show) and neither blocked the other (`can_message()`). Their profile then shows a **Message** button; before that it says "You can message <name> once your meeting is accepted."
+- Cancelling the only meeting closes the conversation: the history stays readable, the message box is replaced by "This conversation is closed…", and the Messages list marks it **Closed**. A new meeting opens it again.
+- Messages are plain text, 1 to 1,000 characters (markup is shown as typed), sent with `send_message()`; the sender always comes from the session. At most 20 messages a minute per attendee (`NW014`). Only the two people read a thread; organizers and platform admins cannot.
+- New messages arrive by polling every 3 seconds while the conversation is open (within 5 seconds); Supabase Realtime is not used.
+
+**Unread counts**
+- The Messages list shows each conversation, newest message first, with the last message ("You: " for your own) and an unread badge (`99+` beyond 99); the line under the page title shows the total ("2 unread messages"). The list refreshes itself every 5 seconds.
+- Opening a conversation marks what the other person sent as read; "Read" then shows under your messages they opened.
+
+**QR contacts** (`/contacts/badge`, `/contacts/add`)
+- **My badge** shows a QR code of a link, `<site>/contacts/add?code=<badge code>`, and the 32-character badge code printed under it in groups of four. Another attendee scans it with their phone's camera, which opens **Add contact** with the code filled in; **nothing is saved until they press Save contact**. The code can also be typed or pasted (with or without the spaces), or the whole link.
+- Saving the same badge twice changes nothing. Your own badge, or someone who blocked you (either way), answers "You cannot save this badge as a contact…" without saying which (`NW003`). After 10 wrong codes in 15 minutes every code is refused for a while (`NW015`).
+- When a meeting is marked held, both people are saved as each other's contact automatically ("Met in a meeting").
+
+**Private notes** (`/contacts`)
+- **My contacts** lists the people you saved, with a source badge (Scanned badge / Met in a meeting), their links and a **private note** edited in place (up to 2,000 characters, plain text; empty clears it). Only you can read your notes: not the saved person, other attendees, organizers or platform admins. The one exception is a sponsor who chooses to share a note in their sponsor lead report (NET-08-5).
+
+**vCards**
+- **Download vCard** (**vCard** on a phone) on a contact gives a vCard 3.0 file (name, company, title and their http(s) links) that phones add to the address book. It never contains an email address or your note, and only works for people in your own contact list (otherwise 404; 401 signed out).
+
+**Phones, keyboards and screen readers (NET-07-4)**
+- axe reports no critical or serious issues on Messages, a conversation, My contacts (also with the note editor open), My badge and Add contact (also with an error), light and dark, at 375 px and 1440 px.
+- At 375 px the message box and **Send** (beside it, 44 px tall) stay on screen when the keyboard opens: the box sticks to the bottom of the screen, the conversation page asks Chrome on Android to shrink the page above the keyboard (`interactive-widget=resizes-content`), Safari on iOS lifts the box by the covered part, and the page scrolls so the messages end just above the box.
+- The badge QR is at least 300 CSS px wide on a 375 px phone (about 5 cm), 320 px on larger screens, so a phone camera reads it from about 50 cm; the badge code is printed right under it in large type.
+- New messages are announced by one polite status region ("Sample Attendee 02: See you at Table 4"; "Message sent." after sending). Focus never moves for them, and a draft being typed is kept. After Send, focus goes back to the message box.
+- Each conversation in the list has one clear name ("Sample Attendee 02, 1 unread message, open conversation"). After saving or cancelling a note, focus goes back to its Edit note button and "Note saved." is announced; after saving a contact, focus moves to the "Contact saved" message. Buttons are at least 44 px tall on a phone.
+
+Tests: `supabase/tests/{messaging,contacts,messaging_contacts_security}.test.sql`, unit tests in `src/lib/domain` (`messages`, `contacts`, `vcard`), `src/lib/keyboard-inset.test.ts` and `src/components/{messages,contacts}`, and `e2e/messaging.spec.ts` plus `e2e/messaging-contacts-polish.spec.ts` (`npm run test:e2e`, needs the local stack).
+
 ### Slots & locations (NET-05)
 
 Organizer rules for meeting windows and locations (`/organize/schedule`): see [docs/modules/NET-05.md](docs/modules/NET-05.md).

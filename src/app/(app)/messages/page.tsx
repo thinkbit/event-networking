@@ -10,7 +10,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { getActiveAttendance, getPhotoUrls } from "@/lib/attendee/attendance";
 import { loadThreads } from "@/lib/attendee/messages";
-import { formatMessageTime, formatUnreadCount, previewText, totalUnread, unreadLabel } from "@/lib/domain/messages";
+import {
+  formatMessageTime,
+  formatUnreadCount,
+  previewText,
+  threadLinkLabel,
+  totalUnread,
+  unreadLabel,
+} from "@/lib/domain/messages";
 import { initials } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -51,7 +58,16 @@ export default async function MessagesPage() {
   return (
     <Page width="narrow">
       <AutoRefresh everyMs={5000} />
-      <PageHeader title="Messages" description={`${event.name}${unread > 0 ? ` · ${unreadLabel(unread)}` : ""}`} />
+      <PageHeader
+        title="Messages"
+        description={
+          <>
+            {event.name}
+            {/* A polite status: when the page refreshes itself and the count changes, a screen reader says it. */}
+            <span role="status">{unread > 0 ? ` · ${unreadLabel(unread)}` : ""}</span>
+          </>
+        }
+      />
 
       {threads.length === 0 ? (
         <EmptyState
@@ -81,18 +97,27 @@ export default async function MessagesPage() {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline justify-between gap-2">
                     <h2 className={cn("truncate", t.unreadCount > 0 ? "font-semibold" : "font-medium")}>
-                      <Link href={`/messages/${t.otherId}`} className="outline-none after:absolute after:inset-0 after:content-['']">
+                      <Link
+                        href={`/messages/${t.otherId}`}
+                        aria-label={threadLinkLabel(t.name, t.unreadCount, t.canSend)}
+                        className="outline-none after:absolute after:inset-0 after:content-['']"
+                      >
                         {t.name}
-                        <span className="sr-only">
-                          {t.unreadCount > 0 ? `, ${unreadLabel(t.unreadCount)}` : ""}, open conversation
-                        </span>
                       </Link>
                     </h2>
-                    {t.lastAt && (
-                      <time dateTime={t.lastAt} className="shrink-0 text-xs text-muted-foreground">
-                        {formatMessageTime(t.lastAt, now, event.timeZone)}
-                      </time>
-                    )}
+                    <div className="flex shrink-0 items-center gap-2">
+                      {/* Already in the link's name, so hidden from screen readers here. */}
+                      {!t.canSend && (
+                        <Badge variant="outline" aria-hidden="true">
+                          Closed
+                        </Badge>
+                      )}
+                      {t.lastAt && (
+                        <time dateTime={t.lastAt} className="text-xs text-muted-foreground">
+                          {formatMessageTime(t.lastAt, now, event.timeZone)}
+                        </time>
+                      )}
+                    </div>
                   </div>
                   {subtitle && <p className="truncate text-xs text-muted-foreground">{subtitle}</p>}
                   <p

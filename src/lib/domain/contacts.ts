@@ -31,7 +31,8 @@ const BAD_CODE = "That does not look like a badge code. Paste the 32-character c
 export function extractBadgeCode(input: string): string | null {
   const raw = input.trim();
   if (raw === "" || raw.length > 2000) return null;
-  const bare = raw.toLowerCase();
+  // Typed as shown on the badge page ("0123 4567 …", NET-07-4) or with dashes: spaces and dashes go.
+  const bare = raw.toLowerCase().replace(/[\s-]+/g, "");
   if (BADGE_CODE.test(bare)) return bare;
   try {
     const code = new URL(raw).searchParams.get("code")?.trim().toLowerCase();
@@ -39,6 +40,14 @@ export function extractBadgeCode(input: string): string | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * The badge code as printed under the QR (NET-07-4): groups of four, "0123 4567 89ab …", easier to
+ * read out and type. extractBadgeCode() accepts it with or without the spaces.
+ */
+export function formatBadgeCode(code: string): string {
+  return code.match(/.{1,4}/g)?.join(" ") ?? code;
 }
 
 /** The address the badge QR encodes. Opening it never saves anything by itself: it asks first. */
@@ -79,7 +88,8 @@ export const updateNoteInput = z.object({
 /** User-facing text for a failed save. Never passes database text through. */
 export function saveContactErrorMessage(error: { code?: string | null } | null | undefined): string {
   if (error?.code === "NW005") return "We could not find that badge. Check the code, or scan the QR again.";
-  if (error?.code === "NW003") return "You cannot save this person as a contact.";
+  // NW003 is also the answer for a block, so the text must not say which case it is.
+  if (error?.code === "NW003") return "You cannot save this badge as a contact. Check that it is not your own badge.";
   return errorMessage(error);
 }
 

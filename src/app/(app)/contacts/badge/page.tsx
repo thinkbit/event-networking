@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getActiveAttendance } from "@/lib/attendee/attendance";
 import { loadMyBadgeCode } from "@/lib/attendee/contacts";
-import { badgeLink } from "@/lib/domain/contacts";
+import { badgeLink, formatBadgeCode } from "@/lib/domain/contacts";
 import { getSiteUrl } from "@/lib/env";
 
 export const metadata: Metadata = { title: "My badge" };
@@ -76,32 +76,44 @@ export default async function BadgePage() {
       <PageHeader title="My badge" breadcrumbs={CRUMBS} />
 
       <Card>
-        <CardHeader className="text-center">
+        <CardHeader className="px-4 text-center sm:px-6">
           <CardTitle className="text-xl">{active.profile.name}</CardTitle>
           <CardDescription>
             {[active.profile.jobTitle, active.profile.company].filter(Boolean).join(" · ") || active.event.name}
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <QrCode
-            value={link}
-            label={`Badge QR code of ${active.profile.name}. Scan it with a phone camera to save this contact.`}
-            className="mx-auto w-full max-w-72 rounded-xl border"
-          />
+        <CardContent className="space-y-4 px-4 sm:px-6">
+          {/*
+            NET-07-4: as wide as the card allows (at least 300 CSS px on a 375 px phone, about 5 cm), so
+            a phone camera reads it from about 50 cm; the code is printed right under it, in groups of four.
+          */}
+          <figure className="space-y-3">
+            <QrCode
+              value={link}
+              label={`Badge QR code of ${active.profile.name}. Scan it with a phone camera to save this contact.`}
+              className="mx-auto w-full max-w-80 rounded-xl border"
+            />
+            <figcaption className="text-center">
+              <span className="block text-sm text-muted-foreground">Badge code</span>
+              <span
+                data-slot="badge-code"
+                className="mx-auto mt-1 block max-w-80 font-mono text-lg font-medium tracking-wide text-balance break-words select-all"
+              >
+                {formatBadgeCode(code)}
+              </span>
+            </figcaption>
+          </figure>
           <p className="text-center text-sm text-muted-foreground">
-            Let another attendee scan this with their phone&apos;s camera to save you as a contact.
+            Let another attendee scan the QR with their phone&apos;s camera to save you as a contact. If it does not
+            scan, they can type the badge code in Add contact.
           </p>
-          <div className="rounded-lg bg-muted/60 p-3 text-center">
-            <p className="text-xs text-muted-foreground">Can&apos;t scan? Share this badge code</p>
-            <p className="mt-1 font-mono text-sm break-all select-all">{code}</p>
-          </div>
           <p className="text-center text-xs text-muted-foreground">
             Only share your badge with people you want to be saved by. It does not show your email.
           </p>
         </CardContent>
       </Card>
 
-      <Button asChild variant="outline" className="w-full">
+      <Button asChild variant="outline" className="h-11 w-full sm:h-9">
         <Link href="/contacts/add">
           <UserPlus aria-hidden="true" />
           Add someone else&apos;s badge

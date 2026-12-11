@@ -69,7 +69,7 @@ describe("saveContactByCode: wrong badge codes are rate-limited", () => {
   it("does not count a valid code that cannot be saved (yourself, a block) as a wrong guess", async () => {
     saveFails("NW003", "cannot save this contact");
     const state = await saveContactByCode({}, form(CODE));
-    expect(state.error).toBe("You cannot save this person as a contact.");
+    expect(state.error).toBe("You cannot save this badge as a contact. Check that it is not your own badge.");
     expect(state.error).not.toMatch(/block/i);
     expect(rpcNames()).toEqual(["save_contact_by_badge"]);
   });

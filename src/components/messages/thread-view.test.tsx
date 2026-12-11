@@ -52,10 +52,12 @@ describe("ThreadView (NET-07-1)", () => {
     expect(html).not.toContain("<img src=x");
   });
 
-  it("is a labelled live log, tells mine from theirs for screen readers, and marks read messages", () => {
+  it("is a labelled log with a polite announcer, tells mine from theirs for screen readers, and marks read messages", () => {
     const html = render([message("1", OTHER, "Hello"), message("2", ME, "Hi back", "2026-12-10T02:43:00Z")]);
     expect(html).toContain('role="log"');
-    expect(html).toContain('aria-live="polite"');
+    // NET-07-4: new messages are read out by one status region; the log is not live, so nothing is read twice.
+    expect(html).toMatch(/role="log" aria-live="off"/);
+    expect(html).toMatch(/data-slot="thread-announcer" role="status" aria-live="polite"/);
     expect(html).toContain("Conversation with Sample Attendee 02");
     expect(html).toContain("Sample Attendee 02: ");
     expect(html).toContain("You: ");
