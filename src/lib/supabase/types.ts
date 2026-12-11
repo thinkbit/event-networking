@@ -1640,6 +1640,12 @@ export type Database = {
        * NET-03: replaces the caller's interests, offers and seeks in the event (kept tags stay, even
        * archived ones). Errors NW003, NW005, NW009 (archived), NW010 (over 10 per kind), NW011 (offer and seek).
        */
+      /**
+       * NET-03-2. True when `p_from` is the caller's own joined row, `p_to` is visible to them in the
+       * same open event and the group rules do not allow from -> to. Used by the meeting_requests
+       * insert trigger (direct inserts then fail with NW003).
+       */
+      group_rule_forbids_request: { Args: { p_from: string; p_to: string }; Returns: boolean };
       set_my_tags: {
         Args: { event: string; interest_ids: string[]; offer_ids: string[]; seek_ids: string[] };
         Returns: undefined;
