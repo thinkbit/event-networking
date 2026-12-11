@@ -412,6 +412,7 @@ Add a section to `rls_test.sql` for every new table or policy (`tests.login(uuid
 - **Directory** (`/directory`): filter people by tag and kind (`?tag=<id>&kind=interest|offer|seek`); each card shows the person's tags. Tags of others are read with RLS (`can_see_attendee`), people through `attendee_directory`.
 - New error codes: `NW009` tag archived, `NW010` more than 10 tags of one kind, `NW011` same tag as offer and seek.
 - SQL tests: `supabase/tests/interests_tags.test.sql` (36 checks).
+- **Attendee groups and group rules (NET-03-2)** (`/organize/interests/groups`): groups, the who-may-request-whom grid, assigning attendees, and NW003 for direct inserts the rules forbid. See [docs/modules/NET-03.md](docs/modules/NET-03.md).
 
 ## Matchmaking (NET-04)
 
