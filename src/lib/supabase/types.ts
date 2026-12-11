@@ -1617,23 +1617,17 @@ export type Database = {
           shared_note: string | null;
         }[];
       };
-      /** CSV rows (no messages, no contact notes), owner/admin only; writes export.feedback. Errors NW003. One page (p_limit clamped to 1-1000, default 1000; p_offset default 0); only the page at offset 0 writes the audit row. */
+      /** Feedback CSV rows, aggregates only (NET-07-5): per event day, meetings ended / held / no-show / not marked and the number of ratings. Never a rater, a note or the useful / not useful split. Owner/admin only; writes export.feedback. Errors NW003. One page (p_limit clamped to 1-1000, default 1000; p_offset default 0); only the page at offset 0 writes the audit row. */
       export_feedback: {
         Args: { p_event: string; p_limit?: number; p_offset?: number };
         Returns: {
-          meeting_id: string;
           day: string;
-          starts_at: string;
           time_zone: string;
-          location_name: string;
-          meeting_status: string;
-          attendee_name: string;
-          attendee_email: string;
-          other_attendee_name: string;
-          useful: boolean | null;
-          happened: boolean | null;
-          note: string | null;
-          submitted_at: string;
+          meetings_ended: number;
+          meetings_held: number;
+          meetings_no_show: number;
+          meetings_unmarked: number;
+          ratings: number;
         }[];
       };
       /**

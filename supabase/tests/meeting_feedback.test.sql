@@ -282,6 +282,39 @@ select tests.ok((select meetings_ended = 0 and meetings_held = 1 and meetings_no
   'a cancelled meeting leaves the counts (and its ratings); a meeting that has not ended is not "ended"');
 rollback;
 
+-- The CSV export (export_feedback, NET-08-3) is aggregates only: the organizer-visible path for
+-- feedback cannot hand out a rater, an email or a note.
+begin;
+alter table networking.slots drop constraint slots_no_overlap; -- test times may overlap seed slots; rolled back with the block
+update networking.slots set starts_at = now() - interval '2 hours', ends_at = now() - interval '105 minutes' where id = :'s1';
+update networking.slots set starts_at = now() - interval '90 minutes', ends_at = now() - interval '75 minutes' where id = :'s2';
+delete from networking.meeting_feedback;
+select tests.login('b0000000-0000-4000-8000-000000000011'); -- 01
+select networking.set_meeting_happened(:'m1', true);
+select networking.save_meeting_feedback(:'m1', true, 'Private note of 01');
+select tests.login('b0000000-0000-4000-8000-000000000012'); -- 02
+select networking.save_meeting_feedback(:'m1', false, 'Private note of 02');
+select tests.login('b0000000-0000-4000-8000-000000000001'); -- owner
+select tests.ok((select count(*) = 1 and sum(ratings) = 2 and sum(meetings_held) = 1 and sum(meetings_ended) = 2
+  from networking.export_feedback('e0000000-0000-4000-8000-000000000001')),
+  'export_feedback: per day counts (2 ended, 1 held, 2 ratings)');
+select tests.ok(not exists (
+  select 1 from networking.export_feedback('e0000000-0000-4000-8000-000000000001') x
+  where to_jsonb(x)::text ~* 'private note|@example|Sample Attendee|useful'),
+  'export_feedback: no note, no email, no name, no useful / not useful split');
+select tests.ok((select count(*) from networking.audit_log where action = 'export.feedback') = 2
+  and (select bool_and((after->>'rows')::int = 1) from networking.audit_log where action = 'export.feedback'),
+  'export_feedback: one audit row per call (two so far), counting day rows');
+select tests.login('b0000000-0000-4000-8000-000000000002'); -- staff
+select tests.throws($$select * from networking.export_feedback('e0000000-0000-4000-8000-000000000001')$$, 'NW003', 'export_feedback: staff are still refused');
+select tests.login('b0000000-0000-4000-8000-000000000003'); -- other organization
+select tests.throws($$select * from networking.export_feedback('e0000000-0000-4000-8000-000000000001')$$, 'NW003', 'export_feedback: another organization is refused');
+select tests.login('b0000000-0000-4000-8000-000000000011'); -- attendee
+select tests.throws($$select * from networking.export_feedback('e0000000-0000-4000-8000-000000000001')$$, 'NW003', 'export_feedback: an attendee is refused');
+select tests.login_anon();
+select tests.throws($$select * from networking.export_feedback('e0000000-0000-4000-8000-000000000001')$$, '42501', 'export_feedback: anon is refused');
+rollback;
+
 begin;
 select tests.login('b0000000-0000-4000-8000-000000000003'); -- other organization
 select tests.throws($$select * from networking.meeting_outcome_summary('e0000000-0000-4000-8000-000000000001')$$, 'NW003', 'another organization cannot read the summary');

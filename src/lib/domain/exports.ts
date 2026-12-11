@@ -54,20 +54,15 @@ export type MeetingExportRow = {
   booked_at: string;
 };
 
+/** One event day, aggregates only (NET-07-5): never a rater, an email, a note or the useful / not useful split. */
 export type FeedbackExportRow = {
-  meeting_id: string;
   day: string;
-  starts_at: string;
   time_zone: string;
-  location_name: string;
-  meeting_status: string;
-  attendee_name: string;
-  attendee_email: string;
-  other_attendee_name: string;
-  useful: boolean | null;
-  happened: boolean | null;
-  note: string | null;
-  submitted_at: string;
+  meetings_ended: number;
+  meetings_held: number;
+  meetings_no_show: number;
+  meetings_unmarked: number;
+  ratings: number;
 };
 
 /** "2026-12-10 09:00" in `timeZone`; empty for a missing or invalid instant. */
@@ -77,8 +72,6 @@ export function formatLocalDateTime(instant: string | null | undefined, timeZone
   if (Number.isNaN(date.getTime())) return "";
   return `${localDay(date, timeZone)} ${formatLocalTime(date, timeZone)}`;
 }
-
-const yesNo = (value: boolean | null): string => (value === null ? "" : value ? "yes" : "no");
 
 /** Header and row mapping of each export. One place, so a whole file and a streamed file match. */
 type Spec<Row> = {
@@ -111,15 +104,8 @@ const meetingsSpec: Spec<MeetingExportRow> = {
 };
 
 const feedbackSpec: Spec<FeedbackExportRow> = {
-  headers: (tz) => [
-    "Meeting ID", "Day", `Start (${tz})`, "Time zone", "Location", "Meeting status",
-    "Attendee", "Attendee email", "Other attendee", "Useful", "Happened", "Note", `Submitted at (${tz})`,
-  ],
-  cells: (r, tz) => [
-    r.meeting_id, r.day, formatLocalDateTime(r.starts_at, tz), tz, r.location_name, r.meeting_status,
-    r.attendee_name, r.attendee_email, r.other_attendee_name, yesNo(r.useful), yesNo(r.happened), r.note,
-    formatLocalDateTime(r.submitted_at, tz),
-  ],
+  headers: () => ["Day", "Time zone", "Meetings ended", "Held", "No-show", "Not marked yet", "Ratings given"],
+  cells: (r) => [r.day, r.time_zone, r.meetings_ended, r.meetings_held, r.meetings_no_show, r.meetings_unmarked, r.ratings],
 };
 
 export function attendeesCsv(rows: readonly AttendeeExportRow[], timeZone: string): string {

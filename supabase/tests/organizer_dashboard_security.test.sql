@@ -184,25 +184,26 @@ begin
   end if;
   raise notice 'ok - the paged meeting export returns all 2,002 meetings once each, in %', clock_timestamp() - t0;
 
+  -- NET-07-5: the feedback export is per day, so it stays a handful of rows however many ratings exist,
+  -- and its rating counts add up to every rating (2 seeded + 1,000 bulk).
   t0 := clock_timestamp();
-  select count(*) into v_total
-  from generate_series(0, 1000, 1000) as o,
-       lateral networking.export_feedback('e0000000-0000-4000-8000-000000000001', 1000, o) as x;
-  if v_total <> 1002 then
-    raise exception 'not ok - paged feedback export returned % rows, expected 1002', v_total;
+  select count(*), coalesce(sum(x.ratings), 0) into v_total, v_distinct
+  from networking.export_feedback('e0000000-0000-4000-8000-000000000001', 1000, 0) as x;
+  if v_total > 10 or v_distinct <> 1002 then
+    raise exception 'not ok - feedback export returned % day rows with % ratings, expected a few days and 1002', v_total, v_distinct;
   end if;
   if clock_timestamp() - t0 > interval '10 seconds' then
-    raise exception 'not ok - the paged feedback export took %', clock_timestamp() - t0;
+    raise exception 'not ok - the feedback export took %', clock_timestamp() - t0;
   end if;
-  raise notice 'ok - the paged feedback export returns all 1,002 rows, in %', clock_timestamp() - t0;
+  raise notice 'ok - the feedback export counts all 1,002 ratings in % day rows, in %', v_total, clock_timestamp() - t0;
 end;
 $$;
 select tests.ok((select count(*) from networking.audit_log where action = 'export.meetings') = 1
   and (select (after->>'rows')::int from networking.audit_log where action = 'export.meetings') = 2002,
   'three meeting pages: one audit row with 2,002 rows');
 select tests.ok((select count(*) from networking.audit_log where action = 'export.feedback') = 1
-  and (select (after->>'rows')::int from networking.audit_log where action = 'export.feedback') = 1002,
-  'two feedback pages: one audit row with 1,002 rows');
+  and (select (after->>'rows')::int from networking.audit_log where action = 'export.feedback') <= 10,
+  'the feedback export: one audit row, counting day rows');
 
 -- The dashboard and the meetings table stay fast on the same large event.
 do $$

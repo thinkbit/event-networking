@@ -7,7 +7,7 @@ import { EXPORT_KINDS, EXPORT_LABELS, type ExportKind } from "@/lib/domain/expor
 const DESCRIPTIONS: Record<ExportKind, string> = {
   attendees: "Everyone invited or joined: name, email, company, job title, group, status.",
   meetings: "Every meeting: day, local start and end, location, status and both attendees.",
-  feedback: "Ratings and notes attendees left after a meeting.",
+  feedback: "Meeting feedback as totals per day: meetings held, no-show and ratings given. No names or notes.",
 };
 
 type ExportPanelProps = { eventId: string; timeZone: string; canExport: boolean };

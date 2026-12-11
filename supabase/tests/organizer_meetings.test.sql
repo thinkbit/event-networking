@@ -190,12 +190,20 @@ select tests.ok((select bool_and(time_zone = 'Asia/Manila' and source = 'request
   from networking.export_meetings('e0000000-0000-4000-8000-000000000001')),
   'meetings export: time zone, source and day');
 
-select tests.ok((select count(*) from networking.export_feedback('e0000000-0000-4000-8000-000000000001')) = 2,
-  'feedback export: the 2 seeded feedback rows');
-select tests.ok((select count(*) from networking.export_feedback('e0000000-0000-4000-8000-000000000001') where note = 'Useful intro to the sample payment gateway.' and useful and happened) = 1,
-  'feedback export: note, useful and happened');
-select tests.ok((select bool_and(time_zone = 'Asia/Manila' and other_attendee_name <> attendee_name) from networking.export_feedback('e0000000-0000-4000-8000-000000000001')),
-  'feedback export: time zone and the other attendee of the meeting');
+-- NET-07-5: the feedback export is aggregates only (one row per day): no rater, no note, no split.
+select tests.ok((select count(*) from networking.export_feedback('e0000000-0000-4000-8000-000000000001')) = 1,
+  'feedback export: one row, for the one day with meetings (10 Dec 2026)');
+select tests.ok((select bool_and(day = '2026-12-10' and time_zone = 'Asia/Manila' and ratings = 2)
+  from networking.export_feedback('e0000000-0000-4000-8000-000000000001')),
+  'feedback export: day, time zone and the number of ratings (the 2 seeded rows)');
+select tests.ok((select array(select k from jsonb_object_keys(to_jsonb(x)) k order by k)
+                 from networking.export_feedback('e0000000-0000-4000-8000-000000000001') x limit 1)
+  = array['day','meetings_ended','meetings_held','meetings_no_show','meetings_unmarked','ratings','time_zone'],
+  'feedback export: only day, time zone and meeting / rating counts');
+select tests.ok(not exists (
+  select 1 from networking.export_feedback('e0000000-0000-4000-8000-000000000001') x
+  where to_jsonb(x)::text ilike '%sample payment gateway%' or to_jsonb(x)::text ilike '%@example.%' or to_jsonb(x)::text ilike '%Sample Attendee%'),
+  'feedback export: no note, no email, no attendee name');
 
 -- Privacy: private chat messages and contact notes (seeded in event 1) never appear in any export.
 select tests.ok(not exists (
@@ -217,8 +225,8 @@ select tests.ok((select count(*) from networking.audit_log where action = 'expor
   'export.attendees: actor, org, event, row count and time zone are logged');
 select tests.ok((select count(*) from networking.audit_log where action = 'export.meetings' and (after->>'rows')::int = 2) >= 1,
   'export.meetings is logged with its row count');
-select tests.ok((select count(*) from networking.audit_log where action = 'export.feedback' and (after->>'rows')::int = 2) >= 1,
-  'export.feedback is logged with its row count');
+select tests.ok((select count(*) from networking.audit_log where action = 'export.feedback' and (after->>'rows')::int = 1) >= 1,
+  'export.feedback is logged with its row count (one day)');
 select tests.ok(not exists (select 1 from networking.audit_log where action like 'export.%' and after::text ilike '%@example%'),
   'audit rows hold counts, never exported personal data');
 rollback;

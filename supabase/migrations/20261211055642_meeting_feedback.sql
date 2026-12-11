@@ -24,8 +24,11 @@
 --      withheld (null) until at least 3 ratings exist, so a figure can never be one person's answer.
 --      Notes are never aggregated or shown to organizers.
 --
--- The organizer CSV export export_feedback() (NET-08-3, SECURITY DEFINER, owner/admin, audited) is not
--- changed here and still returns raw rows; see docs/modules/NET-07.md.
+--   5. export_feedback(event, limit, offset) (NET-08-3, owner/admin CSV, audited) used to return each
+--      rating with the rater's name and email and the free-text note, which went around the policy
+--      above. It now returns AGGREGATES only: one row per event day with meeting counts and the
+--      number of ratings. No rater, no note, no useful / not useful split (the split is only on the
+--      dashboard, as a total, so a small day cannot be worked out by subtraction).
 --
 -- New error: NW016 = the meeting has not ended yet.
 
@@ -182,6 +185,8 @@ begin
   -- An organizer's mark stands: only move a meeting that is still scheduled, or whose status is
   -- still what the attendees' earlier answers meant.
   if (v_status = 'scheduled' or v_status = v_before) and v_after is distinct from v_status then
+    -- The meetings guard trigger lets this through on purpose: the function is SECURITY DEFINER, so
+    -- current_user is the table owner, not the attendee (who may only cancel a meeting directly).
     update networking.meetings set status = v_after where id = p_meeting;
 
     select e.org_id into v_org from networking.events e where e.id = v_t.o_event;
@@ -272,3 +277,80 @@ revoke all on function networking.meeting_outcome_summary(uuid) from public, ano
 grant execute on function networking.meeting_outcome_summary(uuid) to authenticated, service_role;
 revoke all on function networking._feedback_target(uuid) from public, anon, authenticated;
 revoke all on function networking._meeting_answered_outcome(uuid) from public, anon, authenticated;
+
+
+-- 6. export_feedback: aggregates only ---------------------------------------------------------------
+-- Same signature, same checks (owner/admin of the event's organization, NW003; anon has no grant), same
+-- paging and audit behaviour (the page at offset 0 writes one export.feedback row, with the row count);
+-- the columns change, so the old function is dropped first.
+drop function networking.export_feedback(uuid, integer, integer);
+
+create function networking.export_feedback(p_event uuid, p_limit integer default 1000, p_offset integer default 0)
+returns table (
+  day date,
+  time_zone text,
+  meetings_ended integer,
+  meetings_held integer,
+  meetings_no_show integer,
+  meetings_unmarked integer,
+  ratings integer
+)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+#variable_conflict use_column
+declare
+  v_uid uuid := (select auth.uid());
+  v_org uuid;
+  v_tz text;
+  v_limit integer := least(greatest(coalesce(p_limit, 1000), 1), 1000);
+  v_offset integer := greatest(coalesce(p_offset, 0), 0);
+  v_days bigint;
+begin
+  select e.org_id, e.time_zone into v_org, v_tz from networking.events e where e.id = p_event;
+  if v_uid is null or not found or not networking.has_org_role(v_org, array['owner', 'admin']) then
+    raise exception 'not allowed' using errcode = 'NW003';
+  end if;
+
+  if v_offset = 0 then
+    select pg_catalog.count(distinct w.day) into v_days
+    from networking.meetings m
+    join networking.slots s on s.event_id = m.event_id and s.id = m.slot_id
+    join networking.meeting_windows w on w.event_id = s.event_id and w.id = s.window_id
+    where m.event_id = p_event and m.status <> 'cancelled';
+    insert into networking.audit_log (org_id, event_id, actor_id, action, target_table, after)
+    values (v_org, p_event, v_uid, 'export.feedback', 'meeting_feedback',
+            pg_catalog.jsonb_build_object('rows', v_days, 'time_zone', v_tz));
+  end if;
+
+  return query
+  select
+    w.day,
+    v_tz,
+    (pg_catalog.count(*) filter (where s.ends_at <= pg_catalog.now()))::integer,
+    (pg_catalog.count(*) filter (where m.status = 'held'))::integer,
+    (pg_catalog.count(*) filter (where m.status = 'no_show'))::integer,
+    (pg_catalog.count(*) filter (where m.status = 'scheduled' and s.ends_at <= pg_catalog.now()))::integer,
+    (pg_catalog.sum(coalesce(r.n, 0)))::integer
+  from networking.meetings m
+  join networking.slots s on s.event_id = m.event_id and s.id = m.slot_id
+  join networking.meeting_windows w on w.event_id = s.event_id and w.id = s.window_id
+  left join (
+    select f.meeting_id, pg_catalog.count(*) as n
+    from networking.meeting_feedback f
+    where f.event_id = p_event and f.useful is not null
+    group by f.meeting_id
+  ) r on r.meeting_id = m.id
+  where m.event_id = p_event and m.status <> 'cancelled'
+  group by w.day
+  order by w.day
+  limit v_limit offset v_offset;
+end;
+$$;
+
+comment on function networking.export_feedback(uuid, integer, integer) is
+  'One page (max 1000) of the feedback CSV export: per event day, meetings ended / held / no-show / not marked and the number of ratings. Aggregates only: never a rater, a note or the useful / not useful split (NET-07-5). Owner/admin only (NW003); the first page (offset 0) writes the audit_log row export.feedback.';
+
+revoke all on function networking.export_feedback(uuid, integer, integer) from public, anon;
+grant execute on function networking.export_feedback(uuid, integer, integer) to authenticated;

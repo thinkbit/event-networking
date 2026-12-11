@@ -49,19 +49,13 @@ const meeting: MeetingExportRow = {
 };
 
 const feedback: FeedbackExportRow = {
-  meeting_id: meeting.meeting_id,
   day: "2026-12-10",
-  starts_at: meeting.starts_at,
   time_zone: TZ,
-  location_name: "Table 1",
-  meeting_status: "held",
-  attendee_name: "Sample Attendee 01",
-  attendee_email: "attendee01@example.ph",
-  other_attendee_name: "Sample Attendee 02",
-  useful: true,
-  happened: false,
-  note: 'Great, "very" useful',
-  submitted_at: "2026-12-10T03:00:00+00:00",
+  meetings_ended: 2,
+  meetings_held: 1,
+  meetings_no_show: 0,
+  meetings_unmarked: 1,
+  ratings: 2,
 };
 
 const lines = (csv: string) => csv.split("\r\n");
@@ -135,19 +129,15 @@ describe("meetingsCsv", () => {
 });
 
 describe("feedbackCsv", () => {
-  it("writes yes / no for the ratings and quotes the note", () => {
+  it("writes one line per day with counts only", () => {
     const csv = lines(feedbackCsv([feedback], TZ));
-    expect(csv[0]).toBe(
-      "Meeting ID,Day,Start (Asia/Manila),Time zone,Location,Meeting status,Attendee,Attendee email,Other attendee,Useful,Happened,Note,Submitted at (Asia/Manila)",
-    );
-    expect(csv[1]).toBe(
-      `${meeting.meeting_id},2026-12-10,2026-12-10 09:00,${TZ},Table 1,held,Sample Attendee 01,attendee01@example.ph,Sample Attendee 02,yes,no,"Great, ""very"" useful",2026-12-10 11:00`,
-    );
+    expect(csv[0]).toBe("Day,Time zone,Meetings ended,Held,No-show,Not marked yet,Ratings given");
+    expect(csv[1]).toBe("2026-12-10,Asia/Manila,2,1,0,1,2");
   });
 
-  it("leaves unanswered ratings and a missing note empty", () => {
-    const row = lines(feedbackCsv([{ ...feedback, useful: null, happened: null, note: null }], TZ))[1];
-    expect(row).toContain("Sample Attendee 02,,,,2026-12-10 11:00");
+  it("has no column for a person, an email, a note or the useful / not useful split (NET-07-5)", () => {
+    const header = lines(feedbackCsv([], TZ))[0].toLowerCase();
+    for (const word of ["attendee", "email", "note", "name", "useful"]) expect(header).not.toContain(word);
   });
 });
 
@@ -223,10 +213,12 @@ describe("CSV injection: cells that start with = + - @ are escaped in every expo
     for (const cell of dataCells(csv).map((c) => c.replace(/^"/, ""))) expect(cell).not.toMatch(/^[=+\-@]/);
   });
 
-  it.each(FORMULAS)("feedback: %s typed into the note", (formula) => {
-    const csv = feedbackCsv([{ ...feedback, note: formula }], TZ);
+  it.each(FORMULAS)("feedback: %s cannot reach the file, which holds no free text (NET-07-5)", (formula) => {
+    // Even if a row carried a note or a name (it must not), the file only writes its fixed counts.
+    const row = { ...feedback, note: formula, attendee_name: formula } as unknown as FeedbackExportRow;
+    const csv = feedbackCsv([row], TZ);
+    expect(csv).not.toContain(formula.slice(0, 3));
     for (const cell of dataCells(csv).map((c) => c.replace(/^"/, ""))) expect(cell).not.toMatch(/^[=+\-@]/);
-    expect(csv).toContain("'" + formula.slice(0, 2));
   });
 
   it("keeps the text of the cell, only prefixed (nothing is lost)", () => {
