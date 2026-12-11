@@ -8,6 +8,7 @@ import { DayTable } from "@/components/dashboard/day-table";
 import { DayChart } from "@/components/dashboard/day-chart";
 import { DayFilter } from "@/components/dashboard/dashboard-filters";
 import { KpiGrid } from "@/components/dashboard/kpi-grid";
+import { OutcomeSummaryView } from "@/components/dashboard/outcome-summary";
 import { EmptyState } from "@/components/empty-state";
 import { ErrorBlock } from "@/components/error-block";
 import { EventPicker } from "@/components/event-picker";
@@ -21,6 +22,7 @@ import { parseDashboardQuery } from "@/lib/dashboard/input";
 import { fetchEventDashboard, listManagedEvents } from "@/lib/dashboard/queries";
 import { formatDayLabel, resolveDay, selectFigures, type EventDashboard } from "@/lib/domain/dashboard";
 import { meetingsHref } from "@/lib/domain/meetings";
+import { fetchOutcomeSummary, type OutcomeSummaryResult } from "@/lib/meetings/feedback";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Organizer dashboard" };
@@ -65,7 +67,7 @@ export default async function OrganizerDashboardPage({ searchParams }: PageProps
     );
   const event = events.find((candidate) => candidate.id === eventId) ?? events[0];
 
-  const result = await fetchEventDashboard(supabase, event.id);
+  const [result, outcomes] = await Promise.all([fetchEventDashboard(supabase, event.id), fetchOutcomeSummary(event.id)]);
   if (!result.ok && result.forbidden) redirect("/forbidden");
 
   return (
@@ -96,7 +98,7 @@ export default async function OrganizerDashboardPage({ searchParams }: PageProps
       />
 
       {result.ok ? (
-        <DashboardBody eventId={event.id} dashboard={result.dashboard} requestedDay={query.day} />
+        <DashboardBody eventId={event.id} dashboard={result.dashboard} requestedDay={query.day} outcomes={outcomes} />
       ) : (
         <ErrorBlock title="Could not load the figures" description={result.message} />
       )}
@@ -108,10 +110,12 @@ function DashboardBody({
   eventId,
   dashboard,
   requestedDay,
+  outcomes,
 }: {
   eventId: string;
   dashboard: EventDashboard;
   requestedDay: string | null;
+  outcomes: OutcomeSummaryResult;
 }) {
   const dayOptions = dashboard.days.map((d) => d.day).filter((d): d is string => d !== null);
   const selectedDay = resolveDay(requestedDay, dayOptions);
@@ -140,6 +144,19 @@ function DashboardBody({
           </li>
           <li>Acceptance rate = accepted requests ÷ requests sent. Booked meetings exclude cancelled ones.</li>
         </ul>
+      </Section>
+
+      <Section
+        variant="plain"
+        id="outcomes-heading"
+        title="Meeting outcomes and feedback"
+        description="All days. Held and no-show meetings, and how attendees rated their meetings, as totals."
+      >
+        {outcomes.ok ? (
+          <OutcomeSummaryView summary={outcomes.summary} />
+        ) : (
+          <ErrorBlock title="Could not load the meeting outcomes" description={outcomes.message} />
+        )}
       </Section>
     </>
   );

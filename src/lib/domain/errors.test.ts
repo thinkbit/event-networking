@@ -26,6 +26,7 @@ describe("errorMessage", () => {
     expect(isNetworkingErrorCode("NW013")).toBe(true);
     expect(isNetworkingErrorCode("NW014")).toBe(true);
     expect(isNetworkingErrorCode("NW015")).toBe(true);
+    expect(isNetworkingErrorCode("NW016")).toBe(true);
     expect(isNetworkingErrorCode("NW999")).toBe(false);
     expect(isNetworkingErrorCode("toString")).toBe(false);
   });

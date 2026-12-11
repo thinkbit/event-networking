@@ -125,3 +125,32 @@ The usual rule of thumb is a QR about a tenth of the scanning distance, so about
 
 ### Not in this stage
 An unread badge in the sidebar, notifications, scanning with an in-app camera, and testing on real iOS and Android devices (the keyboard is simulated by shrinking the viewport in Chromium; Safari's behaviour is covered by the `keyboardInset()` unit tests only).
+
+## Stage 5: Stretch (meeting feedback and "did it happen?")
+
+Adds feedback after each meeting and a "did it happen?" answer. One migration (`20261211055642_meeting_feedback.sql`); the `meeting_feedback` table already existed (NET-01) and is reused.
+
+### Screens
+- **My agenda** (`/agenda`): meetings whose slot has ended move to a **Past meetings** section (grouped by day, newest first), listing held, no-show and still-unmarked meetings. Each card has the **feedback form** (Useful / Not useful, optional note) and the **meeting-happened control** (Yes, it happened / No, it did not happen, with the current status as a badge). Before the slot ends the card says when feedback opens. Cancelled meetings stay in their own list and take no feedback.
+- **Organizer dashboard** (`/organize`): a "Meeting outcomes and feedback" section with Meetings ended, Held, No-show, Not marked yet and Rated useful.
+
+### Rules
+- Feedback and "happened" open when `slots.ends_at <= now()` (`NW016` before; `NW004` if cancelled; `NW003` for anyone who is not one of the two attendees, signed out or removed).
+- One row per attendee per meeting (`unique (meeting_id, attendee_id)`); saving again replaces it. Note: trimmed, at most 1,000 characters (`23514`), plain text. `useful` is required for feedback (`22023`). The rating and the "happened" answer are independent columns of the same row.
+- Status from answers (`set_meeting_happened()`, mirrored by `nextStatus()` in `src/lib/domain/meeting-feedback.ts`): held if any attendee says yes, no-show if answers exist and nobody says yes. Status only moves when it is `scheduled` or equals what the earlier answers meant, so an organizer's mark (NET-08 `mark_meeting_outcome()`) is never overwritten. Changes are audited as `meeting.held` / `meeting.no_show` (`after.source = 'attendee'`); *held* fires the existing trigger that saves both people as contacts.
+- Visibility: `meeting_feedback` has one SELECT policy (`is_my_attendee(attendee_id)`) and no write policy; insert, update and delete are revoked from `authenticated`. Organizers, staff, platform admins and other orgs read nothing from the table. `meeting_outcome_summary(p_event)` gives organizers counts only, and withholds the useful / not useful split below 3 ratings (`MIN_RATINGS_FOR_SPLIT`) so one answer cannot be traced to a person. Cancelled meetings are not counted.
+
+### Interaction with the feedback export (NET-08-3)
+`export_feedback()` (owner/admin CSV, audited) returns per-attendee rows with the note. It is unchanged in this stage, so it is the one path where a note can leave the author, which does not match "visible only to the attendee who gave it and to organizers in aggregate". Options for a follow-up: aggregate the export (no attendee, no note), or drop it. This needs a decision from the organizers; it is flagged in the PR.
+
+### Server code
+- SQL: `save_meeting_feedback`, `set_meeting_happened`, `meeting_outcome_summary` (SECURITY DEFINER, `search_path = ''`, granted to `authenticated`), internal `_feedback_target` and `_meeting_answered_outcome` (not callable by clients). `src/lib/supabase/types.ts` has the three function blocks; `NW016` is in `src/lib/domain/errors.ts`.
+- App: `src/lib/domain/meeting-feedback.ts` (pure rules), `src/lib/meetings/feedback.ts` (loads), `src/app/(app)/agenda/feedback-actions.ts` (server actions: `requireUser()`, zod, RPC), `src/components/feedback/*`, `src/components/dashboard/outcome-summary.tsx`. `src/lib/meetings/agenda.ts` (NET-06) now also loads held and no-show meetings; `src/app/(app)/organize/page.tsx` (NET-08) shows the new section.
+
+### Tests
+- SQL: `supabase/tests/meeting_feedback.test.sql` (84 checks): policies and privileges, timing around the slot end, replace and validation, not-yours cases (non-participant, organizer, other org, platform admin, anon, removed attendee), cancelled meetings, direct writes denied, reads by every role, "happened" rules and audit, organizer mark wins, aggregate counts and the 3-rating threshold. Checked by mutation: removing the end-of-slot check, letting organizers read rows, letting an answer overwrite an organizer's mark, and lowering the threshold each make a named test fail.
+- Unit: `meeting-feedback.test.ts`, `errors.test.ts`, `feedback-actions.test.ts`, `src/components/feedback/feedback.test.tsx`.
+- axe: `e2e/meeting-feedback-accessibility.spec.ts` (needs the local stack; skips before the seed meeting ends). In this session axe-core was also run in Chromium against the built CSS on 16 states (past meetings empty and saved, form errors and success, over-limit note, organizer summary with the split withheld), light and dark, 375 px and 1440 px: no violations of any impact; a deliberately bad page (low contrast, unlabeled input) was flagged, so the check does detect problems.
+
+### Not in this stage
+Changing the NET-08-3 export, emailing feedback requests (emails are only queued in the outbox, nothing is sent), and showing feedback to the other attendee.
