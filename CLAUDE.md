@@ -70,7 +70,7 @@ supabase/tests/       SQL/RLS tests (rls_test.sql) + local runner (run.sh) + aut
 - **Emails are never sent.** Write them to `networking.outbox` (status `queued`). Attendee-triggered emails are written by SECURITY DEFINER functions (attendees cannot insert into the outbox).
 - **Matching is rule-based and explainable.** Use `matchScore()` / `rankRecommendations()` from `@/lib/domain/matching`; keep it in sync with `networking._is_match` (used for `matches` visibility).
 - **Slots and times:** generate with `generate_slots()` (mirrored by `generateSlots()`); store `timestamptz`; display in the event's `time_zone` (default Asia/Manila) with `formatLocalTime()` / `formatSlotLabel()`.
-- **Dependencies: MIT / Apache-2.0 / BSD / ISC only.** No GPL/AGPL (CI license check fails the PR). Prefer what is already installed (check the license of any QR or CSV library before adding it).
+- **Dependencies: MIT / Apache-2.0 / BSD / ISC only.** No GPL/AGPL (CI license check fails the PR). Prefer what is already installed (check the license of any QR or CSV library before adding it). Exception (approved by the organizer): MPL-2.0 is allowed for **dev-only, unmodified** test tools, such as `@axe-core/playwright` and `axe-core` (in `devDependencies`, never in the production build). Say so in the PR description.
 - Stay inside your task's scope. When you build a page, replace its `<PlaceholderPage />` and keep the nav entry in `src/config/navigation.ts`.
 - UI: shadcn/ui components + Tailwind tokens (`bg-primary`, `text-muted-foreground`, `bg-brand`); no hardcoded colors. Mobile-first (attendees use phones), check 375px and 1440px. Labels on inputs, `aria-label` on icon-only buttons, visible focus.
 
