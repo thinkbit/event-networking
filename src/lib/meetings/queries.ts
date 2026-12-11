@@ -28,11 +28,32 @@ export async function loadMeetings(eventId: string, filters: MeetingFilters): Pr
     p_offset: (filters.page - 1) * MEETINGS_PAGE_SIZE,
   });
   if (error) return { ok: false, forbidden: error.code === "NW003", message: errorMessage(error) };
+  let parsed: ReturnType<typeof parseMeetingRows>;
   try {
-    return { ok: true, ...parseMeetingRows(data) };
+    parsed = parseMeetingRows(data);
   } catch {
     return { ok: false, forbidden: false, message: "The meetings list returned unexpected data." };
   }
+  return { ok: true, total: parsed.total, rows: await markOrganizerBooked(eventId, parsed.rows) };
+}
+
+/**
+ * Flags the rows an organizer booked (NET-06-5). event_meetings() does not return that column, so one
+ * extra read of this page's meetings (RLS: organizers read their event's meetings) fills it in. If the
+ * read fails the table still shows, without the label.
+ */
+async function markOrganizerBooked(eventId: string, rows: MeetingRow[]): Promise<MeetingRow[]> {
+  if (rows.length === 0) return rows;
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("meetings")
+    .select("id")
+    .eq("event_id", eventId)
+    .eq("booked_by_organizer", true)
+    .in("id", rows.map((row) => row.id));
+  if (error) return rows;
+  const booked = new Set((data ?? []).map((meeting) => meeting.id));
+  return rows.map((row) => (booked.has(row.id) ? { ...row, bookedByOrganizer: true } : row));
 }
 
 export type FilterOption = { id: string; name: string };

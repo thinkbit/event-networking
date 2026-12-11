@@ -10,11 +10,13 @@ const maybeSingle = vi.fn();
 const loadMyAttendances = vi.fn();
 const loadBusySlotIds = vi.fn();
 const loadRequestSlotEnd = vi.fn();
+const loadRequestLimits = vi.fn();
 
 vi.mock("@/lib/auth/session", () => ({ requireUser: () => requireUser() }));
 vi.mock("next/cache", () => ({ revalidatePath: (path: string) => revalidatePath(path) }));
 vi.mock("next/navigation", () => ({ redirect: (url: string) => redirect(url) }));
 vi.mock("@/lib/attendee/attendance", () => ({ loadMyAttendances: () => loadMyAttendances() }));
+vi.mock("@/lib/meetings/limits", () => ({ loadRequestLimits: (id: string) => loadRequestLimits(id) }));
 vi.mock("@/lib/meetings/requests", () => ({
   loadBusySlotIds: (id: string) => loadBusySlotIds(id),
   loadRequestSlotEnd: (id: string) => loadRequestSlotEnd(id),
@@ -51,6 +53,35 @@ beforeEach(() => {
   loadBusySlotIds.mockResolvedValue([]);
   loadRequestSlotEnd.mockResolvedValue("2999-01-01T00:00:00Z");
   rpc.mockResolvedValue({ data: "new-id", error: null });
+  loadRequestLimits.mockResolvedValue({ maxRequestsPerDay: 5, maxPendingRequests: 3 });
+});
+
+describe("sendRequest over the organizer's request limits (NET-06-5)", () => {
+  it("names the daily limit and its number", async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: "NW016", message: "daily request limit reached (5 per day)" } });
+    const result = await send();
+    expect(result.error).toContain("limit of 5 requests per day");
+    expect(loadRequestLimits).toHaveBeenCalledWith(EVENT);
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it("names the pending limit and its number", async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: "NW017", message: "pending request limit reached (3 at once)" } });
+    const result = await send();
+    expect(result.error).toContain("limit of 3 pending requests at once");
+  });
+
+  it("falls back to the fixed message when the limits cannot be read", async () => {
+    loadRequestLimits.mockResolvedValue(null);
+    rpc.mockResolvedValue({ data: null, error: { code: "NW016", message: "x" } });
+    expect((await send()).error).toMatch(/daily limit of meeting requests/);
+  });
+
+  it("does not read the limits for other errors", async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: "NW003", message: "x" } });
+    await send();
+    expect(loadRequestLimits).not.toHaveBeenCalled();
+  });
 });
 
 describe("sendRequest", () => {

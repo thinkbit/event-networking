@@ -8,6 +8,7 @@ import { requireUser } from "@/lib/auth/session";
 import { errorMessage } from "@/lib/domain/errors";
 import { answerRequestInput, requestErrorMessage, sendRequestInput, slotHasPassed } from "@/lib/domain/meeting-requests";
 import { firstIssue } from "@/lib/domain/tag-input";
+import { loadRequestLimits } from "@/lib/meetings/limits";
 import { loadBusySlotIds, loadRequestSlotEnd } from "@/lib/meetings/requests";
 import { createClient } from "@/lib/supabase/server";
 
@@ -53,7 +54,11 @@ export async function sendRequest(_prev: RequestFormState, formData: FormData): 
   if (busy.has(slotId)) return { error: errorMessage({ code: "NW001" }) };
 
   const { error } = await supabase.rpc("request_meeting", { p_to_attendee: toAttendeeId, p_slot: slotId, p_message: message });
-  if (error) return { error: requestErrorMessage(error) };
+  if (error) {
+    // NW016 / NW017: the organizer's request limits (NET-06-5). Name the limit and its number.
+    const limits = error.code === "NW016" || error.code === "NW017" ? await loadRequestLimits(eventId) : null;
+    return { error: requestErrorMessage(error, limits) };
+  }
 
   done("sent");
 }
