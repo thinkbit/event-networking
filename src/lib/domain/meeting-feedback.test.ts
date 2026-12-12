@@ -147,7 +147,7 @@ describe("happenedInput", () => {
 
 describe("feedbackErrorMessage", () => {
   it("explains each business error in words and never passes database text through", () => {
-    expect(feedbackErrorMessage({ code: "NW016" })).toBe(NETWORKING_ERRORS.NW016);
+    expect(feedbackErrorMessage({ code: "NW018" })).toBe(NETWORKING_ERRORS.NW018);
     expect(feedbackErrorMessage({ code: "NW004" })).toMatch(/cancelled/);
     expect(feedbackErrorMessage({ code: "NW003" })).toMatch(/took part in/);
     expect(feedbackErrorMessage({ code: "23514" })).toMatch(/1,000 characters/);

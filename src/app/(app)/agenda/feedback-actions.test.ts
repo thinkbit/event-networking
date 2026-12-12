@@ -50,7 +50,7 @@ describe("saveMeetingFeedback", () => {
   });
 
   it("says when the meeting has not ended, was cancelled, or is not the caller's", async () => {
-    rpc.mockResolvedValue({ data: null, error: { code: "NW016", message: "x" } });
+    rpc.mockResolvedValue({ data: null, error: { code: "NW018", message: "x" } });
     expect(await save()).toEqual({ ok: false, error: expect.stringMatching(/has not ended yet/) });
     rpc.mockResolvedValue({ data: null, error: { code: "NW004", message: "x" } });
     expect(await save()).toEqual({ ok: false, error: expect.stringMatching(/cancelled/) });
@@ -95,7 +95,7 @@ describe("setMeetingHappened", () => {
   });
 
   it("explains database refusals in words", async () => {
-    rpc.mockResolvedValue({ data: null, error: { code: "NW016", message: "x" } });
+    rpc.mockResolvedValue({ data: null, error: { code: "NW018", message: "x" } });
     expect(await setMeetingHappened({ meetingId: MEETING, happened: "no" })).toEqual({ ok: false, error: expect.stringMatching(/has not ended yet/) });
     expect(revalidatePath).not.toHaveBeenCalled();
   });

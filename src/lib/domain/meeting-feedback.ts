@@ -4,7 +4,7 @@
  * functions here mirror those rules for the screens and are pinned to them by tests:
  *
  *  - feedback and "happened" are possible only after the meeting's slot ended and not for a cancelled
- *    meeting (NW016 / NW004);
+ *    meeting (NW018 / NW004);
  *  - the meeting status follows the attendees' answers: held if anyone says it happened, no_show if
  *    answers exist and nobody does; an organizer's mark is not overwritten (nextStatus);
  *  - rating and note are private to the attendee who gave them; organizers see totals only, and the
@@ -26,7 +26,7 @@ export const MIN_RATINGS_FOR_SPLIT = 3;
 /** Never even normalize something absurd (a pasted file); far above the real limit. */
 const RAW_INPUT_LIMIT = 20_000;
 
-/** A meeting is over once its slot's end is not in the future (the database raises NW016 while ends_at > now()). */
+/** A meeting is over once its slot's end is not in the future (the database raises NW018 while ends_at > now()). */
 export function hasEnded(endsAt: Date | string, now: Date = new Date()): boolean {
   return new Date(endsAt).getTime() <= now.getTime();
 }
@@ -133,7 +133,7 @@ export function feedbackErrorMessage(error: { code?: string | null } | null | un
     case "23514":
       return `Notes can be up to ${FEEDBACK_NOTE_MAX_LENGTH.toLocaleString("en-PH")} characters.`;
     default:
-      return errorMessage(error); // NW016 reads "This meeting has not ended yet…"
+      return errorMessage(error); // NW018 reads "This meeting has not ended yet…"
   }
 }
 

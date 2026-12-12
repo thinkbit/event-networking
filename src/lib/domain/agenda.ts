@@ -16,6 +16,8 @@ export type AgendaMeeting = {
   status: MeetingStatus;
   otherId: string;
   otherName: string;
+  /** NET-06-5: an organizer booked this meeting for both attendees. */
+  bookedByOrganizer?: boolean;
 };
 
 /** A meeting with its labels in the event time zone (12-hour clock, NET-06-4). */

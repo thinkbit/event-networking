@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 
 const MAX_MEETINGS = 200;
 
-const MEETING_COLUMNS = "id, slot_id, location_id, attendee_a, attendee_b, status";
+const MEETING_COLUMNS = "id, slot_id, location_id, attendee_a, attendee_b, status, booked_by_organizer";
 
 type MeetingRow = {
   id: string;
@@ -17,6 +17,7 @@ type MeetingRow = {
   attendee_a: string;
   attendee_b: string;
   status: AgendaMeeting["status"];
+  booked_by_organizer: boolean;
 };
 
 async function toAgenda(eventId: string, myAttendeeId: string, rows: MeetingRow[]): Promise<AgendaMeeting[]> {
@@ -48,6 +49,7 @@ async function toAgenda(eventId: string, myAttendeeId: string, rows: MeetingRow[
         otherId: otherOf(m),
         // The directory hides people who blocked the caller or whom the caller blocked.
         otherName: nameById.get(otherOf(m)) ?? "Attendee",
+        bookedByOrganizer: m.booked_by_organizer,
       },
     ];
   });

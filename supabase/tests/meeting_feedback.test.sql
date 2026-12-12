@@ -42,12 +42,12 @@ alter table networking.slots drop constraint slots_no_overlap; -- test times may
 update networking.slots set starts_at = now() + interval '1 day', ends_at = now() + interval '1 day 15 minutes' where id = :'s1';
 delete from networking.meeting_feedback;
 select tests.login('b0000000-0000-4000-8000-000000000011'); -- 01
-select tests.throws(format($$select networking.save_meeting_feedback(%L, true, 'Good')$$, :'m1'), 'NW016', 'feedback before the slot ends is refused (NW016)');
-select tests.throws(format($$select networking.set_meeting_happened(%L, true)$$, :'m1'), 'NW016', 'marking "happened" before the slot ends is refused (NW016)');
+select tests.throws(format($$select networking.save_meeting_feedback(%L, true, 'Good')$$, :'m1'), 'NW018', 'feedback before the slot ends is refused (NW018)');
+select tests.throws(format($$select networking.set_meeting_happened(%L, true)$$, :'m1'), 'NW018', 'marking "happened" before the slot ends is refused (NW018)');
 reset role;
 update networking.slots set starts_at = now() - interval '5 minutes', ends_at = now() + interval '5 minutes' where id = :'s1';
 select tests.login('b0000000-0000-4000-8000-000000000011');
-select tests.throws(format($$select networking.save_meeting_feedback(%L, true, 'Good')$$, :'m1'), 'NW016', 'a meeting still in progress cannot be rated either');
+select tests.throws(format($$select networking.save_meeting_feedback(%L, true, 'Good')$$, :'m1'), 'NW018', 'a meeting still in progress cannot be rated either');
 reset role;
 update networking.slots set ends_at = now() - interval '1 second' where id = :'s1';
 select tests.login('b0000000-0000-4000-8000-000000000011');

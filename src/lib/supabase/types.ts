@@ -811,6 +811,39 @@ export type Database = {
           },
         ];
       };
+      /** NET-06-5: per-attendee limits on meeting requests for one event (null or no row = no limit). Owners/admins write. */
+      request_limits: {
+        Row: {
+          event_id: string;
+          max_requests_per_day: number | null;
+          max_pending_requests: number | null;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        Insert: {
+          event_id: string;
+          max_requests_per_day?: number | null;
+          max_pending_requests?: number | null;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          event_id?: string;
+          max_requests_per_day?: number | null;
+          max_pending_requests?: number | null;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "request_limits_event_id_fkey";
+            columns: ["event_id"];
+            isOneToOne: true;
+            referencedRelation: "events";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       /** NET-04-5: weight (0-5) of each match factor for one event. No row = defaults 2, 4, 1. Owners/admins write. */
       matchmaking_settings: {
         Row: {
@@ -937,6 +970,8 @@ export type Database = {
           created_by: string | null;
           created_at: string;
           updated_at: string;
+          /** NET-06-5: an organizer booked it (organizer_book_meeting); request_id is null then. */
+          booked_by_organizer: boolean;
         };
         Insert: {
           id?: string;
@@ -950,6 +985,7 @@ export type Database = {
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
+          booked_by_organizer?: boolean;
         };
         Update: {
           id?: string;
@@ -963,6 +999,7 @@ export type Database = {
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
+          booked_by_organizer?: boolean;
         };
         Relationships: [
           {
@@ -1469,8 +1506,14 @@ export type Database = {
       /** Recipient only. Returns the meeting id. Errors NW001-NW006. */
       accept_meeting_request: { Args: { request_id: string }; Returns: string };
       /**
+       * NET-06-5: an organizer books a scheduled meeting for two joined attendees in a slot (same double-booking and
+       * location rules as accept_meeting_request; group rules do not apply, blocks do). Returns the meeting id.
+       * Errors NW001 busy, NW002 no free table, NW003 not allowed, NW006 event not open.
+       */
+      organizer_book_meeting: { Args: { p_attendee_a: string; p_attendee_b: string; p_slot: string }; Returns: string };
+      /**
        * Sends a meeting request as the caller (NET-06-1). Message max 300 characters (trimmed, blank = null).
-       * Returns the request id. Errors NW003 (group rule, block, other event), NW005 (slot), NW006, 22023, 23505.
+       * Returns the request id. Errors NW003 (group rule, block, other event), NW005 (slot), NW006, NW016 (daily limit), NW017 (pending limit), 22023, 23505.
        */
       request_meeting: { Args: { p_to_attendee: string; p_slot: string; p_message?: string | null }; Returns: string };
       /** Recipient declines a pending request (NET-06-1). Errors NW003, NW004 (already answered), NW005. */
@@ -1846,7 +1889,7 @@ export type Database = {
       /**
        * NET-07-5: the caller rates their side of a finished meeting: useful or not, with an optional note
        * (up to 1,000 characters, stored trimmed). Saving again replaces the rating. Returns the feedback id.
-       * Errors: NW003 (not yours or not signed in), NW004 (cancelled), NW016 (slot has not ended), 22023 (no rating),
+       * Errors: NW003 (not yours or not signed in), NW004 (cancelled), NW018 (slot has not ended), 22023 (no rating),
        * 23514 (note too long).
        */
       save_meeting_feedback: {
@@ -1856,7 +1899,7 @@ export type Database = {
       /**
        * NET-07-5: either attendee says whether a finished meeting happened. The answer is kept on the caller's own
        * feedback row and sets the meeting status (held if anyone says it did, no_show otherwise; an organizer's mark
-       * is not overwritten). Returns the meeting status afterwards. Errors: NW003, NW004, NW016, 22023.
+       * is not overwritten). Returns the meeting status afterwards. Errors: NW003, NW004, NW018, 22023.
        */
       set_meeting_happened: {
         Args: { p_meeting: string; p_happened: boolean };

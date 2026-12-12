@@ -30,7 +30,7 @@
 --      number of ratings. No rater, no note, no useful / not useful split (the split is only on the
 --      dashboard, as a total, so a small day cannot be worked out by subtraction).
 --
--- New error: NW016 = the meeting has not ended yet.
+-- New error: NW018 = the meeting has not ended yet.
 
 -- 1. RLS: own rows only, writes only through the RPCs ----------------------------------------------
 drop policy "meeting_feedback_select_own_or_managers" on networking.meeting_feedback;
@@ -86,7 +86,7 @@ begin
     raise exception 'a cancelled meeting has no feedback' using errcode = 'NW004';
   end if;
   if v_ends > pg_catalog.now() then
-    raise exception 'the meeting has not ended yet' using errcode = 'NW016';
+    raise exception 'the meeting has not ended yet' using errcode = 'NW018';
   end if;
 
   o_event := v_event;
@@ -149,7 +149,7 @@ end;
 $$;
 
 comment on function networking.save_meeting_feedback(uuid, boolean, text) is
-  'The caller rates their side of a finished meeting: useful or not, optional note (1,000 characters). NW003 not yours / not signed in, NW004 cancelled, NW016 not ended yet, 22023 no rating, 23514 note too long. Saving again replaces the rating. Returns the feedback id.';
+  'The caller rates their side of a finished meeting: useful or not, optional note (1,000 characters). NW003 not yours / not signed in, NW004 cancelled, NW018 not ended yet, 22023 no rating, 23514 note too long. Saving again replaces the rating. Returns the feedback id.';
 
 -- 4. set_meeting_happened --------------------------------------------------------------------------
 create or replace function networking.set_meeting_happened(p_meeting uuid, p_happened boolean)

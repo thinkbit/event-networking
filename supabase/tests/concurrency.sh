@@ -19,6 +19,10 @@
 #      -> one meeting, one table, the loser answers NW002 and its request stays pending
 #   7. (NET-06-3) two unrelated pairs accept at once with several tables
 #      -> two meetings at two different tables, nobody twice in the slot
+#   8. (NET-06-5) one attendee sends two requests at once with a limit of 1 request per day
+#      -> exactly one request is stored, the other answers NW016
+#   9. (NET-06-5) an organizer books a person while that person's pending request is accepted
+#      -> exactly one meeting for that person in the slot, the accept answers NW004 (the booking expired its request)
 set -euo pipefail
 
 TEST_DB="${TEST_DB:-networking_test}"
@@ -28,7 +32,8 @@ OUT="$(mktemp -d)"
 cleanup() {
   rm -rf "$OUT"
   "${PSQL[@]}" -c "update networking.locations set active = true where event_id = 'e0000000-0000-4000-8000-000000000001'" >/dev/null 2>&1 || true
-  "${PSQL[@]}" -c "drop trigger if exists nw_test_delay on networking.meetings; drop function if exists public.nw_test_delay();" >/dev/null 2>&1 || true
+  "${PSQL[@]}" -c "delete from networking.request_limits where event_id = 'e0000000-0000-4000-8000-000000000001'; delete from networking.meeting_requests where from_attendee_id = 'c0000000-0000-4000-8000-000000000006'" >/dev/null 2>&1 || true
+  "${PSQL[@]}" -c "drop trigger if exists nw_test_delay on networking.meetings; drop trigger if exists nw_test_delay on networking.meeting_requests; drop function if exists public.nw_test_delay();" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 
@@ -51,6 +56,8 @@ begin
 end $$;
 drop trigger if exists nw_test_delay on networking.meetings;
 create trigger nw_test_delay after insert or update on networking.meetings for each row execute function public.nw_test_delay();
+drop trigger if exists nw_test_delay on networking.meeting_requests;
+create trigger nw_test_delay after insert on networking.meeting_requests for each row execute function public.nw_test_delay();
 SQL
 
 fail() { echo "not ok - $1"; exit 1; }
@@ -238,4 +245,42 @@ RA=$(result "$OUT/7a"); RB=$(result "$OUT/7b")
 [ "$(sql "select count(*) from (select attendee_id from networking.meeting_participants where slot_id = '$SLOT' and status = 'scheduled' group by attendee_id having count(*) > 1) d")" = 0 ] \
   || fail "7: nobody may be in two meetings in the slot"
 pass "two unrelated pairs accept the same slot at once with several tables: two meetings at two different tables"
+cleanup_slot "$SLOT"
+
+# ---------------------------------------------------------------------------------------------
+# 8. request limit: two requests of one attendee at once (limit 1 per day)
+# ---------------------------------------------------------------------------------------------
+A06=c0000000-0000-4000-8000-000000000006 # buyer
+U06=b0000000-0000-4000-8000-000000000016
+sql "delete from networking.meeting_requests where from_attendee_id = '$A06'" >/dev/null
+sql "insert into networking.request_limits (event_id, max_requests_per_day) values ('$EVENT', 1) on conflict (event_id) do update set max_requests_per_day = 1, max_pending_requests = null" >/dev/null
+call_as "$U06" "$HOLD" "$OUT/8a" "networking.request_meeting('$A02', '$SLOT')" &
+sleep 0.4
+call_as "$U06" 0 "$OUT/8b" "networking.request_meeting('$A04', '$SLOT')"
+wait
+RA=$(result "$OUT/8a"); RB=$(result "$OUT/8b")
+[ "$RA" = ok ] || fail "8: the first request should succeed, got '$RA'"
+[ "$RB" = NW016 ] || fail "8: the second request must answer NW016 (daily limit), got '$RB'"
+[ "$(sql "select count(*) from networking.meeting_requests where from_attendee_id = '$A06'")" = 1 ] \
+  || fail "8: a limit of 1 must leave exactly one stored request"
+pass "two requests of one attendee at once with a limit of 1 per day: exactly one is stored, the other gets NW016"
+sql "delete from networking.meeting_requests where from_attendee_id = '$A06'; delete from networking.request_limits where event_id = '$EVENT';" >/dev/null
+
+# ---------------------------------------------------------------------------------------------
+# 9. organizer booking racing an accept for the same attendee in one slot
+# ---------------------------------------------------------------------------------------------
+UORG=b0000000-0000-4000-8000-000000000001
+sql "update networking.locations set active = true where event_id = '$EVENT'" >/dev/null
+cleanup_slot "$SLOT"
+R1=$(new_request "$A01" "$A04" "$SLOT")
+call_as "$UORG" "$HOLD" "$OUT/9a" "networking.organizer_book_meeting('$A03', '$A04', '$SLOT')" &
+sleep 0.4
+accept "$U04" "$R1" 0 "$OUT/9b"
+wait
+RA=$(result "$OUT/9a"); RB=$(result "$OUT/9b")
+[ "$RA" = ok ] || fail "9: the organizer booking should succeed, got '$RA'"
+[ "$RB" = NW004 ] || fail "9: the accept must answer NW004 (the booking expired the request), got '$RB'"
+[ "$(sql "select count(*) from networking.meeting_participants where slot_id = '$SLOT' and attendee_id = '$A04' and status = 'scheduled'")" = 1 ] \
+  || fail "9: the attendee must be in exactly one meeting in the slot"
+pass "an organizer booking and an accept for the same attendee at once: exactly one meeting, the accept gets NW004 (its request expired)"
 cleanup_slot "$SLOT"

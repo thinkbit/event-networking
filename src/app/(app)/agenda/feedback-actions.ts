@@ -14,7 +14,7 @@ export type HappenedResult = { ok: true; happened: boolean; status: MeetingStatu
 /**
  * Saves the caller's rating of a finished meeting (useful or not, optional note). The input is
  * validated here; networking.save_meeting_feedback() does the real checks: the caller is one of the two
- * attendees, the meeting was not cancelled and its slot has ended (NW003 / NW004 / NW016). Saving again
+ * attendees, the meeting was not cancelled and its slot has ended (NW003 / NW004 / NW018). Saving again
  * replaces the rating. Nobody else can read it (RLS: own row only); organizers see totals.
  */
 export async function saveMeetingFeedback(input: { meetingId: string; useful: string; note: string }): Promise<FeedbackResult> {
