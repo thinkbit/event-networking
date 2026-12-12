@@ -10,6 +10,7 @@ import { z } from "zod";
 import type { MeetingRequestStatus, MeetingStatus } from "@/lib/supabase/types";
 import { errorMessage } from "./errors";
 import { formatTimeRange } from "./meeting-time";
+import { limitMessage, type RequestLimits } from "./request-limits";
 import { DEFAULT_TIME_ZONE, localDay, type TimeRange } from "./slots";
 
 export const REQUEST_MESSAGE_MAX = 300;
@@ -60,8 +61,16 @@ export function messageCharsLeft(message: string): number {
   return REQUEST_MESSAGE_MAX - [...message.trim()].length;
 }
 
-/** Message for a failed send, accept or decline. Business codes map through errorMessage(). */
-export function requestErrorMessage(error: { code?: string | null } | null | undefined): string {
+/**
+ * Message for a failed send, accept or decline. Business codes map through errorMessage(). Pass the
+ * event's request limits to put the number in the NW016 / NW017 messages.
+ */
+export function requestErrorMessage(
+  error: { code?: string | null } | null | undefined,
+  limits?: RequestLimits | null,
+): string {
+  const limited = limitMessage(error?.code, limits);
+  if (limited) return limited;
   switch (error?.code) {
     case "23505":
       return "You already asked this person for that time. Wait for their answer or pick another slot.";

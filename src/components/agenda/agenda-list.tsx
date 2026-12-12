@@ -2,8 +2,10 @@ import Link from "next/link";
 import { CalendarClock } from "lucide-react";
 
 import { CancelMeetingDialog } from "@/components/agenda/cancel-meeting-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { AgendaDay } from "@/lib/domain/agenda";
+import { BOOKED_BY_ORGANIZER } from "@/lib/domain/organizer-booking";
 
 /**
  * Scheduled meetings by day. Each card leads with the start time and the table in large type
@@ -41,6 +43,7 @@ export function AgendaList({ days }: { days: AgendaDay[] }) {
                       {meeting.otherName}
                     </Link>
                   </p>
+                  {meeting.bookedByOrganizer && <Badge variant="secondary">{BOOKED_BY_ORGANIZER}</Badge>}
                 </div>
                 <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                   <Button asChild variant="outline" size="sm" className="h-11 sm:h-8">
