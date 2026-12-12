@@ -25,7 +25,7 @@ import { TAG_NAME_MAX } from "@/lib/domain/tags";
 import type { CategoryView, TagView } from "@/lib/interests/tags";
 
 /** Runs a server action and reports its result as a toast. Returns true on success. */
-function useAction() {
+export function useAction() {
   const [pending, startTransition] = useTransition();
   function run(action: () => Promise<ActionResult>, onSuccess?: () => void) {
     startTransition(async () => {
@@ -205,7 +205,7 @@ function TagRow({ tag, isFirst, isLast }: { tag: TagView; isFirst: boolean; isLa
   );
 }
 
-function EditableName({
+export function EditableName({
   name,
   label,
   onSave,
@@ -271,7 +271,7 @@ function EditableName({
   );
 }
 
-function AddNameForm({
+export function AddNameForm({
   id,
   label,
   placeholder,

@@ -5,6 +5,7 @@ import { CalendarDays } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { ErrorBlock } from "@/components/error-block";
 import { EventPicker } from "@/components/event-picker";
+import { InterestsTabs } from "@/components/interests/interests-tabs";
 import { TagManager } from "@/components/interests/tag-manager";
 import { Page, PageHeader } from "@/components/page/page";
 import { Button } from "@/components/ui/button";
@@ -52,6 +53,7 @@ export default async function InterestsPage({ searchParams }: PageProps<"/organi
         }
         actions={<EventPicker events={events} selectedId={eventId} action="/organize/interests" />}
       />
+      <InterestsTabs current="tags" eventId={eventId} />
 
       {error ? (
         <ErrorBlock
