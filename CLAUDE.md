@@ -70,9 +70,17 @@ supabase/tests/       SQL/RLS tests (rls_test.sql) + local runner (run.sh) + aut
 - **Emails are never sent.** Write them to `networking.outbox` (status `queued`). Attendee-triggered emails are written by SECURITY DEFINER functions (attendees cannot insert into the outbox).
 - **Matching is rule-based and explainable.** Use `matchScore()` / `rankRecommendations()` from `@/lib/domain/matching`; keep it in sync with `networking._is_match` (used for `matches` visibility).
 - **Slots and times:** generate with `generate_slots()` (mirrored by `generateSlots()`); store `timestamptz`; display in the event's `time_zone` (default Asia/Manila) with `formatLocalTime()` / `formatSlotLabel()`.
-- **Dependencies: MIT / Apache-2.0 / BSD / ISC only.** No GPL/AGPL (CI license check fails the PR). Prefer what is already installed (check the license of any QR or CSV library before adding it).
+- **Dependencies: MIT / Apache-2.0 / BSD / ISC only.** No GPL/AGPL (CI license check fails the PR). Prefer what is already installed (check the license of any QR or CSV library before adding it). Exception (approved by the organizer): MPL-2.0 is allowed for **dev-only, unmodified** test tools, such as `@axe-core/playwright` and `axe-core` (in `devDependencies`, never in the production build). Say so in the PR description.
 - Stay inside your task's scope. When you build a page, replace its `<PlaceholderPage />` and keep the nav entry in `src/config/navigation.ts`.
 - UI: shadcn/ui components + Tailwind tokens (`bg-primary`, `text-muted-foreground`, `bg-brand`); no hardcoded colors. Mobile-first (attendees use phones), check 375px and 1440px. Labels on inputs, `aria-label` on icon-only buttons, visible focus.
+
+## Avoiding merge conflicts (many people work at once)
+- **Pull before you continue.** After every merge to `main`, the "Keep PRs up to date" workflow merges `main` into each open PR branch (and resolves conflicts with Claude when needed). Run `git pull` on your branch before making more changes, and never force-push over those commits.
+- **Update from `main` first.** Before opening the PR, and again before clicking "Fixes pushed": `git fetch origin && git merge origin/main`, resolve any conflicts, then rerun all checks. Never open a PR that GitHub shows as "has conflicts".
+- **Migration file names use the current UTC time**, never `000000`: `supabase/migrations/$(date -u +%Y%m%d%H%M%S)_short_name.sql`. No two files may share the number (Supabase identifies migrations by it). If, after updating from `main`, another migration has the same number as yours, rename yours to a later time and update every reference to it.
+- **SQL tests go in a new file** `supabase/tests/<topic>.test.sql`; never append to another task's test file. `bash supabase/tests/run.sh` runs `rls_test.sql` and then every `*.test.sql` file automatically.
+- **Document your module in its own file, not README.** Screens, rules, new tables and functions, and SQL tests go in `docs/modules/<KEY>.md` (for example `docs/modules/NET-04.md`; create it if missing). Edit `README.md` only for project-wide changes (setup steps, scripts, env vars), and add a line rather than rewriting one.
+- **Shared code files: add, don't rewrite.** In `src/lib/supabase/types.ts` add new tables and functions as their own blocks; don't reorder or reformat existing ones. In `src/config/navigation.ts` change only your own entries. Import from the module file directly (for example `@/lib/domain/matching`) instead of adding lines to a shared `index.ts`.
 
 ## Before opening a PR
 ```

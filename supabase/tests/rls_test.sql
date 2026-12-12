@@ -141,7 +141,7 @@ select tests.throws($$insert into networking.events (org_id, name, slug, starts_
 select tests.throws($$insert into networking.org_roles (org_id, profile_id, role) values ('a0000000-0000-4000-8000-000000000001', 'b0000000-0000-4000-8000-000000000011', 'admin')$$,
   '42501', 'staff cannot grant org roles');
 with u as (update networking.events set venue = 'Sample Hall C' where id = 'e0000000-0000-4000-8000-000000000001' returning 1)
-select tests.ok((select count(*) from u) = 1, 'staff can edit their org''s event');
+select tests.ok((select count(*) from u) = 0, 'staff cannot edit their org''s event (owner/admin only since NET-01-1)');
 rollback;
 
 begin;
@@ -214,7 +214,7 @@ select tests.ok(networking.can_request_meeting('c0000000-0000-4000-8000-00000000
 select tests.throws($$insert into networking.meeting_requests (event_id, from_attendee_id, to_attendee_id, slot_id)
   select 'e0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000003', s.id
   from networking.slots s where s.starts_at = '2026-12-10 11:00+08'$$,
-  '42501', 'request to a non-allowed group pair is rejected');
+  'NW003', 'request to a non-allowed group pair is rejected with NW003 (NET-03-2)');
 select tests.throws($$insert into networking.meeting_requests (event_id, from_attendee_id, to_attendee_id, slot_id)
   select 'e0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000002', 'c0000000-0000-4000-8000-000000000004', s.id
   from networking.slots s where s.starts_at = '2026-12-10 11:00+08'$$,
@@ -233,7 +233,7 @@ select tests.login('b0000000-0000-4000-8000-000000000012'); -- 02 seller
 select tests.throws($$insert into networking.meeting_requests (event_id, from_attendee_id, to_attendee_id, slot_id)
   select 'e0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000002', 'c0000000-0000-4000-8000-000000000005', s.id
   from networking.slots s where s.starts_at = '2026-12-10 11:00+08'$$,
-  '42501', 'seller -> sponsor request is rejected by group rules');
+  'NW003', 'seller -> sponsor request is rejected by group rules with NW003 (NET-03-2)');
 select tests.throws($$insert into networking.meeting_requests (event_id, from_attendee_id, to_attendee_id, slot_id)
   select 'e0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000002', 'c0000000-0000-4000-8000-000000000009', s.id
   from networking.slots s where s.starts_at = '2026-12-10 11:00+08'$$,

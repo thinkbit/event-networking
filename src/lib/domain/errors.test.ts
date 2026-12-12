@@ -9,6 +9,11 @@ describe("errorMessage", () => {
     }
   });
 
+  it("names the request limit that was reached (NET-06-5)", () => {
+    expect(errorMessage({ code: "NW016" })).toMatch(/daily limit/i);
+    expect(errorMessage({ code: "NW017" })).toMatch(/limit of pending requests/i);
+  });
+
   it("maps permission and unique violations to safe messages", () => {
     expect(errorMessage({ code: "42501" })).toBe(NETWORKING_ERRORS.NW003);
     expect(errorMessage({ code: "23505" })).toMatch(/just taken/);
@@ -21,7 +26,32 @@ describe("errorMessage", () => {
 
   it("recognises only known codes", () => {
     expect(isNetworkingErrorCode("NW001")).toBe(true);
+    expect(isNetworkingErrorCode("NW011")).toBe(true);
+    expect(isNetworkingErrorCode("NW012")).toBe(true);
+    expect(isNetworkingErrorCode("NW013")).toBe(true);
+    expect(isNetworkingErrorCode("NW014")).toBe(true);
+    expect(isNetworkingErrorCode("NW015")).toBe(true);
+    expect(isNetworkingErrorCode("NW016")).toBe(true);
+    expect(isNetworkingErrorCode("NW017")).toBe(true);
+    expect(isNetworkingErrorCode("NW018")).toBe(true);
     expect(isNetworkingErrorCode("NW999")).toBe(false);
     expect(isNetworkingErrorCode("toString")).toBe(false);
+  });
+
+  it("never passes database text through (SQL, constraint names, other orgs' event names)", () => {
+    const leaky = {
+      code: "23514",
+      message: 'new row for relation "events" violates check constraint "events_dates_order"',
+      details: "Failing row contains (Sample Tech Summit 2027, ...)",
+      hint: "select * from networking.events",
+    };
+    const message = errorMessage(leaky);
+    expect(message).toBe("Something went wrong. Please try again.");
+    for (const word of ["relation", "constraint", "Sample Tech Summit", "select", "networking."]) {
+      expect(message).not.toContain(word);
+    }
+    expect(errorMessage({ code: "NW006", message: "event Sample Tech Summit 2027 is draft" } as { code: string })).toBe(
+      NETWORKING_ERRORS.NW006,
+    );
   });
 });

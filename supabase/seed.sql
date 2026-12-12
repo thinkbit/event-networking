@@ -262,6 +262,16 @@ insert into networking.contacts (event_id, owner_attendee_id, contact_attendee_i
   ('e0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000002',
    'Follow up on sample pricing next week.', 'meeting');
 
+-- Sponsor leads (NET-08-5): Sample Attendee 05 and 10 are in the Sponsor group and scanned badges.
+-- Attendee 05 shares the note on 03 and keeps the one on 04 private; 10 scanned 06 without a note.
+insert into networking.contacts (event_id, owner_attendee_id, contact_attendee_id, note, note_shared, source) values
+  ('e0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000005', 'c0000000-0000-4000-8000-000000000003',
+   'Interested in sample cloud credits; send the pricing sheet.', true, 'qr'),
+  ('e0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000005', 'c0000000-0000-4000-8000-000000000004',
+   'Private sample reminder: ask about their budget.', false, 'qr'),
+  ('e0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000010', 'c0000000-0000-4000-8000-000000000006',
+   null, false, 'qr');
+
 insert into networking.recommendation_actions (event_id, attendee_id, other_attendee_id, action) values
   ('e0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000004', 'saved'),
   ('e0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000008', 'skipped');
@@ -275,3 +285,15 @@ select 'a0000000-0000-4000-8000-000000000001', a.event_id, a.email, 'attendee.in
        jsonb_build_object('attendee_id', a.id, 'join_code', 'EXPO2026')
 from networking.attendees a
 where a.event_id = 'e0000000-0000-4000-8000-000000000001' and a.status = 'invited';
+
+-- -------------------------------------------------------------------------------------------
+-- Meeting feedback (event 1): both attendees of the first accepted meeting rated it (NET-08 export demo)
+-- -------------------------------------------------------------------------------------------
+insert into networking.meeting_feedback (event_id, meeting_id, attendee_id, useful, happened, note)
+select m.event_id, m.id, f.attendee_id, f.useful, f.happened, f.note
+from networking.meetings m
+join (values
+  ('c0000000-0000-4000-8000-000000000001'::uuid, true, true, 'Useful intro to the sample payment gateway.'),
+  ('c0000000-0000-4000-8000-000000000002'::uuid, true, true, null)
+) as f (attendee_id, useful, happened, note) on true
+where m.request_id = '92000000-0000-4000-8000-000000000001';

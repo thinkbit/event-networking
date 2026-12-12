@@ -15,6 +15,8 @@ export type MatchAttendee = {
   id: string;
   groupId: string | null;
   tags: AttendeeTags;
+  /** Used only to order equal scores (name, then id). Optional: tests and callers without names fall back to id. */
+  name?: string;
 };
 
 /** Directional rule from networking.group_rules: fromGroupId may request meetings with toGroupId. */
@@ -69,18 +71,21 @@ function intersect(x: readonly string[], y: readonly string[]): string[] {
   return [...new Set(x)].filter((id) => set.has(id)).sort();
 }
 
+/** How many people /recommendations shows. */
+export const RECOMMENDATION_LIMIT = 20;
+
 /**
- * Scores how useful a meeting between `a` and `b` would be.
+ * Scores how useful a meeting between `a` and `b` would be (NET-04). `a` is the viewer.
  * - 0 with no reasons when they are the same person or the group rules forbid both directions.
  * - Otherwise the weighted sum of shared interests, offer->seek complements (both directions) and,
  *   if anything else matched, an explicit group-pair bonus.
- * Deterministic (tag ids are de-duplicated and sorted). matchScore(a, b) and matchScore(b, a) have
- * the same score; the two offer/seek reasons swap.
+ * Deterministic (tag ids are de-duplicated and sorted). scoreMatch(a, b) and scoreMatch(b, a) have
+ * the same score; the two offer/seek reasons swap. Without `rules` every group pair may meet.
  */
-export function matchScore(
+export function scoreMatch(
   a: MatchAttendee,
   b: MatchAttendee,
-  rules: readonly GroupRule[],
+  rules: readonly GroupRule[] = [],
   weights: Partial<MatchWeights> = {},
 ): MatchResult {
   const w = { ...DEFAULT_MATCH_WEIGHTS, ...weights };
@@ -108,7 +113,11 @@ export function matchScore(
   }
 
   // The group bonus only ranks real matches; it never makes a pair with nothing in common a match.
-  if (reasons.length > 0 && rules.length > 0) {
+  // "Real" means something that still counts: an organizer can set a factor's weight to 0 (NET-04-5),
+  // and a pair that only matched through a factor switched off scores 0, bonus or not. With the default
+  // weights score > 0 exactly when there is a reason, so nothing changes for them. A group-pair weight
+  // of 0 adds no points and is not listed as a reason.
+  if (score > 0 && rules.length > 0 && w.groupPair > 0) {
     reasons.push({ kind: "group_pair" });
     score += w.groupPair;
   }
@@ -116,10 +125,20 @@ export function matchScore(
   return { score, reasons };
 }
 
+/** Earlier name of scoreMatch(), kept so existing imports keep working. */
+export const matchScore = scoreMatch;
+
+const NAME_COLLATOR = new Intl.Collator("en", { sensitivity: "base" });
+
+function compareByNameThenId(x: MatchAttendee, y: MatchAttendee): number {
+  return NAME_COLLATOR.compare(x.name ?? "", y.name ?? "") || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0);
+}
+
 export type Recommendation = MatchResult & { attendee: MatchAttendee };
 
 /**
- * Ranks `candidates` for `me`: score > 0 only, highest first, ties by id (stable across renders).
+ * Ranks `candidates` for `me`: score > 0 only, highest first. Equal scores are ordered by name (ignoring
+ * case and accents), then by id, so the list never reshuffles between reloads.
  * Pass `excludeIds` for skipped/blocked people and existing meetings.
  */
 export function rankRecommendations(
@@ -131,22 +150,28 @@ export function rankRecommendations(
   const excluded = new Set(options.excludeIds ?? []);
   const ranked = candidates
     .filter((c) => c.id !== me.id && !excluded.has(c.id))
-    .map((c) => ({ attendee: c, ...matchScore(me, c, rules, options.weights) }))
+    .map((c) => ({ attendee: c, ...scoreMatch(me, c, rules, options.weights) }))
     .filter((r) => r.score > 0)
-    .sort((x, y) => y.score - x.score || x.attendee.id.localeCompare(y.attendee.id));
+    .sort((x, y) => y.score - x.score || compareByNameThenId(x.attendee, y.attendee));
   return options.limit === undefined ? ranked : ranked.slice(0, options.limit);
 }
 
-/** Human-readable reason, given a tag-name lookup. `a` is the viewer ("you"). */
+/** "A", "A and B", "A, B and C". */
+function joinNames(names: readonly string[]): string {
+  if (names.length <= 1) return names.join("");
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+/** Plain-words reason, given a tag-name lookup. `a` is the viewer ("you"). */
 export function describeReason(reason: MatchReason, tagName: (id: string) => string): string {
-  const names = "tagIds" in reason ? reason.tagIds.map(tagName).join(", ") : "";
+  const names = "tagIds" in reason ? joinNames(reason.tagIds.map(tagName)) : "";
   switch (reason.kind) {
     case "shared_interest":
       return `You are both interested in ${names}`;
     case "a_offers_b_seeks":
-      return `You offer what they are looking for: ${names}`;
+      return `Looks for ${names}, which you offer`;
     case "b_offers_a_seeks":
-      return `They offer what you are looking for: ${names}`;
+      return `Offers ${names}, which you look for`;
     case "group_pair":
       return "Your attendee groups are meant to meet";
   }

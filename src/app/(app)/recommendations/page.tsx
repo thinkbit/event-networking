@@ -1,9 +1,137 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { Bookmark, CalendarDays, SearchX, Sparkles, Tags } from "lucide-react";
 
-import { PlaceholderPage } from "@/components/placeholder-page";
+import { EmptyState } from "@/components/empty-state";
+import { Page, PageHeader } from "@/components/page/page";
+import { RecommendationCard } from "@/components/recommendations/recommendation-card";
+import { RestoreSkipped } from "@/components/recommendations/restore-skipped";
+import { PAGE_TITLE_ID, TOUCH_TARGET } from "@/components/recommendations/styles";
+import { Button } from "@/components/ui/button";
+import { getActiveAttendance, getPhotoUrls } from "@/lib/attendee/attendance";
+import { loadRecommendations } from "@/lib/attendee/recommendations";
+import { RECOMMENDATION_LIMIT } from "@/lib/domain/matching";
+import { TAGS_TO_ADD } from "@/lib/domain/recommendations";
 
 export const metadata: Metadata = { title: "Recommended" };
 
-export default function Page() {
-  return <PlaceholderPage path="/recommendations" />;
+export default async function RecommendationsPage() {
+  const { active } = await getActiveAttendance();
+
+  if (!active) {
+    return (
+      <Page>
+        <PageHeader title="Recommended for you" titleId={PAGE_TITLE_ID} />
+        <EmptyState
+          icon={CalendarDays}
+          title="Join an event to get recommendations"
+          description="We suggest people to meet from the event you have joined."
+          action={
+            <Button asChild className={TOUCH_TARGET}>
+              <Link href="/">Join an event</Link>
+            </Button>
+          }
+        />
+      </Page>
+    );
+  }
+
+  const { event, attendeeId } = active;
+  const { people, hasNoTags, skippedCount, groupNames } = await loadRecommendations({ eventId: event.id, attendeeId });
+  const photoUrls = await getPhotoUrls(people.map((p) => p.photoPath));
+
+  return (
+    <Page>
+      <PageHeader
+        title="Recommended for you"
+        titleId={PAGE_TITLE_ID}
+        description={
+          <>
+            {event.name}
+            {people.length > 0 &&
+              ` · ${people.length} ${people.length === 1 ? "person" : "people"}${people.length === RECOMMENDATION_LIMIT ? ` (top ${RECOMMENDATION_LIMIT})` : ""}`}
+          </>
+        }
+        actions={
+          <Button asChild variant="outline" className={TOUCH_TARGET}>
+            <Link href="/recommendations/saved">
+              <Bookmark aria-hidden="true" />
+              Saved
+            </Link>
+          </Button>
+        }
+      />
+
+      {people.length === 0 ? (
+        hasNoTags ? (
+          <EmptyState
+            icon={Tags}
+            title="Add tags to get matches"
+            description="We match you with people by what you care about, offer and look for. Pick at least one on your profile:"
+            action={
+              <Button asChild className={TOUCH_TARGET}>
+                <Link href="/profile">Add tags on your profile</Link>
+              </Button>
+            }
+          >
+            <ul className="mt-4 space-y-2 text-left text-sm">
+              {TAGS_TO_ADD.map((item) => (
+                <li key={item.kind}>
+                  <span className="font-medium">{item.title}</span>
+                  <span className="text-muted-foreground">: {item.help}</span>
+                </li>
+              ))}
+            </ul>
+          </EmptyState>
+        ) : skippedCount > 0 ? (
+          <EmptyState
+            icon={SearchX}
+            title="You have seen everyone for now"
+            description="You skipped the people who match you. Bring them back, or check again when more people join."
+            action={<RestoreSkipped eventId={event.id} count={skippedCount} />}
+          />
+        ) : (
+          <EmptyState
+            icon={SearchX}
+            title="No matches yet"
+            description="Nobody who can meet you shares your interests or offers what you look for yet. Add more tags on your profile, check back as more people join, or browse everyone."
+            action={
+              <div className="flex flex-wrap justify-center gap-2">
+                <Button asChild className={TOUCH_TARGET}>
+                  <Link href="/profile">Edit your tags</Link>
+                </Button>
+                <Button asChild variant="outline" className={TOUCH_TARGET}>
+                  <Link href="/directory">Browse people</Link>
+                </Button>
+              </div>
+            }
+          />
+        )
+      ) : (
+        <section aria-label="Recommended people" className="space-y-4">
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Sparkles aria-hidden="true" className="size-4" />
+            Ranked by how well your interests, offers and needs fit. Each card says why.
+          </p>
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {people.map((person) => (
+              <RecommendationCard
+                key={person.id}
+                person={person}
+                eventId={event.id}
+                mode="recommended"
+                groupName={person.groupId ? (groupNames.get(person.groupId) ?? null) : null}
+                photoUrl={person.photoPath ? (photoUrls.get(person.photoPath) ?? null) : null}
+              />
+            ))}
+          </ul>
+          {skippedCount > 0 && (
+            <div className="flex justify-center pt-2">
+              <RestoreSkipped eventId={event.id} count={skippedCount} />
+            </div>
+          )}
+        </section>
+      )}
+    </Page>
+  );
 }

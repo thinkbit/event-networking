@@ -4,8 +4,11 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Design tokens. Change colors HERE, not in components.
+ * Design tokens. Change colors HERE, not in components (src/lib/ui-guard.test.ts fails on any hex,
+ * rgb()/hsl()/oklch() value or Tailwind palette class such as `text-red-500` outside this file).
  * --brand is the product color; shadcn/ui tokens (--primary, --ring, ...) derive from it.
+ * Every color has a light value (:root) and a dark value (.dark). Components use only the Tailwind
+ * names these tokens map to (bg-primary, text-muted-foreground, border-destructive, ...), never raw values.
  */
 :root {
   --brand: #0b6b55;
@@ -27,8 +30,15 @@
   --accent: color-mix(in oklab, var(--brand) 10%, white);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
-  --success: oklch(0.55 0.15 150);
+  --destructive-foreground: oklch(1 0 0);
+  --success: oklch(0.5 0.14 150);
+  --success-foreground: oklch(1 0 0);
   --warning: oklch(0.75 0.16 75);
+  --warning-foreground: oklch(0.3 0.06 75);
+  --overlay: oklch(0 0 0 / 50%);
+  /* Badge QR: dark on light in every theme, a scanner needs the contrast. Same value in .dark on purpose. */
+  --qr-ink: oklch(0 0 0);
+  --qr-paper: oklch(1 0 0);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: var(--brand);
@@ -51,6 +61,10 @@
 }
 
 .dark {
+  color-scheme: dark;
+  /* A lighter green so brand text and the primary button keep their contrast on dark surfaces. */
+  --brand: oklch(0.74 0.13 168);
+  --brand-foreground: oklch(0.16 0.02 168);
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);
@@ -64,13 +78,21 @@
   --accent: oklch(0.269 0 0);
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
+  --destructive-foreground: oklch(0.16 0.03 22);
+  --success: oklch(0.76 0.15 150);
+  --success-foreground: oklch(0.16 0.03 150);
+  --warning: oklch(0.82 0.15 80);
+  --warning-foreground: oklch(0.95 0.05 80);
+  --overlay: oklch(0 0 0 / 70%);
+  --qr-ink: oklch(0 0 0);
+  --qr-paper: oklch(1 0 0);
+  --border: oklch(1 0 0 / 14%);
+  --input: oklch(1 0 0 / 20%);
   --sidebar: oklch(0.205 0 0);
   --sidebar-foreground: oklch(0.985 0 0);
   --sidebar-accent: oklch(0.269 0 0);
   --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-border: oklch(1 0 0 / 14%);
 }
 
 @theme inline {
@@ -97,8 +119,14 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
   --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-overlay: var(--overlay);
+  --color-qr-ink: var(--qr-ink);
+  --color-qr-paper: var(--qr-paper);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);

@@ -1,5 +1,5 @@
 /**
- * Business error codes raised by the networking RPCs and triggers (SQLSTATE NW001-NW008).
+ * Business error codes raised by the networking RPCs and triggers (SQLSTATE NW001-NW018).
  * supabase-js puts the SQLSTATE in `error.code`. Show `errorMessage(error)` to users; never show
  * raw database messages.
  */
@@ -13,6 +13,16 @@ export const NETWORKING_ERRORS = {
   NW006: "This event is not open right now.",
   NW007: "This event is invite-only. Use the email address your invite was sent to.",
   NW008: "These slots overlap slots that already have bookings.",
+  NW009: "This tag is archived and can no longer be picked.",
+  NW010: "You can pick at most 10 tags of each kind. Remove one first.",
+  NW011: "A tag can be something you offer or something you look for, not both.",
+  NW012: "Too many join attempts. Wait 15 minutes, then check the code and try again.",
+  NW013: "This report was already reviewed. Refresh the page to see its outcome.",
+  NW014: "You are sending messages too quickly. Wait a minute, then try again.",
+  NW015: "Too many wrong badge codes. Wait 15 minutes, then scan the badge again.",
+  NW016: "You have reached the daily limit of meeting requests for this event. Try again tomorrow.",
+  NW017: "You have reached the limit of pending requests for this event. Wait for an answer or withdraw a request first.",
+  NW018: "This meeting has not ended yet. You can leave feedback once its time slot is over.",
 } as const;
 
 export type NetworkingErrorCode = keyof typeof NETWORKING_ERRORS;
