@@ -165,6 +165,8 @@ export type MeetingRow = {
   a: MeetingParty;
   b: MeetingParty;
   bookedAt: string;
+  /** NET-06-5: an organizer booked it (loaded apart from event_meetings()). */
+  bookedByOrganizer?: boolean;
 };
 
 /** Validates the RPC result. `total` is the number of meetings matching the filters (all pages). */

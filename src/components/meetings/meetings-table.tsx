@@ -1,6 +1,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatDayLabel } from "@/lib/domain/dashboard";
+import { BOOKED_BY_ORGANIZER } from "@/lib/domain/organizer-booking";
 import {
   MEETING_STATUS_LABELS,
   meetingTimeLabel,
@@ -56,7 +57,10 @@ export function MeetingsTable({ rows, timeZone }: MeetingsTableProps) {
               </div>
             </TableCell>
             <TableCell>
-              <Badge variant={STATUS_VARIANT[row.status]}>{MEETING_STATUS_LABELS[row.status]}</Badge>
+              <div className="flex flex-wrap gap-1.5">
+                <Badge variant={STATUS_VARIANT[row.status]}>{MEETING_STATUS_LABELS[row.status]}</Badge>
+                {row.bookedByOrganizer && <Badge variant="secondary">{BOOKED_BY_ORGANIZER}</Badge>}
+              </div>
             </TableCell>
             <TableCell>
               <OutcomeButtons meetingId={row.id} status={row.status} who={`${row.a.name} and ${row.b.name}`} />

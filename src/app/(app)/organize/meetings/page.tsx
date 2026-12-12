@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarX2, Handshake, SearchX } from "lucide-react";
+import { CalendarPlus, CalendarX2, Gauge, Handshake, SearchX } from "lucide-react";
 import { redirect } from "next/navigation";
 
 import { EmptyState } from "@/components/empty-state";
@@ -73,7 +73,23 @@ export default async function MeetingsPage({ searchParams }: PageProps<"/organiz
             {event.timeZone}.
           </>
         }
-        actions={<EventPicker events={events} selectedId={event.id} action="/organize/meetings" />}
+        actions={
+          <>
+            <EventPicker events={events} selectedId={event.id} action="/organize/meetings" />
+            <Button asChild variant="outline">
+              <Link href={`/organize/meetings/limits?event=${event.id}`}>
+                <Gauge aria-hidden="true" />
+                Request limits
+              </Link>
+            </Button>
+            <Button asChild>
+              <Link href={`/organize/meetings/book?event=${event.id}`}>
+                <CalendarPlus aria-hidden="true" />
+                Book a meeting
+              </Link>
+            </Button>
+          </>
+        }
       />
 
       <MeetingsFilters eventId={event.id} days={days} options={options} filters={filters} />

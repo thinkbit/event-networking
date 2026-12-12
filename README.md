@@ -184,7 +184,8 @@ All tables live in schema `networking` (migrations: `20261207000000_init_network
 | `locations` | Tables/rooms; capacity is one meeting per slot. `reserved_group_id` (e.g. sponsor booths), `active`, `sort_order` |
 | `availability_blocks` | Slots an attendee cannot meet in |
 | `meeting_requests` | `from_attendee_id → to_attendee_id` for a `slot_id`, `message` (≤ 300), `status` `pending`/`accepted`/`declined`/`cancelled`/`expired`. One pending request per (from, to, slot). `reschedules_meeting_id` marks a request that proposes a new time for a meeting |
-| `meetings` | `request_id` (null for organizer bookings), `slot_id`, `location_id`, `attendee_a`, `attendee_b`, `status` `scheduled`/`cancelled`/`held`/`no_show` |
+| `meetings` | `request_id` (null for organizer bookings), `slot_id`, `location_id`, `attendee_a`, `attendee_b`, `status` `scheduled`/`cancelled`/`held`/`no_show`, `booked_by_organizer` (NET-06-5; attendees cannot change it) |
+| `request_limits` | NET-06-5: one optional row per event with `max_requests_per_day` and `max_pending_requests` per attendee (1-100, null = no limit). Event attendees and organizers read, **owners and admins** write; enforced by a trigger on `meeting_requests` (NW016, NW017) |
 | `meeting_participants` | One row per (meeting, attendee), **written only by a trigger** on `meetings`; carries the per-attendee double-booking index |
 | `messages` | Chat between two attendees; `read_at` for unread counts. Private to the two attendees |
 | `contacts` | Owner's saved contacts, `note` private to the owner (unless the owner sets `note_shared`, NET-08-5: then it appears in their sponsor lead report), `source` `qr`/`meeting` |
@@ -221,11 +222,12 @@ Internal helpers (`_group_pair_allowed`, `_is_blocked_between`, `_have_meeting_l
 | `join_event(code)` | Links or creates the caller's attendee row (case-insensitive code). Rule: event must be `open`; already linked → returns that row; else an **invited row whose email equals the caller's confirmed email** is linked; else if `join_mode = 'open'` a new joined row is created; else NW007. Returns attendee id | NW003, NW005, NW006, NW007 |
 | `generate_slots(window_id)` | Organizers: (re)generates a window's slots (same algorithm as `generateSlots()`); keeps slots that already have requests/meetings. Returns slot count | NW003, NW005, NW008 |
 | `accept_meeting_request(request_id)` | Recipient only: locks the request, checks event open, rules, blocks and both attendees free (no meeting, no availability block), assigns a free location (reserved-for-their-group first, then `sort_order`, name) and creates the meeting; expires other pending requests of either attendee in that slot; queues a `meeting.accepted` outbox email, a `meeting.reminder` for both attendees and an audit row; a request with `reschedules_meeting_id` moves that meeting instead of creating one. Returns meeting id | NW001–NW006 |
-| `request_meeting(p_to_attendee, p_slot, p_message?)` | Sends a meeting request as the caller (NET-06-1, see `docs/modules/NET-06.md`): message ≤ 300 characters, group rules, blocks, visibility and same-event checked. Returns the request id | NW003, NW005, NW006, 22023, 23505 |
+| `request_meeting(p_to_attendee, p_slot, p_message?)` | Sends a meeting request as the caller (NET-06-1, see `docs/modules/NET-06.md`): message ≤ 300 characters, group rules, blocks, visibility and same-event checked. Returns the request id | NW003, NW005, NW006, NW016, NW017, 22023, 23505 |
 | `decline_meeting_request(p_request)` | Recipient declines a pending request | NW003, NW004, NW005 |
 | `cancel_meeting_request(p_request)` | Sender withdraws a pending request | NW003, NW004, NW005 |
 | `cancel_meeting(p_meeting)` | Either attendee cancels a scheduled meeting; frees slot and table; queues `meeting.cancelled` for the other (NET-06-2) | NW003, NW004, NW005 |
 | `propose_new_time(p_meeting, p_slot, p_message?)` | Either attendee asks for a new slot: a pending request linked by `reschedules_meeting_id`; accepting it moves the meeting (NET-06-2) | NW003–NW006, 22023, 23505 |
+| `organizer_book_meeting(p_attendee_a, p_attendee_b, p_slot)` | An organizer (any role) books a scheduled meeting for two joined attendees in a slot (NET-06-5): same double-booking and table rules as accepting a request, group rules do not apply, blocks do. Marks it `booked_by_organizer`, expires either attendee's pending requests in that slot, queues a `meeting.booked` outbox row for both and writes an `audit_log` row (`meeting.booked_by_organizer`). Returns meeting id | NW001, NW002, NW003, NW006 |
 | `attendee_busy_slots(attendee)` | Slot ids where a visible attendee is busy (meeting or blocked availability), without saying why. For "pick a free slot" | – |
 | `save_contact_by_badge(code, note?)` | Saves the attendee whose badge QR was scanned (same event, not blocked); upserts the note. Returns contact id | NW003, NW005 |
 | `record_badge_failure()` | Records one wrong badge code for the caller; the app calls it after `save_contact_by_badge()` answers NW005. After 10 in 15 minutes `save_contact_by_badge()` answers NW015 (NET-07-3) | NW003 |
@@ -255,6 +257,8 @@ RPCs and triggers raise SQLSTATE codes; supabase-js puts them in `error.code`. M
 | `NW013` | The report was already reviewed (dismissed or actioned) |
 | `NW014` | Too many messages: an attendee sent 20 messages in the last minute (NET-07-3, see `docs/modules/NET-07.md`) |
 | `NW015` | Too many wrong badge codes: 10 in 15 minutes, then every code is refused for a while (NET-07-3) |
+| `NW016` | Daily request limit reached: the attendee already sent the organizer's limit of meeting requests today, in the event's time zone (NET-06-5) |
+| `NW017` | Pending request limit reached: the attendee already has the organizer's limit of requests waiting for an answer (NET-06-5) |
 
 Plain Postgres codes you will also see: `42501` (RLS/privilege or a guard trigger), `23505` (unique, e.g. a lost double-booking race), `23503` (composite FK, e.g. cross-event reference), `23P01` (overlapping slots), `23514` (check).
 
@@ -334,12 +338,19 @@ Attendees ask each other for a 1:1 meeting at a free time; accepting books the t
 - Accepts for the same time run one at a time (a per-slot lock): the second one gets `NW001` or `NW002`, never a deadlock. Organizer bookings and moved meetings hit the same unique indexes.
 - The app only offers free times as a convenience; it never relies on "check, then insert".
 
+**Request limits and organizer booking (NET-06-5, stretch)**
+- **Request limits** (`/organize/meetings/limits`, button "Request limits" on `/organize/meetings`): per event, the organizer sets **requests per attendee per day** (calendar day in the event's time zone; cancelled and declined requests still count) and **pending requests at once** (requests waiting for an answer; a request for a time that is over no longer counts). Each is a whole number from 1 to 100; a blank box means no limit. Owners and admins edit; staff see the values. Saving writes an `audit_log` row (`request_limits.updated`).
+- **Enforced in the database**, not only in the app: a trigger on `meeting_requests` refuses a new request over a limit with `NW016` (daily) or `NW017` (pending), whether it comes from `request_meeting()` or a direct insert through the API. Proposing a new time for an existing meeting is never limited and never counted. Two requests of one attendee at the same moment cannot both pass (a per-attendee lock). The request form tells the attendee which limit they hit, with its number ("You have reached the limit of 5 requests per day for this event. Try again tomorrow.").
+- **Organizer booking** (`/organize/meetings/book`, button "Book a meeting" on `/organize/meetings`): an organizer of any role picks two attendees and a slot that is not over; `organizer_book_meeting()` books it. It follows the same double-booking rules as accepting a request (`NW001` when one of them is busy or marked the slot unavailable) and assigns the table the same way (`NW002` when none is free). Group rules do not apply (the organizer decides who should meet); a block between the two does (`NW003`), and so does a closed event (`NW006`). Either attendee's pending requests for that slot expire.
+- Both attendees get a `meeting.booked` outbox row and see the meeting on `/agenda` marked **Booked by organizer** (the organizer's meetings table shows the same label). Every booking writes an `audit_log` row (`meeting.booked_by_organizer`) naming the organizer. Attendees can cancel an organizer-booked meeting like any other, and cannot change the "booked by organizer" mark.
+- axe reports no critical or serious issues on the limit settings and the booking form (see `docs/modules/NET-06.md`, Stage 5).
+
 **Phones, keyboards and screen readers (NET-06-4)**
 - axe reports no critical or serious issues on the request dialog, the Inbox and Sent lists, the agenda and the cancel dialog, light and dark, at 375 px and 1440 px.
 - At 375 px the request dialog fits the screen: its title, message and buttons stay in place and the times scroll inside it. Buttons and times are at least 44 px tall on a phone.
 - The dialog opens with focus on itself (its title is read first); Tab and the arrow keys pick a time; Escape or Cancel closes it and puts focus on the page title. After any action, focus moves to the result message.
 
-Tests: `supabase/tests/{meeting_requests,meeting_complete,meeting_requests_security}.test.sql`, `supabase/tests/concurrency.sh`, unit tests in `src/lib/domain` and `src/components/{requests,agenda}`, and `e2e/meeting-requests.spec.ts` plus `e2e/meeting-requests-polish.spec.ts` (`npm run test:e2e`, needs the local stack).
+Tests: `supabase/tests/{meeting_requests,meeting_complete,meeting_requests_security,request_limits}.test.sql`, `supabase/tests/concurrency.sh`, unit tests in `src/lib/domain`, `src/lib/meetings` and `src/components/{requests,agenda,meetings}`, and `e2e/meeting-requests.spec.ts`, `e2e/meeting-requests-polish.spec.ts` plus `e2e/meeting-requests-stretch.spec.ts` (`npm run test:e2e`, needs the local stack).
 
 ### Messaging & contacts (NET-07)
 

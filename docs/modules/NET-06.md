@@ -149,3 +149,55 @@ After the fixes axe reports no critical or serious issue on the request dialog, 
 npm test
 npm run test:e2e -- e2e/meeting-requests-polish.spec.ts e2e/meeting-requests.spec.ts   # local stack, seed times still ahead
 ```
+
+## Stage 5: Stretch
+
+Two optional extras once the module is complete: limits on meeting requests per attendee, set by the organizer, and organizers booking a meeting for two attendees. One migration, `supabase/migrations/20261211055443_meeting_request_limits_organizer_booking.sql`. Builds on `main` (stage 4 is merged).
+
+### Screens
+| Screen | Who | What |
+|---|---|---|
+| `/organize/meetings/limits` ("Request limits") | Owners and admins edit, staff read | Two optional whole numbers (1 to 100) per event: requests per attendee per day and pending requests at once. A blank box means no limit. Reached from the "Request limits" button on `/organize/meetings`. |
+| `/organize/meetings/book` ("Book a meeting") | Any organizer role | Two attendees (listed from `attendee_directory`, up to 500 by name) and a slot that is not over, grouped by day. On success the message names both people, the time and the table. Reached from the "Book a meeting" button on `/organize/meetings`. |
+| `/agenda` and the organizer meetings table | Attendees, organizers | A meeting an organizer booked shows **Booked by organizer**. |
+
+Both new screens have `loading.tsx` and `error.tsx`, one `<h1>`, breadcrumbs back to Meetings, labelled controls and `FormMessage` answers.
+
+### Request limits
+- Table `networking.request_limits` (`event_id` primary key, `max_requests_per_day`, `max_pending_requests`, `updated_at`, `updated_by`). No row, or a null column, is no limit. RLS: event attendees and organizers (and platform admins, read-only) select; only owners and admins of the event's organization insert, update and delete. The server stamps `updated_at` and `updated_by`; every change writes an `audit_log` row (`request_limits.updated`, with the old and new values).
+- A `BEFORE INSERT` trigger `meeting_requests_limits` enforces them for every way of creating a request (`request_meeting()` or a direct insert with RLS). It takes a per-sender advisory lock first, so two parallel requests cannot both pass the count.
+  - **Per day** (`NW016`): requests the attendee sent that calendar day in the event's time zone, whatever their status (so withdrawing a request does not give the day back). Midnight is the event's midnight, not UTC.
+  - **Pending** (`NW017`): the attendee's `pending` requests whose slot has not ended. Answering, declining or withdrawing frees a place.
+  - Proposals for a new time (`reschedules_meeting_id`) are exempt and not counted: they belong to a meeting that already exists. Meetings booked by an organizer are not requests.
+  - The daily limit is checked first, so an attendee who hit both limits is told about the daily one.
+- The request dialog shows the message with the number ("You have reached the limit of 5 requests per day for this event. Try again tomorrow."): `sendRequest` reads the limits only after `NW016` or `NW017` and passes them to `requestErrorMessage(error, limits)`. When the limits cannot be read, the fixed texts from `src/lib/domain/errors.ts` are shown (they name the limit without the number).
+
+### Organizer booking
+`networking.organizer_book_meeting(p_attendee_a, p_attendee_b, p_slot) returns uuid` (SECURITY DEFINER, `search_path = ''`, granted to `authenticated` and `service_role`, not `anon`):
+1. The caller must manage the slot's event (`can_manage_event`). An unknown slot and a slot of someone else's event both answer `NW003`. Platform admins are read-only and cannot book.
+2. The two attendees must be different, **joined** and in that event (`NW003`), the event must be open (`NW006`), and neither may have blocked the other (`NW003`). Group rules are deliberately not applied: the organizer decides who should meet.
+3. It takes the same per-slot advisory lock as `accept_meeting_request()`, so a booking and an accept in one slot run one at a time. `NW001` when either attendee already has a scheduled meeting in the slot or marked it unavailable.
+4. It picks the table with the same rule as accepting a request (active, free in the slot, reserved for either attendee's group first, then `sort_order`, name) and retries on a table race; `NW002` when none is free. The unique indexes stay the final guard.
+5. The meeting has `request_id = null`, `created_by` = the organizer and `booked_by_organizer = true` (new column; `meetings_guard()` now also stops attendees changing it). Either attendee's pending requests for that slot expire.
+6. Both attendees get a `meeting.booked` outbox row (time, table, other person; nothing is sent) and an `audit_log` row `meeting.booked_by_organizer` records the organizer, both attendees, the slot and the table.
+
+Like the rest of the module, the function does not look at the clock: the booking page only lists slots that are not over, but a direct call can book one that is (see "Known gap" in Stage 3, [#74](https://github.com/thinkbit/event-networking/issues/74)).
+
+### Code
+`src/lib/domain/request-limits.ts` (input rules, `limitMessage()`), `src/lib/domain/organizer-booking.ts` (input rules, messages, the "Booked by organizer" label), `src/lib/meetings/{limits,booking}.ts` (loaders), `src/app/(app)/organize/meetings/{limits,book}/` (page, actions, loading, error), `src/components/meetings/{request-limits-form,book-meeting-form}.tsx`. `loadMeetings()` marks organizer-booked rows with one extra read, because `event_meetings()` does not return that column.
+
+### Tests
+- `supabase/tests/request_limits.test.sql`: who reads and writes the limits (attendee, staff, other organization, platform admin, anon, owner), server-stamped columns, value checks, audit rows; per-day and pending limits through the function and through a direct insert, withdrawing and declining, the event-time-zone day boundary, a slot that has ended, proposals exempt, other attendees unaffected; organizer booking (staff may book, `booked_by_organizer`, both attendees see it, audit and outbox rows, same table rules, sponsor booth, no free table, busy attendee, availability block, blocked pair, group rules not applied, pending requests expire, closed event, who may not book, attendees cannot clear the mark or insert meetings, cancel frees the slot).
+- `supabase/tests/concurrency.sh` cases 8 (two requests of one attendee at once with a daily limit of 1: one stored, one `NW016`) and 9 (an organizer booking and an accept for the same attendee at once: one meeting).
+- Unit: `src/lib/domain/{request-limits,organizer-booking,errors}.test.ts`, `src/lib/meetings/{queries,stretch-loaders}.test.ts`, `src/app/(app)/organize/meetings/{limits,book}/actions.test.ts` and `pages.test.tsx`, `src/components/meetings/stretch.test.tsx`, and the limit messages in `src/app/(app)/requests/actions.test.ts`.
+- End to end: `e2e/meeting-requests-stretch.spec.ts` on `mobile-375` and `desktop-1440`: axe on the limit settings (owner, with an error, and staff read-only) and on the booking form (also with errors); an attendee going over the pending limit sees the message naming it; an organizer books two attendees and both see "Booked by organizer". It cleans up after itself and, like the other meeting specs, needs the local stack and a seed slot that is still in the future.
+
+### Accessibility
+Both screens use the shared `Page`, `PageHeader`, `Section`, `Field`, `NativeSelect`, `SubmitButton` and `FormMessage`, so every control has a label, errors are linked with `aria-describedby` and announced, answers sit in a live region and focus is visible. axe (WCAG 2.x A and AA, best practice) was run on the rendered limit settings (owner and staff) and booking form at 375 px and 1440 px with the production CSS: no violations at all, no sideways scroll. The full-stack run is the e2e spec above.
+
+### Running them
+```
+bash supabase/tests/run.sh          # SQL checks + concurrency (throwaway Postgres 16)
+npm test                            # unit tests
+npm run test:e2e -- e2e/meeting-requests-stretch.spec.ts   # needs the local Supabase stack (docs/modules/NET-02.md)
+```

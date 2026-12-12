@@ -9,6 +9,11 @@ describe("errorMessage", () => {
     }
   });
 
+  it("names the request limit that was reached (NET-06-5)", () => {
+    expect(errorMessage({ code: "NW016" })).toMatch(/daily limit/i);
+    expect(errorMessage({ code: "NW017" })).toMatch(/limit of pending requests/i);
+  });
+
   it("maps permission and unique violations to safe messages", () => {
     expect(errorMessage({ code: "42501" })).toBe(NETWORKING_ERRORS.NW003);
     expect(errorMessage({ code: "23505" })).toMatch(/just taken/);
@@ -26,6 +31,8 @@ describe("errorMessage", () => {
     expect(isNetworkingErrorCode("NW013")).toBe(true);
     expect(isNetworkingErrorCode("NW014")).toBe(true);
     expect(isNetworkingErrorCode("NW015")).toBe(true);
+    expect(isNetworkingErrorCode("NW016")).toBe(true);
+    expect(isNetworkingErrorCode("NW017")).toBe(true);
     expect(isNetworkingErrorCode("NW999")).toBe(false);
     expect(isNetworkingErrorCode("toString")).toBe(false);
   });
