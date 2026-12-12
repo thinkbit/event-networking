@@ -1660,23 +1660,17 @@ export type Database = {
           shared_note: string | null;
         }[];
       };
-      /** CSV rows (no messages, no contact notes), owner/admin only; writes export.feedback. Errors NW003. One page (p_limit clamped to 1-1000, default 1000; p_offset default 0); only the page at offset 0 writes the audit row. */
+      /** Feedback CSV rows, aggregates only (NET-07-5): per event day, meetings ended / held / no-show / not marked and the number of ratings. Never a rater, a note or the useful / not useful split. Owner/admin only; writes export.feedback. Errors NW003. One page (p_limit clamped to 1-1000, default 1000; p_offset default 0); only the page at offset 0 writes the audit row. */
       export_feedback: {
         Args: { p_event: string; p_limit?: number; p_offset?: number };
         Returns: {
-          meeting_id: string;
           day: string;
-          starts_at: string;
           time_zone: string;
-          location_name: string;
-          meeting_status: string;
-          attendee_name: string;
-          attendee_email: string;
-          other_attendee_name: string;
-          useful: boolean | null;
-          happened: boolean | null;
-          note: string | null;
-          submitted_at: string;
+          meetings_ended: number;
+          meetings_held: number;
+          meetings_no_show: number;
+          meetings_unmarked: number;
+          ratings: number;
         }[];
       };
       /**
@@ -1897,6 +1891,42 @@ export type Database = {
       set_recommendation_action: {
         Args: { p_event: string; p_other: string; p_action: "saved" | "skipped" | "unsaved" | "unskipped" };
         Returns: undefined;
+      };
+      /**
+       * NET-07-5: the caller rates their side of a finished meeting: useful or not, with an optional note
+       * (up to 1,000 characters, stored trimmed). Saving again replaces the rating. Returns the feedback id.
+       * Errors: NW003 (not yours or not signed in), NW004 (cancelled), NW018 (slot has not ended), 22023 (no rating),
+       * 23514 (note too long).
+       */
+      save_meeting_feedback: {
+        Args: { p_meeting: string; p_useful: boolean; p_note?: string | null };
+        Returns: string;
+      };
+      /**
+       * NET-07-5: either attendee says whether a finished meeting happened. The answer is kept on the caller's own
+       * feedback row and sets the meeting status (held if anyone says it did, no_show otherwise; an organizer's mark
+       * is not overwritten). Returns the meeting status afterwards. Errors: NW003, NW004, NW018, 22023.
+       */
+      set_meeting_happened: {
+        Args: { p_meeting: string; p_happened: boolean };
+        Returns: MeetingStatus;
+      };
+      /**
+       * NET-07-5: organizers of the event (any org role): how many meetings ended, were held, were no-shows or are not
+       * marked yet, and how many ratings were useful. The useful / not useful split is null below 3 ratings. Never notes
+       * or who rated. One row. Error NW003 for anyone else.
+       */
+      meeting_outcome_summary: {
+        Args: { p_event: string };
+        Returns: {
+          meetings_ended: number;
+          meetings_held: number;
+          meetings_no_show: number;
+          meetings_unmarked: number;
+          ratings: number;
+          ratings_useful: number | null;
+          ratings_not_useful: number | null;
+        }[];
       };
     };
     Enums: {

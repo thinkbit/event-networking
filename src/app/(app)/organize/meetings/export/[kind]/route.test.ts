@@ -91,7 +91,7 @@ describe("POST /organize/meetings/export/[kind]", () => {
     rpc.mockResolvedValue({ data: [], error: null });
     const text = await (await call("feedback")).text();
     expect(text).toBe(
-      "Meeting ID,Day,Start (Asia/Manila),Time zone,Location,Meeting status,Attendee,Attendee email,Other attendee,Useful,Happened,Note,Submitted at (Asia/Manila)\r\n",
+      "Day,Time zone,Meetings ended,Held,No-show,Not marked yet,Ratings given\r\n",
     );
   });
 

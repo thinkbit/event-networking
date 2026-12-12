@@ -13,6 +13,7 @@ const redirect = vi.fn((url: string) => {
 });
 const listManagedEvents = vi.fn();
 const fetchEventDashboard = vi.fn();
+const fetchOutcomeSummary = vi.fn();
 const resolveOrganizerEvent = vi.fn();
 const loadMeetings = vi.fn();
 const loadFilterOptions = vi.fn();
@@ -25,6 +26,7 @@ vi.mock("@/lib/dashboard/queries", () => ({
   listManagedEvents: (...args: unknown[]) => listManagedEvents(...args),
   fetchEventDashboard: (...args: unknown[]) => fetchEventDashboard(...args),
 }));
+vi.mock("@/lib/meetings/feedback", () => ({ fetchOutcomeSummary: (...args: unknown[]) => fetchOutcomeSummary(...args) }));
 vi.mock("@/lib/meetings/event", () => ({ resolveOrganizerEvent: (id: string | null) => resolveOrganizerEvent(id) }));
 vi.mock("@/lib/meetings/queries", () => ({
   loadMeetings: (...args: unknown[]) => loadMeetings(...args),
@@ -65,6 +67,10 @@ beforeEach(() => {
   requireOrganizer.mockResolvedValue({ id: "user-1", isOrganizer: true });
   listManagedEvents.mockResolvedValue([managedEvent]);
   fetchEventDashboard.mockResolvedValue({ ok: true, dashboard: parseEventDashboard(SEED_ROWS) });
+  fetchOutcomeSummary.mockResolvedValue({
+    ok: true,
+    summary: { ended: 2, held: 1, noShow: 0, unmarked: 1, ratings: 1, useful: null, notUseful: null },
+  });
   resolveOrganizerEvent.mockResolvedValue({ kind: "ok", events: [managedEvent], event: managedEvent, role: "owner" });
   loadMeetings.mockResolvedValue({ ok: true, rows: [], total: 0 });
   loadFilterOptions.mockResolvedValue({ ok: true, options: { locations: [], groups: [] } });
@@ -104,6 +110,20 @@ describe("/organize (dashboard) on the server", () => {
     expect(text).toMatch(/Acceptance rate\s*40\.0%/);
     expect(text).toMatch(/Meetings booked\s*2\b/);
     expect(text).toMatch(/Meetings held\s*0\b/);
+  });
+
+  it("keeps the figures when the meeting outcomes cannot be loaded, with a fixed message (NET-07-5)", async () => {
+    fetchOutcomeSummary.mockResolvedValue({ ok: false, forbidden: false, message: "Something went wrong. Please try again." });
+    const html = renderToStaticMarkup(await OrganizerDashboardPage(search({ event: EVENT })));
+    expect(html).toContain("Could not load the meeting outcomes");
+    expect(html).toContain("Meetings booked");
+    expect(html).not.toMatch(/relation|SQLSTATE|stack|at Object/i);
+  });
+
+  it("shows the meeting outcome totals, and never notes (NET-07-5)", async () => {
+    const html = renderToStaticMarkup(await OrganizerDashboardPage(search({ event: EVENT })));
+    expect(html).toContain("Meeting outcomes and feedback");
+    expect(html).toContain("Not marked yet");
   });
 
   it("is rendered per request (never cached across users)", async () => {

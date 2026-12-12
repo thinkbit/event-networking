@@ -7,11 +7,14 @@ import { EmptyState } from "@/components/empty-state";
 import { Page, PageHeader } from "@/components/page/page";
 import { Section } from "@/components/page/section";
 import { ResultNotice } from "@/components/requests/result-notice";
+import { PastMeetings } from "@/components/feedback/past-meetings";
 import { Button } from "@/components/ui/button";
 import { getActiveAttendance, type Attendance } from "@/lib/attendee/attendance";
 import { groupAgendaByDay, splitAgenda } from "@/lib/domain/agenda";
+import { canGiveFeedback, splitUpcomingPast } from "@/lib/domain/meeting-feedback";
 import { noticeFor } from "@/lib/domain/meeting-requests";
 import { loadAgenda } from "@/lib/meetings/agenda";
+import { loadMyFeedback } from "@/lib/meetings/feedback";
 
 export const metadata: Metadata = { title: "My agenda" };
 
@@ -20,8 +23,9 @@ const NOTICES: Record<string, string> = {
 };
 
 /**
- * The attendee's agenda for the current event: scheduled meetings by day with time, table and the
- * other person, each with Cancel and Propose new time; cancelled meetings are listed apart.
+ * The attendee's agenda for the current event: upcoming meetings by day with time, table and the
+ * other person, each with Cancel and Propose new time; meetings that are over are listed apart with
+ * "Did it happen?" and private feedback (NET-07-5); cancelled meetings are listed last.
  */
 export default async function AgendaPage({ searchParams }: PageProps<"/agenda">) {
   const { active } = await getActiveAttendance();
@@ -61,12 +65,17 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
 
 async function Meetings({ active }: { active: Attendance }) {
   const meetings = await loadAgenda(active.event.id, active.attendeeId);
-  const { scheduled, cancelled } = splitAgenda(meetings);
+  const { cancelled } = splitAgenda(meetings);
+  const now = new Date();
+  const { upcoming, past } = splitUpcomingPast(meetings, now);
   const timeZone = active.event.timeZone;
+  // Only the caller's own feedback comes back (RLS), and only for meetings that are over.
+  const feedback = await loadMyFeedback(active.event.id, active.attendeeId, past.map((m) => m.id));
+  const open = new Set(past.filter((m) => canGiveFeedback(m, now)).map((m) => m.id));
 
   return (
     <>
-      {scheduled.length === 0 ? (
+      {upcoming.length === 0 && past.length === 0 ? (
         <EmptyState
           icon={CalendarClock}
           title="No meetings booked yet"
@@ -83,7 +92,18 @@ async function Meetings({ active }: { active: Attendance }) {
           }
         />
       ) : (
-        <AgendaList days={groupAgendaByDay(scheduled, timeZone)} />
+        <AgendaList days={groupAgendaByDay(upcoming, timeZone)} />
+      )}
+
+      {past.length > 0 && (
+        <Section
+          variant="plain"
+          id="past-heading"
+          title="Past meetings"
+          description="Say whether each meeting happened and how useful it was. Only you can see your feedback; organizers see totals only."
+        >
+          <PastMeetings days={groupAgendaByDay(past, timeZone)} feedback={Object.fromEntries(feedback)} open={open} />
+        </Section>
       )}
 
       {cancelled.length > 0 && (

@@ -55,7 +55,7 @@ async function toAgenda(eventId: string, myAttendeeId: string, rows: MeetingRow[
   });
 }
 
-/** The caller's scheduled and cancelled meetings in one event. */
+/** The caller's meetings in one event: scheduled and cancelled ones, and (NET-07-5) the held and no-show ones, which are the past meetings they can rate. */
 export async function loadAgenda(eventId: string, myAttendeeId: string): Promise<AgendaMeeting[]> {
   const supabase = await createClient();
   // Organizers who are also attendees can read every meeting of their event: always filter on "me".
@@ -63,7 +63,7 @@ export async function loadAgenda(eventId: string, myAttendeeId: string): Promise
     .from("meetings")
     .select(MEETING_COLUMNS)
     .eq("event_id", eventId)
-    .in("status", ["scheduled", "cancelled"])
+    .in("status", ["scheduled", "cancelled", "held", "no_show"])
     .or(`attendee_a.eq.${myAttendeeId},attendee_b.eq.${myAttendeeId}`)
     .limit(MAX_MEETINGS);
   if (error) throw new Error("Could not load your agenda.");
