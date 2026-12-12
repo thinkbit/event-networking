@@ -1,0 +1,155 @@
+"use client";
+
+import { ArrowDown, ArrowUp, Trash2, UsersRound } from "lucide-react";
+
+import { createGroup, deleteGroup, moveGroup, renameGroup } from "@/app/(app)/organize/interests/groups/actions";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { EmptyState } from "@/components/empty-state";
+import { AddNameForm, EditableName, useAction } from "@/components/interests/tag-manager";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { ACTIONS } from "@/config/copy";
+import { groupReach, SUGGESTED_GROUPS, type GroupSummary } from "@/lib/domain/groups";
+import type { GroupRule } from "@/lib/domain/matching";
+
+type GroupManagerProps = {
+  eventId: string;
+  groups: GroupSummary[];
+  rules: GroupRule[];
+  /** Members per group id (invited and joined). */
+  memberCounts: Record<string, number>;
+};
+
+/** Create, rename, reorder and delete an event's attendee groups (NET-03-2). */
+export function GroupManager({ eventId, groups, rules, memberCounts }: GroupManagerProps) {
+  const { pending, run } = useAction();
+
+  function addSuggested() {
+    run(async () => {
+      for (const name of SUGGESTED_GROUPS) {
+        const result = await createGroup({ eventId, name });
+        if (!result.ok) return result;
+      }
+      return { ok: true, message: `Added ${SUGGESTED_GROUPS.join(", ")}.` };
+    });
+  }
+
+  return (
+    <div className="space-y-4">
+      {groups.length === 0 ? (
+        <EmptyState
+          icon={UsersRound}
+          headingLevel="h3"
+          title="No groups yet"
+          description="Groups say what role someone has at the event, for example buyer, seller, sponsor or speaker. Each attendee is in one group, and the rules below say which groups may request meetings with which."
+          action={
+            <Button type="button" variant="outline" disabled={pending} onClick={addSuggested}>
+              {pending ? ACTIONS.adding : `Add ${SUGGESTED_GROUPS.join(", ")}`}
+            </Button>
+          }
+        />
+      ) : (
+        <ul className="divide-y rounded-md border" aria-label="Attendee groups">
+          {groups.map((group, index) => (
+            <GroupRow
+              key={group.id}
+              group={group}
+              members={memberCounts[group.id] ?? 0}
+              reach={groupReach(group.id, groups, rules)}
+              hasRules={rules.length > 0}
+              isFirst={index === 0}
+              isLast={index === groups.length - 1}
+            />
+          ))}
+        </ul>
+      )}
+      <AddNameForm
+        id="new-group"
+        label="New group"
+        placeholder="e.g. Buyer, Exhibitor, Media"
+        submitLabel="Add group"
+        onSubmit={(name) => createGroup({ eventId, name })}
+      />
+    </div>
+  );
+}
+
+function names(groups: GroupSummary[]): string {
+  return groups.length === 0 ? "nobody" : groups.map((g) => g.name).join(", ");
+}
+
+function GroupRow({
+  group,
+  members,
+  reach,
+  hasRules,
+  isFirst,
+  isLast,
+}: {
+  group: GroupSummary;
+  members: number;
+  reach: ReturnType<typeof groupReach>;
+  hasRules: boolean;
+  isFirst: boolean;
+  isLast: boolean;
+}) {
+  const { pending, run } = useAction();
+  const people = `${members} ${members === 1 ? "person" : "people"}`;
+
+  return (
+    <li className="flex flex-wrap items-start gap-2 px-3 py-2">
+      <div className="min-w-0 flex-1 space-y-1">
+        <EditableName
+          name={group.name}
+          label={`Group name for ${group.name}`}
+          onSave={(name) => renameGroup({ id: group.id, name })}
+          suffix={<Badge variant="outline">{people}</Badge>}
+        />
+        <p className="text-xs text-muted-foreground">
+          {hasRules
+            ? `Can request: ${names(reach.canRequest)}. Can be requested by: ${names(reach.canBeRequestedBy)}.`
+            : "No rules yet, so this group can meet everyone."}
+        </p>
+      </div>
+      <div className="flex items-center gap-1">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`Move ${group.name} up`}
+          disabled={isFirst || pending}
+          onClick={() => run(() => moveGroup({ id: group.id, direction: "up" }))}
+        >
+          <ArrowUp aria-hidden="true" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`Move ${group.name} down`}
+          disabled={isLast || pending}
+          onClick={() => run(() => moveGroup({ id: group.id, direction: "down" }))}
+        >
+          <ArrowDown aria-hidden="true" />
+        </Button>
+        <ConfirmDialog
+          trigger={
+            <Button variant="ghost" size="icon-sm" aria-label={`Delete ${group.name}`} disabled={pending}>
+              <Trash2 aria-hidden="true" />
+            </Button>
+          }
+          title={`Delete ${group.name}?`}
+          description={
+            <>
+              The {people} in it will have no group, and every rule for {group.name} is removed.
+              {hasRules && " While the event has rules, people without a group cannot send or receive meeting requests."}{" "}
+              Existing requests and meetings stay. This cannot be undone.
+            </>
+          }
+          confirmLabel={ACTIONS.delete}
+          pendingLabel={ACTIONS.deleting}
+          pending={pending}
+          onConfirm={() => run(() => deleteGroup({ id: group.id }))}
+        />
+      </div>
+    </li>
+  );
+}
