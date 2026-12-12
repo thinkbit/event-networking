@@ -20,10 +20,14 @@ const OWN_ROW_ACCESS: Record<string, number> = {
   // NET-02-5: the report review queue needs the names of the reporter and the reported person
   // (no email: the select list is checked below). Organizer-only like invites.ts.
   "lib/organizer/reports.ts": 1,
+  // NET-03-2: Groups & rules lists the event's attendees (name, email, company, group) so
+  // organizers can put each one in a group, and its action updates only group_id. Organizer-only.
+  "lib/organizer/groups.ts": 1,
+  "app/(app)/organize/interests/groups/actions.ts": 1,
 };
 
 /** Files that may select email because only organizers reach them. */
-const ORGANIZER_ONLY = new Set(["lib/organizer/invites.ts", "lib/organizer/reports.ts"]);
+const ORGANIZER_ONLY = new Set(["lib/organizer/invites.ts", "lib/organizer/reports.ts", "lib/organizer/groups.ts"]);
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
