@@ -1,6 +1,24 @@
 import { describe, expect, it } from "vitest";
 
-import { createTagInput, firstIssue, moveInput, renameCategoryInput, setMyTagsInput, tagNameSchema } from "./tag-input";
+import {
+  archiveTagInput,
+  createCategoryInput,
+  createTagInput,
+  firstIssue,
+  moveInput,
+  renameCategoryInput,
+  renameTagInput,
+  setMyTagsInput,
+  tagNameSchema,
+} from "./tag-input";
+import {
+  createGroupInput,
+  deleteGroupInput,
+  moveGroupInput,
+  renameGroupInput,
+  setAttendeeGroupInput,
+  setGroupRuleInput,
+} from "./groups";
 
 const EVENT = "e0000000-0000-4000-8000-000000000001";
 const tagId = (n: number) => `d1000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -62,5 +80,51 @@ describe("setMyTagsInput", () => {
 
   it("rejects malformed tag ids", () => {
     expect(setMyTagsInput.safeParse({ eventId: EVENT, interest: ["1; drop table"], offer: [], seek: [] }).success).toBe(false);
+  });
+});
+
+// NET-03-3: a hand-made request must get a plain answer, never the validation library's wording.
+describe("firstIssue", () => {
+  const SCHEMAS = {
+    createCategoryInput,
+    renameCategoryInput,
+    createTagInput,
+    renameTagInput,
+    moveInput,
+    archiveTagInput,
+    setMyTagsInput,
+    createGroupInput,
+    renameGroupInput,
+    moveGroupInput,
+    deleteGroupInput,
+    setGroupRuleInput,
+    setAttendeeGroupInput,
+  };
+  const GARBAGE: unknown[] = [undefined, null, 42, "text", [], {}, { eventId: 1 }, { id: {}, direction: [], name: false }];
+  const LIBRARY = /expected|received|Invalid input|Invalid option|Too small|Too big|Unrecognized/;
+
+  it("never shows the validation library's wording, whatever the payload", () => {
+    for (const [name, schema] of Object.entries(SCHEMAS)) {
+      for (const input of GARBAGE) {
+        const parsed = schema.safeParse(input);
+        expect(parsed.success, `${name}(${JSON.stringify(input)})`).toBe(false);
+        if (!parsed.success) expect(firstIssue(parsed.error), `${name}(${JSON.stringify(input)})`).not.toMatch(LIBRARY);
+      }
+    }
+  });
+
+  it("falls back to one plain line for a payload that is not an object", () => {
+    const parsed = createCategoryInput.safeParse(undefined);
+    expect(parsed.success).toBe(false);
+    if (!parsed.success) expect(firstIssue(parsed.error)).toBe("Check the form and try again.");
+  });
+
+  it("keeps the messages written for people", () => {
+    const parsed = createCategoryInput.safeParse({ eventId: EVENT, name: "  " });
+    expect(parsed.success).toBe(false);
+    if (!parsed.success) expect(firstIssue(parsed.error)).toBe("Enter a name.");
+    const badDirection = moveInput.safeParse({ id: EVENT, direction: "left" });
+    expect(badDirection.success).toBe(false);
+    if (!badDirection.success) expect(firstIssue(badDirection.error)).not.toMatch(LIBRARY);
   });
 });
