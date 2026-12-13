@@ -93,7 +93,8 @@ Before and after (1440 px, fake seed data). The last column is the same page in 
 | `npm run lint` | ESLint |
 | `npm run typecheck` | Generates Next route types, then `tsc --noEmit` |
 | `npm test` | Vitest unit tests (domain helpers, routes, navigation, input validation) |
-| `npm run test:e2e` | Playwright end-to-end tests; need the local Supabase stack, see `docs/modules/NET-02.md` (not run by CI) |
+| `npm run test:e2e` | Playwright end-to-end tests of the modules; need the local Supabase stack, see `docs/modules/NET-02.md` (not run by CI). Does not include the journeys below |
+| `npm run test:journeys` | The six end-to-end journeys of `JOURNEYS.md` (NET-E2E); local stack with a freshly reset database, see "Journey tests" (run by CI) |
 | `npm run build` / `npm start` | Production build / serve |
 | `bash supabase/tests/run.sh` | SQL/RLS tests against a throwaway local Postgres (see "Testing the database") |
 
@@ -462,6 +463,24 @@ Attendees get a short, explainable list of people worth meeting. Nothing is lear
   - **Accessibility.** Every field has a label and help text, errors are announced next to the field, and the screens use the shared page components of `UI.md` (light and dark). `e2e/matchmaking-controls.spec.ts` and `e2e/ui-consistency.spec.ts` run axe on the settings page and the preview at 375 px and 1440 px (critical and serious issues fail).
 - **Data.** Saves and skips live in `networking.recommendation_actions` (private to the attendee who made them). All writes go through `set_recommendation_action()`.
 - SQL tests: `supabase/tests/recommendations.test.sql`, `recommendation_actions.test.sql`, `matchmaking_security.test.sql`, `recommendation_undo.test.sql`, `matchmaking_controls.test.sql`.
+
+## Journey tests (NET-E2E)
+
+The six journeys of [JOURNEYS.md](JOURNEYS.md) run as Playwright tests, one file each: `e2e/organizer-setup.spec.ts`, `join-and-match.spec.ts`, `book-meeting.spec.ts`, `chat-and-contacts.spec.ts`, `safety.spec.ts` and `organizer-results.spec.ts`. They use the seed data, sign in through the email code that local Supabase puts in Mailpit, and fake data only. CI runs them in the `journeys` job of `.github/workflows/ci.yml`.
+
+Run them locally (Docker running, `.env.local` set up as in "Local setup"):
+
+```bash
+npm ci
+npx playwright install chromium   # once
+npm run db:start                  # skip if the local stack is already running
+npm run db:reset                  # the journeys change data: always start from a fresh seed
+npm run test:journeys
+```
+
+- The journeys run one after the other in file order and depend on a freshly reset database (a second run needs another `npm run db:reset`). Run one file with `npm run test:journeys -- e2e/book-meeting.spec.ts`; it also needs a fresh database.
+- The seed's meeting times are fixed dates (10 and 11 Dec 2026) and the request form only offers times that have not started yet, so before the run `e2e/support/shift-seed-dates.sql` moves the seed event to start tomorrow when its dates are over (set `E2E_SKIP_SEED_SHIFT=1` to skip it). A few steps use `psql` inside the `supabase_db_event-networking` container (`E2E_DB_CONTAINER`, or `E2E_DB_URL` for another Postgres) to read the outbox or to call a function "by force"; see `e2e/support/db.ts`. Never point it at a real project.
+- A step that fails because of an open bug is marked `test.fail(...)` with the issue number: it shows as passed while the bug exists and fails when the bug is fixed, which is the reminder to remove the mark. A step that needs an unfinished module or an unmerged Stretch is `test.skip` with the stage key in its name. The status of every step is in [docs/modules/NET-E2E.md](docs/modules/NET-E2E.md).
 
 ## Deploying (Netlify)
 
