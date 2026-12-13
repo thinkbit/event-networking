@@ -115,7 +115,7 @@ Rule: no log line contains an email, phone number, token or full request body.
 - `src/instrumentation.ts` wraps the server console so lines written by libraries and by Next itself are masked too: emails, Philippine (+63 / 09 / (02)) and international phone numbers, JWTs, bearer tokens, Supabase keys, `token=` / `password=` pairs, OAuth `code=` values and 32+ character opaque strings (badge codes). Objects print with keys like `email`, `phone`, `token`, `body`, `note` and `message` hidden (`redact.test.ts`, `instrumentation.test.ts`).
 - The browser error boundaries log the error object to the browser console only (never to the server logs).
 
-Not covered: access logs kept by the hosting platform record request URLs. The email-code step of `/login` puts the address in the page URL (`/login?step=code&email=...`), so it can appear in platform access logs and browser history. Moving it to a short-lived HttpOnly cookie changes the sign-in flow, so it is tracked as a separate issue rather than done here.
+Not covered: access logs kept by the hosting platform record request URLs. The email-code step of `/login` puts the address in the page URL (`/login?step=code&email=...`), so it can appear in platform access logs and browser history. Moving it to a short-lived HttpOnly cookie changes the sign-in flow, so it is tracked as a separate issue ([thinkbit/event-networking#87](https://github.com/thinkbit/event-networking/issues/87)) rather than done here.
 
 ## 7. Other rules that already hold
 
