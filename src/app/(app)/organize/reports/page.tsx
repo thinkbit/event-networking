@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { ACTIVE_EVENT_COOKIE, pickActiveEventId } from "@/lib/active-event";
+import { noticeFor } from "@/lib/domain/meeting-requests";
 import {
   REPORT_REASON_LABELS,
   REPORT_STATUSES,
@@ -74,7 +75,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/organize
 
   const { event } = found;
   const filter = parseStatusFilter(typeof params.status === "string" ? params.status : null);
-  const notice = typeof params.result === "string" ? RESULT_NOTICE[params.result] : undefined;
+  const notice = noticeFor(RESULT_NOTICE, params.result);
 
   let data: Awaited<ReturnType<typeof loadReports>> | null = null;
   try {

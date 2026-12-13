@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { getActiveAttendance } from "@/lib/attendee/attendance";
 import { loadBlockedPeople } from "@/lib/attendee/blocks";
+import { noticeFor } from "@/lib/domain/meeting-requests";
 
 export const metadata: Metadata = { title: "Blocked people" };
 
@@ -22,7 +23,7 @@ const NOTICES: Record<string, string> = {
 export default async function BlockedPage({ searchParams }: PageProps<"/profile/blocked">) {
   const { active } = await getActiveAttendance();
   const { result } = await searchParams;
-  const notice = typeof result === "string" ? NOTICES[result] : undefined;
+  const notice = noticeFor(NOTICES, result);
 
   return (
     <Page width="narrow">
