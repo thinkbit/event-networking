@@ -74,9 +74,9 @@ export default async function PersonPage({ params }: PageProps<"/directory/[id]"
 
           {hasTags ? (
             <div className="space-y-4">
-              <TagList title="Interests" names={names(person.tags.interest)} />
-              <TagList title="Offers" names={names(person.tags.offer)} />
-              <TagList title="Looking for" names={names(person.tags.seek)} />
+              <TagList kind="interest" names={names(person.tags.interest)} />
+              <TagList kind="offer" names={names(person.tags.offer)} />
+              <TagList kind="seek" names={names(person.tags.seek)} />
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">No tags yet.</p>
