@@ -70,7 +70,11 @@ export async function updateSession(request: NextRequest, requestHeaders?: Heade
     const forbiddenUrl = request.nextUrl.clone();
     forbiddenUrl.pathname = "/forbidden";
     forbiddenUrl.search = "";
-    return withCookies(response, NextResponse.rewrite(forbiddenUrl, { status: 403 }));
+    // NET-SEC: forward the nonce headers too, or the 403 page renders without a nonce and its scripts are blocked.
+    return withCookies(
+      response,
+      NextResponse.rewrite(forbiddenUrl, { status: 403, ...(requestHeaders ? { request: { headers: requestHeaders } } : {}) }),
+    );
   };
 
   if (isAdminRoute(pathname)) {
