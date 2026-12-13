@@ -111,7 +111,7 @@ test.describe("Journey 5: safety, hide, block and report", () => {
     const card = page.getByRole("listitem").filter({ hasText: note });
     await card.getByLabel(new RegExp(`Also remove ${name(3)}`)).check();
     await card.getByRole("button", { name: "Mark actioned" }).click();
-    await expect(page.locator("[role=status]")).toContainText(/actioned/i);
+    await expect(page.getByRole("status").filter({ hasText: /actioned/i })).toBeVisible();
     expect(queryRows(`select status from networking.attendees where id = '${ID(3)}'`)).toEqual([["removed"]]);
 
     // The removed attendee has no event any more: no directory, no requests, no messages.
