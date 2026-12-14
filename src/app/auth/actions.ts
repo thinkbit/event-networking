@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { sendCodeSchema, verifyCodeSchema } from "@/lib/auth/login-input";
 import { getSiteUrl } from "@/lib/env";
 import { safeNextPath } from "@/lib/routes";
+import { isSignInRateLimited } from "@/lib/security/sign-in-limit";
 import { createClient } from "@/lib/supabase/server";
 
 function loginUrl(params: Record<string, string>): string {
@@ -15,6 +16,7 @@ function loginUrl(params: Record<string, string>): string {
 /** Starts Google OAuth. Any Google account may sign in (attendees are external people). */
 export async function signInWithGoogle(formData: FormData) {
   const next = safeNextPath(formData.get("next")?.toString());
+  if (await isSignInRateLimited()) redirect(loginUrl({ error: "rate", next }));
   const headerList = await headers();
   const siteUrl = getSiteUrl(headerList.get("origin") ?? undefined);
 
@@ -39,6 +41,7 @@ export async function sendEmailCode(formData: FormData) {
   const next = safeNextPath(formData.get("next")?.toString());
   const parsed = sendCodeSchema.safeParse({ email: formData.get("email")?.toString() ?? "" });
   if (!parsed.success) redirect(loginUrl({ error: "email", next }));
+  if (await isSignInRateLimited()) redirect(loginUrl({ error: "rate", next }));
 
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithOtp({
@@ -57,6 +60,7 @@ export async function verifyEmailCode(formData: FormData) {
   const rawEmail = formData.get("email")?.toString() ?? "";
   const parsed = verifyCodeSchema.safeParse({ email: rawEmail, code: formData.get("code")?.toString() ?? "" });
   if (!parsed.success) redirect(loginUrl({ step: "code", email: rawEmail, error: "code", next }));
+  if (await isSignInRateLimited()) redirect(loginUrl({ step: "code", email: parsed.data.email, error: "rate", next }));
 
   const supabase = await createClient();
   const { error } = await supabase.auth.verifyOtp({

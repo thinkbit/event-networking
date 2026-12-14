@@ -22,9 +22,12 @@ function withCookies(source: NextResponse, target: NextResponse): NextResponse {
  * This is an optimistic check. Pages and server actions must still call
  * requireUser()/requireRole() from @/lib/auth/session, and RLS protects the data.
  */
-export async function updateSession(request: NextRequest) {
+export async function updateSession(request: NextRequest, requestHeaders?: Headers) {
   const { url, anonKey } = getSupabaseEnv();
-  let response = NextResponse.next({ request });
+  // NET-SEC: src/proxy.ts passes request headers that carry the CSP nonce, so Next can put the
+  // nonce on its own scripts. Without them the request is forwarded unchanged.
+  const forward = () => NextResponse.next(requestHeaders ? { request: { headers: requestHeaders } } : { request });
+  let response = forward();
 
   const supabase = createServerClient<Database, typeof DB_SCHEMA>(url, anonKey, {
     db: { schema: DB_SCHEMA },
@@ -34,7 +37,7 @@ export async function updateSession(request: NextRequest) {
       },
       setAll(cookiesToSet, headers) {
         cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-        response = NextResponse.next({ request });
+        response = forward();
         cookiesToSet.forEach(({ name, value, options }) =>
           response.cookies.set(name, value, options),
         );
@@ -67,7 +70,11 @@ export async function updateSession(request: NextRequest) {
     const forbiddenUrl = request.nextUrl.clone();
     forbiddenUrl.pathname = "/forbidden";
     forbiddenUrl.search = "";
-    return withCookies(response, NextResponse.rewrite(forbiddenUrl, { status: 403 }));
+    // NET-SEC: forward the nonce headers too, or the 403 page renders without a nonce and its scripts are blocked.
+    return withCookies(
+      response,
+      NextResponse.rewrite(forbiddenUrl, { status: 403, ...(requestHeaders ? { request: { headers: requestHeaders } } : {}) }),
+    );
   };
 
   if (isAdminRoute(pathname)) {

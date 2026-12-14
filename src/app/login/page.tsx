@@ -19,7 +19,7 @@ export const metadata: Metadata = { title: "Sign in" };
 const ERRORS: Record<string, string> = {
   email: "Enter a valid email address.",
   send: "We could not send a code. Please try again.",
-  rate: "Too many attempts. Wait a minute, then try again.",
+  rate: "Too many sign-in attempts from your network. Wait a minute, then try again.",
   code: "That code is wrong or has expired. Check the latest email or request a new code.",
   auth: "Sign-in failed or was cancelled. Please try again.",
 };
