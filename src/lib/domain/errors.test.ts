@@ -19,6 +19,11 @@ describe("errorMessage", () => {
     expect(errorMessage({ code: "NW019" })).toMatch(/move them/i);
   });
 
+  it("tells an attendee to cancel the meeting before blocking its slot (NET-05-2)", () => {
+    expect(errorMessage({ code: "NW020" })).toMatch(/cancel the meeting/i);
+    expect(isNetworkingErrorCode("NW020")).toBe(true);
+  });
+
   it("maps permission and unique violations to safe messages", () => {
     expect(errorMessage({ code: "42501" })).toBe(NETWORKING_ERRORS.NW003);
     expect(errorMessage({ code: "23505" })).toMatch(/just taken/);

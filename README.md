@@ -226,7 +226,7 @@ Internal helpers (`_group_pair_allowed`, `_is_blocked_between`, `_have_meeting_l
 | `join_event(code)` | Links or creates the caller's attendee row (case-insensitive code). Rule: event must be `open`; already linked → returns that row; else an **invited row whose email equals the caller's confirmed email** is linked; else if `join_mode = 'open'` a new joined row is created; else NW007. Returns attendee id | NW003, NW005, NW006, NW007 |
 | `generate_slots(window_id)` | Organizers: (re)generates a window's slots (same algorithm as `generateSlots()`); keeps slots that already have requests/meetings. Returns slot count | NW003, NW005, NW008 |
 | `accept_meeting_request(request_id)` | Recipient only: locks the request, checks event open, rules, blocks and both attendees free (no meeting, no availability block), assigns a free location (reserved-for-their-group first, then `sort_order`, name) and creates the meeting; expires other pending requests of either attendee in that slot; queues a `meeting.accepted` outbox email, a `meeting.reminder` for both attendees and an audit row; a request with `reschedules_meeting_id` moves that meeting instead of creating one. Returns meeting id | NW001–NW006 |
-| `request_meeting(p_to_attendee, p_slot, p_message?)` | Sends a meeting request as the caller (NET-06-1, see `docs/modules/NET-06.md`): message ≤ 300 characters, group rules, blocks, visibility and same-event checked. Returns the request id | NW003, NW005, NW006, NW016, NW017, 22023, 23505 |
+| `request_meeting(p_to_attendee, p_slot, p_message?)` | Sends a meeting request as the caller (NET-06-1, see `docs/modules/NET-06.md`): message ≤ 300 characters, group rules, blocks, visibility and same-event checked. Returns the request id | NW001 (slot the recipient blocked, NET-05-2), NW003, NW005, NW006, NW016, NW017, 22023, 23505 |
 | `decline_meeting_request(p_request)` | Recipient declines a pending request | NW003, NW004, NW005 |
 | `cancel_meeting_request(p_request)` | Sender withdraws a pending request | NW003, NW004, NW005 |
 | `cancel_meeting(p_meeting)` | Either attendee cancels a scheduled meeting; frees slot and table; queues `meeting.cancelled` for the other (NET-06-2) | NW003, NW004, NW005 |
@@ -268,6 +268,7 @@ RPCs and triggers raise SQLSTATE codes; supabase-js puts them in `error.code`. M
 | `NW017` | Pending request limit reached: the attendee already has the organizer's limit of requests waiting for an answer (NET-06-5) |
 | `NW018` | The meeting has not ended yet: feedback and "did it happen?" open when its time slot is over (NET-07-5) |
 | `NW019` | The group still has invited or joined attendees, so it cannot be deleted; move them first (NET-03-3) |
+| `NW020` | The attendee has a scheduled meeting in that slot, so they cannot block it; cancel the meeting first (NET-05-2) |
 
 Plain Postgres codes you will also see: `42501` (RLS/privilege or a guard trigger), `23505` (unique, e.g. a lost double-booking race), `23503` (composite FK, e.g. cross-event reference), `23P01` (overlapping slots), `23514` (check).
 

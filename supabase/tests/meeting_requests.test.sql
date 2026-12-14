@@ -182,12 +182,11 @@ select tests.ok((select l.name from networking.meetings m join networking.locati
 rollback;
 
 -- NW001: a meeting or a blocked slot on either side.
+-- NET-05-2: a slot the receiver blocked cannot even be requested (NW001, without saying why).
 begin;
 select tests.login('b0000000-0000-4000-8000-000000000011'); -- 01 buyer
-select networking.request_meeting('c0000000-0000-4000-8000-000000000004', :'slot_0900', 'x') as r_blocked \gset
-select tests.login('b0000000-0000-4000-8000-000000000014'); -- 04 is blocked at 09:00 (seed)
-select tests.throws($$select networking.accept_meeting_request('$$ || :'r_blocked' || $$')$$,
-  'NW001', 'accept fails with NW001 when the receiver blocked the slot');
+select tests.throws($$select networking.request_meeting('c0000000-0000-4000-8000-000000000004', '$$ || :'slot_0900' || $$', 'x')$$,
+  'NW001', 'a request for a slot the receiver blocked fails with NW001'); -- 04 is blocked at 09:00 (seed)
 rollback;
 
 begin;
@@ -199,10 +198,11 @@ select tests.throws($$select networking.accept_meeting_request('$$ || :'r_busy' 
 rollback;
 
 begin;
+select tests.login('b0000000-0000-4000-8000-000000000014');
+delete from networking.availability_blocks where attendee_id = 'c0000000-0000-4000-8000-000000000004';
 select tests.login('b0000000-0000-4000-8000-000000000011'); -- 01 buyer meets 02 at 09:00 and 05 at 09:30 (seed)
 select networking.request_meeting('c0000000-0000-4000-8000-000000000004', :'slot_0900', 'x') as r_sender_busy \gset
 select tests.login('b0000000-0000-4000-8000-000000000014');
-delete from networking.availability_blocks where attendee_id = 'c0000000-0000-4000-8000-000000000004';
 select tests.throws($$select networking.accept_meeting_request('$$ || :'r_sender_busy' || $$')$$,
   'NW001', 'accept fails with NW001 when the sender already has a meeting in the slot');
 rollback;
