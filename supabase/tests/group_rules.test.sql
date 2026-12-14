@@ -61,12 +61,15 @@ rollback;
 
 begin;
 select tests.login('b0000000-0000-4000-8000-000000000001'); -- org 1 owner
+-- NET-03-3: a group with attendees cannot be deleted (see group_delete_guard.test.sql); once its
+-- members are moved out, it can, and its rules go with it.
+update networking.attendees set group_id = null where group_id = 'f0000000-0000-4000-8000-000000000003'; -- Sponsor members
 delete from networking.attendee_groups where id = 'f0000000-0000-4000-8000-000000000003'; -- Sponsor
 select tests.ok((select count(*) from networking.group_rules where from_group_id = 'f0000000-0000-4000-8000-000000000003'
                   or to_group_id = 'f0000000-0000-4000-8000-000000000003') = 0,
-  'deleting a group removes its rules');
+  'deleting an empty group removes its rules');
 select tests.ok((select group_id is null from networking.attendees where id = 'c0000000-0000-4000-8000-000000000005'),
-  'deleting a group leaves its members without a group (they stay in the event)');
+  'the members moved out of the group stay in the event without a group');
 rollback;
 
 begin;

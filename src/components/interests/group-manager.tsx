@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowDown, ArrowUp, Trash2, UsersRound } from "lucide-react";
+import { toast } from "sonner";
 
 import { createGroup, deleteGroup, moveGroup, renameGroup } from "@/app/(app)/organize/interests/groups/actions";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -130,25 +131,40 @@ function GroupRow({
         >
           <ArrowDown aria-hidden="true" />
         </Button>
-        <ConfirmDialog
-          trigger={
-            <Button variant="ghost" size="icon-sm" aria-label={`Delete ${group.name}`} disabled={pending}>
-              <Trash2 aria-hidden="true" />
-            </Button>
-          }
-          title={`Delete ${group.name}?`}
-          description={
-            <>
-              The {people} in it will have no group, and every rule for {group.name} is removed.
-              {hasRules && " While the event has rules, people without a group cannot send or receive meeting requests."}{" "}
-              Existing requests and meetings stay. This cannot be undone.
-            </>
-          }
-          confirmLabel={ACTIONS.delete}
-          pendingLabel={ACTIONS.deleting}
-          pending={pending}
-          onConfirm={() => run(() => deleteGroup({ id: group.id }))}
-        />
+        {members > 0 ? (
+          // A group with people cannot be deleted (the database refuses it too, NW019): say why
+          // instead of offering a confirmation that could only fail.
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Delete ${group.name}`}
+            onClick={() =>
+              toast.error(
+                `${group.name} still has ${people}. Move them to another group (or No group) under "Assign attendees", then delete it.`,
+              )
+            }
+          >
+            <Trash2 aria-hidden="true" />
+          </Button>
+        ) : (
+          <ConfirmDialog
+            trigger={
+              <Button variant="ghost" size="icon-sm" aria-label={`Delete ${group.name}`} disabled={pending}>
+                <Trash2 aria-hidden="true" />
+              </Button>
+            }
+            title={`Delete ${group.name}?`}
+            description={
+              <>
+                Every rule for {group.name} is removed. Existing requests and meetings stay. This cannot be undone.
+              </>
+            }
+            confirmLabel={ACTIONS.delete}
+            pendingLabel={ACTIONS.deleting}
+            pending={pending}
+            onConfirm={() => run(() => deleteGroup({ id: group.id }))}
+          />
+        )}
       </div>
     </li>
   );
