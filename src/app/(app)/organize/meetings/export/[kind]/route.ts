@@ -5,6 +5,7 @@ import { CSV_BOM } from "@/lib/domain/csv";
 import { csvHeader, csvRows, exportFilename, isExportKind, type ExportKind } from "@/lib/domain/exports";
 import { localDay } from "@/lib/domain/slots";
 import { loadOrganizerEvent } from "@/lib/organizer/events";
+import { redactText } from "@/lib/security/redact";
 import { createClient } from "@/lib/supabase/server";
 
 // Per-user data and a write (the audit row): never cache.
@@ -83,7 +84,7 @@ function csvStream(supabase: Supabase, kind: ExportKind, eventId: string, timeZo
         page = next.rows;
       } catch (error) {
         // Log the SQLSTATE or our own short message only; never the database message or a stack.
-        console.error("export stream failed", kind, error instanceof Error ? error.message : "unknown");
+        console.error("export stream failed", kind, redactText(error instanceof Error ? error.message : "unknown"));
         controller.error(new Error(FAILED));
       }
     },
