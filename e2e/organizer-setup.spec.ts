@@ -82,7 +82,7 @@ test.describe("Journey 1: organizer sets up the event, people and schedule", () 
     await signIn(page, OLIVIA);
     await page.goto(`/organize/interests/groups?event=${eventId}`);
     const pairs: [string, string][] = [["Buyer", "Seller"], ["Buyer", "Sponsor"], ["Buyer", "Speaker"], ["Seller", "Speaker"]];
-    const box = (from: string, to: string) => page.getByLabel(`${from} may request meetings with ${to}`);
+    const box = (from: string, to: string) => page.getByLabel(`${from} may request meetings with ${to}`).locator("visible=true"); // the grid is rendered twice (phone list + table); only one is visible
     for (const [a, b] of pairs) {
       for (const [from, to] of [[a, b], [b, a]]) {
         await box(from, to).check();
