@@ -5,6 +5,7 @@ import { Check } from "lucide-react";
 import { toast } from "sonner";
 
 import { saveMyTags } from "@/app/(app)/profile/tag-actions";
+import { TagKindIcon } from "@/components/interests/tag-kind";
 import { Button } from "@/components/ui/button";
 import { ACTIONS } from "@/config/copy";
 import {
@@ -28,6 +29,14 @@ type TagPickerProps = {
   initial: TagSelection;
 };
 
+/** Accessible name of a tag button: the tag, its kind, and why it cannot be picked when that is so. */
+function tagLabel(name: string, kind: TagKind, state: { archived: boolean; blockedBy: TagKind | null }): string {
+  const parts = [`${name}, ${TAG_KIND_LABELS[kind].noun}`];
+  if (state.archived) parts.push("archived");
+  if (state.blockedBy) parts.push(`already in ${TAG_KIND_LABELS[state.blockedBy].title}`);
+  return parts.length === 1 ? parts[0] : `${parts[0]} (${parts.slice(1).join(", ")})`;
+}
+
 /**
  * Lets an attendee pick tags as interests, offers and things they look for. The same rules as
  * the server (lib/domain/tags) run on every click, so problems show at once; the server action and
@@ -37,6 +46,8 @@ export function TagPicker({ eventId, categories, initial }: TagPickerProps) {
   const [selection, setSelection] = useState<TagSelection>(initial);
   const [saved, setSaved] = useState<TagSelection>(initial);
   const [notice, setNotice] = useState<{ kind: TagKind; text: string } | null>(null);
+  // Said by a polite live region after every click, so a screen reader hears what changed and how many are left.
+  const [announcement, setAnnouncement] = useState("");
   const [pending, startTransition] = useTransition();
 
   const tagsById = useMemo(
@@ -56,6 +67,10 @@ export function TagPicker({ eventId, categories, initial }: TagPickerProps) {
     }
     setNotice(null);
     setSelection(result.selection);
+    const added = !hasTag(selection, kind, tagId);
+    setAnnouncement(
+      `${tag.name} ${added ? "added to" : "removed from"} ${TAG_KIND_LABELS[kind].list}. ${result.selection[kind].length} of ${MAX_TAGS_PER_KIND} picked.`,
+    );
   }
 
   function save() {
@@ -65,6 +80,7 @@ export function TagPicker({ eventId, categories, initial }: TagPickerProps) {
         if (result.ok) {
           setSaved(selection);
           setNotice(null);
+          setAnnouncement("");
           toast.success(result.message);
         } else {
           toast.error(result.message);
@@ -88,7 +104,8 @@ export function TagPicker({ eventId, categories, initial }: TagPickerProps) {
           <section key={kind} aria-labelledby={headingId} className="space-y-3">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <div>
-                <h3 id={headingId} className="font-medium">
+                <h3 id={headingId} className="flex items-center gap-2 font-medium">
+                  <TagKindIcon kind={kind} className="size-4" />
                   {TAG_KIND_LABELS[kind].title}
                 </h3>
                 <p className="text-sm text-muted-foreground">{TAG_KIND_LABELS[kind].description}</p>
@@ -99,7 +116,12 @@ export function TagPicker({ eventId, categories, initial }: TagPickerProps) {
                   count >= MAX_TAGS_PER_KIND ? "font-medium text-foreground" : "text-muted-foreground",
                 )}
               >
-                {count}/{MAX_TAGS_PER_KIND} picked
+                <span aria-hidden="true">
+                  {count}/{MAX_TAGS_PER_KIND} picked
+                </span>
+                <span className="sr-only">
+                  {count} of {MAX_TAGS_PER_KIND} picked
+                </span>
               </span>
             </div>
 
@@ -110,7 +132,7 @@ export function TagPicker({ eventId, categories, initial }: TagPickerProps) {
               return (
                 <div key={category.id} className="space-y-1.5">
                   <p className="text-xs font-medium text-muted-foreground">{category.name}</p>
-                  <ul className="flex flex-wrap gap-2">
+                  <ul className="flex flex-wrap gap-2" aria-label={`${category.name}, ${TAG_KIND_LABELS[kind].group.toLowerCase()}`}>
                     {visible.map((tag) => {
                       const selected = hasTag(selection, kind, tag.id);
                       const other = conflictingKind(kind);
@@ -120,10 +142,15 @@ export function TagPicker({ eventId, categories, initial }: TagPickerProps) {
                           <button
                             type="button"
                             aria-pressed={selected}
+                            // The name carries the kind ("Payments, offer"), so every tag is announced with it.
+                            aria-label={tagLabel(tag.name, kind, {
+                              archived: tag.archived,
+                              blockedBy: blocked ? other : null,
+                            })}
                             aria-describedby={blocked ? `${headingId}-notice` : undefined}
                             onClick={() => toggle(kind, tag.id)}
                             className={cn(
-                              "inline-flex min-h-9 items-center gap-1 rounded-full border px-3 py-1 text-sm transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                              "inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:min-h-9",
                               selected
                                 ? "border-primary bg-primary text-primary-foreground"
                                 : "bg-background hover:bg-accent hover:text-accent-foreground",
@@ -131,15 +158,12 @@ export function TagPicker({ eventId, categories, initial }: TagPickerProps) {
                               tag.archived && "line-through",
                             )}
                           >
-                            {selected && <Check aria-hidden="true" className="size-3.5" />}
-                            {tag.name}
-                            {tag.archived && <span className="sr-only"> (archived)</span>}
-                            {blocked && other && (
-                              <span className="sr-only">
-                                {" "}
-                                (already in {TAG_KIND_LABELS[other].title})
-                              </span>
+                            {selected ? (
+                              <Check aria-hidden="true" className="size-3.5 shrink-0" />
+                            ) : (
+                              <TagKindIcon kind={kind} />
                             )}
+                            <span className="break-words text-left">{tag.name}</span>
                           </button>
                         </li>
                       );
@@ -156,11 +180,17 @@ export function TagPicker({ eventId, categories, initial }: TagPickerProps) {
         );
       })}
 
+      <p role="status" aria-live="polite" className="sr-only">
+        {announcement}
+      </p>
+
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" onClick={save} disabled={!dirty || pending}>
+        <Button type="button" onClick={save} disabled={!dirty || pending} className="h-11 sm:h-9">
           {pending ? ACTIONS.saving : "Save tags"}
         </Button>
-        {dirty && <span className="text-sm text-muted-foreground">You have unsaved changes.</span>}
+        <span role="status" aria-live="polite" className="text-sm text-muted-foreground">
+          {dirty ? "You have unsaved changes." : ""}
+        </span>
       </div>
     </div>
   );

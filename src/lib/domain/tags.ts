@@ -15,10 +15,36 @@ export const TAG_KINDS = ["interest", "offer", "seek"] as const satisfies readon
 
 export const MAX_TAGS_PER_KIND = 10;
 
-export const TAG_KIND_LABELS: Record<TagKind, { title: string; description: string }> = {
-  interest: { title: "Interests", description: "Topics and industries you care about." },
-  offer: { title: "I offer", description: "What you can provide: products, services, expertise." },
-  seek: { title: "I'm looking for", description: "What you want to find at this event." },
+/**
+ * The words for each kind, one place so every screen says the same thing (NET-03-4).
+ *  - `title`: heading of the picker, first person ("I offer").
+ *  - `group`: heading of a list about anyone ("Offers"): chips on profiles and cards, the directory filter.
+ *  - `noun`: one tag of this kind; screen readers hear it after the tag name ("Payments, offer").
+ *  - `list`: where a tag goes, for the "added to ..." announcement of the picker.
+ * Kinds are told apart by these words and by their icons (components/interests/tag-kind.tsx), never by colour.
+ */
+export const TAG_KIND_LABELS: Record<TagKind, { title: string; description: string; group: string; noun: string; list: string }> = {
+  interest: {
+    title: "Interests",
+    description: "Topics and industries you care about.",
+    group: "Interests",
+    noun: "interest",
+    list: "your interests",
+  },
+  offer: {
+    title: "I offer",
+    description: "What you can provide: products, services, expertise.",
+    group: "Offers",
+    noun: "offer",
+    list: "what you offer",
+  },
+  seek: {
+    title: "I'm looking for",
+    description: "What you want to find at this event.",
+    group: "Looking for",
+    noun: "looking for",
+    list: "what you look for",
+  },
 };
 
 /** Tag ids per kind for one attendee. */
@@ -186,6 +212,16 @@ export const TAG_NAME_MAX = 100;
 /** Same normalization as the database trigger: trim and collapse inner whitespace. */
 export function normalizeTagName(name: string): string {
   return name.replace(/\s+/g, " ").trim();
+}
+
+/** "Fintech moved up." for the toast after a reorder, so a screen reader hears that it worked. */
+export function movedMessage(
+  items: readonly { id: string; name: string }[] | null,
+  id: string,
+  direction: "up" | "down",
+): string {
+  const name = items?.find((item) => item.id === id)?.name;
+  return name ? `${name} moved ${direction}.` : `Moved ${direction}.`;
 }
 
 /**

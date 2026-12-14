@@ -1,3 +1,4 @@
+import { TagKindIcon } from "@/components/interests/tag-kind";
 import { Badge } from "@/components/ui/badge";
 import { TAG_KIND_LABELS, TAG_KINDS, type TagSelection } from "@/lib/domain/tags";
 import { cn } from "@/lib/utils";
@@ -11,7 +12,11 @@ type TagChipsProps = {
   className?: string;
 };
 
-/** A person's interests, offers and seeks as labelled rows of chips (profile and directory). */
+/**
+ * A person's interests, offers and looks-for as labelled rows of chips (own profile, directory
+ * cards). The row label ("Interests", "Offers", "Looking for") is about whoever the card is about,
+ * and the same icon sits on the label and on every chip, so the kind is never only a colour.
+ */
 export function TagChips({ selection, tags, emptyText = "No tags yet.", className }: TagChipsProps) {
   const rows = TAG_KINDS.map((kind) => ({
     kind,
@@ -29,11 +34,16 @@ export function TagChips({ selection, tags, emptyText = "No tags yet.", classNam
     <dl className={cn("space-y-2", className)}>
       {rows.map(({ kind, items }) => (
         <div key={kind} className="flex flex-wrap items-baseline gap-1.5">
-          <dt className="mr-1 text-xs font-medium text-muted-foreground">{TAG_KIND_LABELS[kind].title}:</dt>
+          <dt className="mr-1 inline-flex items-center gap-1 text-xs font-medium text-muted-foreground">
+            <TagKindIcon kind={kind} className="self-center" />
+            {TAG_KIND_LABELS[kind].group}:
+          </dt>
           {items.map((tag) => (
             <dd key={tag.id}>
               <Badge variant={kind === "interest" ? "secondary" : "outline"} title={tag.archived ? "Archived tag" : undefined}>
+                <TagKindIcon kind={kind} className="size-3" />
                 {tag.name}
+                {tag.archived && <span className="sr-only"> (archived)</span>}
               </Badge>
             </dd>
           ))}
