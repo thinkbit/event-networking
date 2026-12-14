@@ -53,6 +53,7 @@ const ORGANIZER: [string, string][] = [
   ["attendees", `/organize/attendees?event=${EVENT}`],
   ["interests", `/organize/interests?event=${EVENT}`],
   ["groups and rules", `/organize/interests/groups?event=${EVENT}`],
+  ["onboarding questions", `/organize/interests/questions?event=${EVENT}`],
   ["schedule", `/organize/schedule?event=${EVENT}`],
   ["meetings", `/organize/meetings?event=${EVENT}`],
   ["reports", `/organize/reports?event=${EVENT}`],

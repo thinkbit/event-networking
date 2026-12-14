@@ -17,7 +17,8 @@ export type JoinState = { error?: string };
  * Joins the event with this join code (typed in, or from an invite link) through the join_event()
  * RPC, which links an invited row by confirmed email or, for open events, creates the attendee.
  * Joining twice returns the same attendee, so nothing new is created. On success the event becomes
- * the current one and the user lands on their profile for it.
+ * the current one and the user lands on their profile for it, or first on the event's onboarding
+ * questions when it has any (NET-03-5).
  */
 export async function joinEvent(_prev: JoinState, formData: FormData): Promise<JoinState> {
   await requireUser();
@@ -45,7 +46,11 @@ export async function joinEvent(_prev: JoinState, formData: FormData): Promise<J
   await setActiveEventCookie(row.event_id);
   revalidatePath("/", "layout");
   const alreadyJoined = before.some((a) => a.attendeeId === attendeeId);
-  redirect(alreadyJoined ? "/profile?joined=already" : "/profile?joined=new");
+  if (alreadyJoined) redirect("/profile?joined=already");
+
+  // NET-03-5: when the organizer added onboarding questions (with answers to pick), they come first.
+  const { data: options } = await supabase.from("onboarding_options").select("id").eq("event_id", row.event_id).limit(1);
+  redirect(options && options.length > 0 ? "/onboarding?joined=new" : "/profile?joined=new");
 }
 
 const switchSchema = z.object({ eventId: z.uuid() });

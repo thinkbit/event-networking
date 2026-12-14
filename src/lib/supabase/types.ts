@@ -32,6 +32,8 @@ export type LeadMetVia = "scanned" | "meeting" | "both";
 export type ReportReason = "spam" | "inappropriate" | "harassment" | "fake_profile" | "other";
 export type ReportStatus = "open" | "dismissed" | "actioned";
 export type OutboxStatus = "queued" | "sent" | "failed";
+/** NET-03-5: onboarding_questions.kind. */
+export type OnboardingQuestionKind = "single" | "multiple";
 
 /** attendees.links items. */
 export type AttendeeLink = { label: string; url: string };
@@ -1443,6 +1445,135 @@ export type Database = {
         };
         Relationships: [];
       };
+      /** NET-03-5: questions attendees answer after joining; each option maps to a tag (an interest). */
+      onboarding_questions: {
+        Row: {
+          id: string;
+          event_id: string;
+          prompt: string;
+          kind: OnboardingQuestionKind;
+          required: boolean;
+          sort_order: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          event_id: string;
+          prompt: string;
+          kind?: OnboardingQuestionKind;
+          required?: boolean;
+          sort_order?: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          event_id?: string;
+          prompt?: string;
+          kind?: OnboardingQuestionKind;
+          required?: boolean;
+          sort_order?: number;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "onboarding_questions_event_id_fkey";
+            columns: ["event_id"];
+            isOneToOne: false;
+            referencedRelation: "events";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      /** NET-03-5: answer options; choosing one gives the attendee `tag_id` as an interest. */
+      onboarding_options: {
+        Row: {
+          id: string;
+          event_id: string;
+          question_id: string;
+          tag_id: string;
+          label: string;
+          sort_order: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          event_id: string;
+          question_id: string;
+          tag_id: string;
+          label: string;
+          sort_order?: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          event_id?: string;
+          question_id?: string;
+          tag_id?: string;
+          label?: string;
+          sort_order?: number;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "onboarding_options_question_fk";
+            columns: ["event_id", "question_id"];
+            isOneToOne: false;
+            referencedRelation: "onboarding_questions";
+            referencedColumns: ["event_id", "id"];
+          },
+          {
+            foreignKeyName: "onboarding_options_tag_fk";
+            columns: ["event_id", "tag_id"];
+            isOneToOne: false;
+            referencedRelation: "tags";
+            referencedColumns: ["event_id", "id"];
+          },
+        ];
+      };
+      /** NET-03-5: the options an attendee chose. Written only by set_my_onboarding_answers(). */
+      onboarding_answers: {
+        Row: {
+          event_id: string;
+          attendee_id: string;
+          question_id: string;
+          option_id: string;
+          created_at: string;
+        };
+        Insert: {
+          event_id: string;
+          attendee_id: string;
+          question_id: string;
+          option_id: string;
+          created_at?: string;
+        };
+        Update: {
+          event_id?: string;
+          attendee_id?: string;
+          question_id?: string;
+          option_id?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      /** NET-03-5: the attendee saved their onboarding answers at least once. Written only by the RPC. */
+      onboarding_submissions: {
+        Row: {
+          event_id: string;
+          attendee_id: string;
+          submitted_at: string;
+        };
+        Insert: {
+          event_id: string;
+          attendee_id: string;
+          submitted_at?: string;
+        };
+        Update: {
+          event_id?: string;
+          attendee_id?: string;
+          submitted_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       attendee_directory: {
@@ -1927,6 +2058,15 @@ export type Database = {
           ratings_useful: number | null;
           ratings_not_useful: number | null;
         }[];
+      };
+      /**
+       * NET-03-5: replaces the caller's onboarding answers for the event. The chosen options' tags become
+       * interests; tags of answers no longer given are removed (unless another chosen option gives them);
+       * archived tags are skipped. Errors: NW003, NW005, NW010, NW021, NW022, 22004.
+       */
+      set_my_onboarding_answers: {
+        Args: { event: string; option_ids: string[] };
+        Returns: undefined;
       };
     };
     Enums: {

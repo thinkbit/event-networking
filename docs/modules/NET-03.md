@@ -182,3 +182,101 @@ has the user-facing summary; this is what changed in the code.
 - **Checked without a browser:** axe-core ran over the rendered picker, tag editor, rules grid, group
   manager and chips in jsdom (structure, names, roles, ARIA: no violations). Colour contrast needs a real
   page and is covered by the Playwright specs, which need the local stack.
+
+## Onboarding questions (NET-03-5)
+
+Optional stretch of the module: questions the organizer adds, whose answers count as tags in matching.
+The README's Interests & intents section has the user-facing summary; this is how it works.
+
+### Screens
+
+- **`/organize/interests/questions`** ("Onboarding questions", third tab of Tags & groups, keeps the
+  selected event). Any org role of the event may edit (RLS `can_manage_event`), like tags and groups.
+  - **New question**: the prompt (trimmed, inner spaces collapsed, 1-200 characters), "Answers"
+    (single choice or multiple choice) and a "Required" tick box. At most 20 questions per event.
+  - Each question is a card with its badges (Single/Multiple choice, Required/Optional, and
+    "No answers yet: attendees do not see it"), Edit (the same three fields inline; Save, Cancel and
+    Escape return focus to the Edit button), Move up/down, and Delete with a confirmation.
+  - **Answers**: pick the tag the answer adds (a select grouped by category; archived tags and tags the
+    question already uses are left out) and, optionally, the answer text (defaults to the tag's name).
+    Each answer shows the interest it gives; Remove takes it out. At most 20 answers per question.
+  - A warning above the list counts questions without answers. Without any tags the page says to add tags first.
+- **`/onboarding`** ("A few questions"): one fieldset per question (legend = prompt + "(required)" or
+  "(optional)", a "Pick one." / "Pick all that apply." hint), native radio buttons or check boxes in 44 px
+  rows, and under each answer the interest it adds when that differs from the answer text. "Save and see
+  recommendations" checks the required questions first: a missing one shows its message inside the
+  fieldset (`role="alert"`, `aria-invalid`, `aria-describedby`) and focus moves to its first answer. An
+  optional single-choice answer can be taken back with "Remove my answer".
+- **`/profile` → "Your answers"**: the same form ("Save answers"), with a warning while the answers are
+  still pending. After a save the tag picker below is rebuilt from the database (it is keyed by the
+  answers), so it shows the interests the answers added or removed.
+
+### When attendees see the questions
+
+`onboardingPending()` (a navigation rule in the app, not a permission) is true when
+the event has at least one question with answers and the attendee either never saved them
+(`onboarding_submissions` has no row) or a required question has no answer. Then:
+
+- `joinEvent()` sends a **new** attendee to `/onboarding?joined=new` instead of `/profile?joined=new`
+  when the event has any answer option (an already-joined person still goes to the profile);
+- `/recommendations` redirects to `/onboarding`. A question added later that is optional does not send
+  anyone back; a required one does.
+
+### Database
+
+Migration `20261214055658_onboarding_questions.sql`:
+
+| Table | Columns | RLS |
+|---|---|---|
+| `onboarding_questions` | `prompt`, `kind` (`single`/`multiple`), `required`, `sort_order` | select: organizers, the event's attendees, platform admin; insert/update/delete: `can_manage_event` |
+| `onboarding_options` | `question_id`, `tag_id` (composite FKs to the same event), `label`, `sort_order`; unique `(question_id, tag_id)` | same as questions; a trigger refuses moving an option to another question (`NW003`) |
+| `onboarding_answers` | `attendee_id`, `question_id`, `option_id` (FK `(event_id, question_id, option_id)`) | select: `is_my_attendee`, `can_manage_event`, platform admin; insert/update/delete: `*_none` policies and revoked privileges |
+| `onboarding_submissions` | `attendee_id` (PK), `submitted_at` | same as answers |
+
+Deleting a tag, a question or an option cascades to the answers; interests already given stay.
+
+`set_my_onboarding_answers(event, option_ids)` (SECURITY DEFINER, `search_path = ''`, `authenticated` only):
+
+1. the caller's joined attendee row (`NW003`), no null ids (`22004`), every option of this event (`NW005`),
+   at most one answer per single-choice question (`NW021`), every required question that has answers
+   answered (`NW022`); the attendee row is locked so two saves cannot interleave;
+2. replaces the answers;
+3. removes from the caller's **interests** the tags of answers no longer given, unless another chosen
+   answer still gives them, then adds the tags of the chosen answers as interests (archived tags skipped).
+   Inserts go through `attendee_tags_rules`, so more than 10 interests is `NW010` and nothing is saved;
+4. upserts `onboarding_submissions`.
+
+Known trade-off: an interest that the attendee had picked by hand *and* that an answer gives is removed
+when that answer is changed (the database does not record where an interest came from). The attendee can
+pick it again in the tag picker.
+
+### Code
+
+- `src/lib/domain/onboarding.ts`: `buildQuestions`, `answersFromRows`, `toggleAnswer`, `checkAnswers` /
+  `missingRequired` / `answerProblemMessage` (mirror NW005/NW021/NW022), `answersToTags` and
+  `interestChanges` (mirror step 3 above), `onboardingPending`, and the zod inputs.
+- `src/lib/interests/onboarding.ts`: `loadOnboardingQuestions`, `loadMyOnboarding`, `loadMyAnswerIds`.
+- Actions: `src/app/(app)/organize/interests/questions/actions.ts` (`createQuestion`, `updateQuestion`,
+  `moveQuestion`, `deleteQuestion`, `addOption`, `deleteOption`; `requireOrganizer()`, zod, RLS) and
+  `src/app/(app)/onboarding/actions.ts` (`saveMyAnswers`; `requireUser()`, zod, shared checks, then the RPC).
+- Components: `question-editor.tsx`, `onboarding-form.tsx`, `profile-onboarding-section.tsx` in
+  `src/components/interests/`.
+- Error codes `NW021`, `NW022` in `src/lib/domain/errors.ts` and the README.
+
+### Tests
+
+- `supabase/tests/onboarding_questions.test.sql` (41 checks): who may write and read questions, options,
+  answers and submissions (staff, attendee, another org, anon); normalization and check constraints; a
+  tag of another event; moving an option; NW022, NW021, NW005, 22004 and NW003 through the RPC; direct
+  inserts refused; answers become interests, changing them removes and adds the right tags (and keeps a
+  tag another answer still gives), seeks untouched; `_is_match` turns true after answering; archived
+  tags skipped; deleting a question; NW010 with nothing half-saved; a required question without answers.
+- `src/lib/domain/onboarding.test.ts`: mapping answers to tags, interest changes, required-question and
+  single-choice checks, `onboardingPending`, zod inputs.
+- `src/app/(app)/organize/interests/questions/actions.test.ts`, `src/app/(app)/onboarding/actions.test.ts`,
+  and `src/app/(app)/event-actions.test.ts` (join goes to `/onboarding` when there are questions).
+- `e2e/onboarding-questions.spec.ts` (375 px and 1440 px): the organizer adds a required question with two
+  answers; the attendee is redirected from recommendations, cannot skip it, answers, and changes the
+  answer on the profile while the interests follow; **axe finds no critical or serious issue** on the
+  editor (empty, with answers, editing) and the attendee screen (also with the required message showing);
+  no sideways scrolling. `/organize/interests/questions` was added to `e2e/ui-consistency.spec.ts`.
