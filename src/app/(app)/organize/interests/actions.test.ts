@@ -183,6 +183,25 @@ describe("refusals and errors never show database text", () => {
 });
 
 describe("what a successful call writes", () => {
+  it("says which tag or category moved, so a screen reader hears it", async () => {
+    const OTHER = "d1000000-0000-4000-8000-000000000002";
+    db.tables.tags = (chain) =>
+      chain.includes("maybeSingle")
+        ? { data: { category_id: CATEGORY }, error: null }
+        : chain.includes("update")
+          ? { data: null, error: null }
+          : { data: [{ id: TAG, name: "Fintech", sort_order: 1 }, { id: OTHER, name: "Agritech", sort_order: 2 }], error: null };
+    expect(await moveTag({ id: OTHER, direction: "up" })).toEqual({ ok: true, message: "Agritech moved up." });
+
+    db.tables.tag_categories = (chain) =>
+      chain.includes("maybeSingle")
+        ? { data: { event_id: EVENT }, error: null }
+        : chain.includes("update")
+          ? { data: null, error: null }
+          : { data: [{ id: CATEGORY, name: "Industry", sort_order: 1 }, { id: "d0000000-0000-4000-8000-000000000002", name: "Topic", sort_order: 2 }], error: null };
+    expect(await moveCategory({ id: CATEGORY, direction: "down" })).toEqual({ ok: true, message: "Industry moved down." });
+  });
+
   it("archives with a timestamp and restores with null", async () => {
     db.tables.tags = { data: [{ id: TAG }], error: null };
     await setTagArchived({ id: TAG, archived: true });

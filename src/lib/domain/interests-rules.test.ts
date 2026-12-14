@@ -12,7 +12,9 @@ import {
   checkTagSelection,
   emptySelection,
   MAX_TAGS_PER_KIND,
+  movedMessage,
   pickProblem,
+  TAG_KIND_LABELS,
   TAG_KINDS,
   toggleTag,
   type TagSelection,
@@ -197,5 +199,34 @@ describe("the group-rule lookup, in both directions", () => {
     expect(groupReach(G.sponsor, groups, oneWay).canBeRequestedBy).toEqual([]);
     expect(groupReach(G.buyer, groups, oneWay).canRequest).toEqual([]);
     expect(groupReach(G.buyer, groups, oneWay).canBeRequestedBy.map((g) => g.name)).toEqual(["sponsor"]);
+  });
+});
+
+// NET-03-4: one set of words per kind on every screen, and nothing that tells the kinds apart by colour alone.
+describe("the words for each kind", () => {
+  it("gives every kind its own heading, list heading, noun and announcement words", () => {
+    const labels = TAG_KINDS.map((kind) => TAG_KIND_LABELS[kind]);
+    for (const field of ["title", "group", "noun", "list"] as const) {
+      expect(new Set(labels.map((l) => l[field])).size, field).toBe(3);
+      for (const l of labels) expect(l[field].trim()).not.toBe("");
+    }
+  });
+
+  it("speaks about the viewer in the picker and about anyone in lists", () => {
+    expect(TAG_KINDS.map((k) => TAG_KIND_LABELS[k].title)).toEqual(["Interests", "I offer", "I'm looking for"]);
+    expect(TAG_KINDS.map((k) => TAG_KIND_LABELS[k].group)).toEqual(["Interests", "Offers", "Looking for"]);
+    expect(TAG_KINDS.map((k) => TAG_KIND_LABELS[k].noun)).toEqual(["interest", "offer", "looking for"]);
+  });
+});
+
+describe("movedMessage", () => {
+  const items = [{ id: "a", name: "Fintech" }];
+  it("names the item that moved", () => {
+    expect(movedMessage(items, "a", "up")).toBe("Fintech moved up.");
+    expect(movedMessage(items, "a", "down")).toBe("Fintech moved down.");
+  });
+  it("still says something when the item is unknown", () => {
+    expect(movedMessage(items, "zzz", "up")).toBe("Moved up.");
+    expect(movedMessage(null, "a", "down")).toBe("Moved down.");
   });
 });

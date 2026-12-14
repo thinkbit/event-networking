@@ -147,3 +147,38 @@ npm run lint && npm run typecheck && npm test && npm run build
 bash supabase/tests/run.sh                 # SQL tests (README "Testing the database")
 npm run test:e2e -- e2e/interests-intents.spec.ts   # needs the local stack: db:start + .env.local
 ```
+
+## Polish: accessibility and wording (NET-03-4)
+
+A pass over every screen of the module at 375 px and 1440 px. The module's section of the README
+has the user-facing summary; this is what changed in the code.
+
+- **One vocabulary per kind.** `TAG_KIND_LABELS` (`src/lib/domain/tags.ts`) now holds `title` (picker,
+  first person: "I offer"), `group` (lists about anyone: "Offers", used by chips, the person page and
+  the directory filter), `noun` (one tag: "offer") and `list` (announcements: "what you offer").
+  Before, a person's card said "I offer:" about someone else and the person page said "Offers".
+- **Not by colour alone.** `src/components/interests/tag-kind.tsx` gives each kind an icon (lightbulb,
+  gift, magnifying glass). It sits on the picker headings, on the chip row labels and on each chip;
+  the words are always next to it.
+- **Tag picker** (`tag-picker.tsx`): every tag button has an `aria-label` with its kind ("Payments,
+  offer") and, when it cannot be picked, why ("(already in I'm looking for)", "(archived)"); tags are
+  grouped in lists named by category and kind; a polite live region announces each change with the
+  count ("Fintech added to your interests. 2 of 10 picked."); the counter has a screen-reader
+  wording ("3 of 10 picked"); "unsaved changes" is a live region; tags and Save are 44 px tall on a
+  phone. Pure keyboard use works with the native buttons: Tab, Space and Enter.
+- **Rules grid** (`group-rules-grid.tsx`): below 640 px one `fieldset` per sending group with a full-width
+  tick row per receiving group (no scrolling at all); from 640 px the table, whose boxes now sit in a 40 px
+  label so they are easy to hit. A visible focus outline on both. Both layouts share one state, and the
+  hidden one is `display: none`, so a screen reader only meets one set of 16 boxes.
+- **Tag editor and group manager**: the Rename, Save, Cancel and Escape paths return focus to the
+  Rename button instead of dropping it; long names show in full as a tooltip; moving a tag, category
+  or group up or down says "Fintech moved up." in the toast (`movedMessage`), so it is not silent for a
+  screen reader.
+- **Tests.** `e2e/interests-accessibility.spec.ts` (axe on the tag picker, tag editor, rename field
+  and rules grid; no sideways scrolling; 44 px targets; keyboard picking with live announcements;
+  distinct icons; ticking a rule with Space) and `/organize/interests/groups` added to the page list of
+  `e2e/ui-consistency.spec.ts` (light and dark). `interests-rules.test.ts` checks the words per kind and
+  `movedMessage`. As in the other a11y specs, axe-core is not a dependency (MPL-2.0, test tool only).
+- **Checked without a browser:** axe-core ran over the rendered picker, tag editor, rules grid, group
+  manager and chips in jsdom (structure, names, roles, ARIA: no violations). Colour contrast needs a real
+  page and is covered by the Playwright specs, which need the local stack.
