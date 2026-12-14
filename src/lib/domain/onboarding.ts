@@ -5,7 +5,7 @@
  * to one of the event's tags. An attendee's chosen options become their INTERESTS, so answers count
  * in matching like any other interest (`matchScore`, `networking._is_match`).
  *
- * The database is the real check (networking.set_my_onboarding_answers: NW005, NW020, NW021, NW010);
+ * The database is the real check (networking.set_my_onboarding_answers: NW005, NW021, NW022, NW010);
  * these helpers mirror it so the screens can explain a problem before saving.
  */
 
@@ -111,7 +111,7 @@ export function toggleAnswer(answers: AnswerMap, question: OnboardingQuestion, o
 
 /**
  * Problems with a set of answers, in question order: an unknown option (NW005), two answers to a
- * single-choice question (NW020), a required question without an answer (NW021). A question without
+ * single-choice question (NW021), a required question without an answer (NW022). A question without
  * options is never shown, so it is not counted here (see `questionsWithoutOptions`).
  */
 export function checkAnswers(questions: readonly OnboardingQuestion[], answers: AnswerMap): AnswerProblem[] {

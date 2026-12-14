@@ -14,7 +14,7 @@ export type SaveAnswersResult = { ok: true; message: string } | { ok: false; mes
 /**
  * Saves the caller's answers to the event's onboarding questions (NET-03-5). Validates with zod and
  * the shared rules for a clear message naming the question, then calls
- * networking.set_my_onboarding_answers(), which repeats every check (NW005, NW020, NW021), only
+ * networking.set_my_onboarding_answers(), which repeats every check (NW005, NW021, NW022), only
  * writes the caller's own rows, and turns the answers' tags into interests (NW010 past 10).
  */
 export async function saveMyAnswers(input: { eventId: string; optionIds: string[] }): Promise<SaveAnswersResult> {

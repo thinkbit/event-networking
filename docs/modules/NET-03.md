@@ -238,8 +238,8 @@ Deleting a tag, a question or an option cascades to the answers; interests alrea
 `set_my_onboarding_answers(event, option_ids)` (SECURITY DEFINER, `search_path = ''`, `authenticated` only):
 
 1. the caller's joined attendee row (`NW003`), no null ids (`22004`), every option of this event (`NW005`),
-   at most one answer per single-choice question (`NW020`), every required question that has answers
-   answered (`NW021`); the attendee row is locked so two saves cannot interleave;
+   at most one answer per single-choice question (`NW021`), every required question that has answers
+   answered (`NW022`); the attendee row is locked so two saves cannot interleave;
 2. replaces the answers;
 3. removes from the caller's **interests** the tags of answers no longer given, unless another chosen
    answer still gives them, then adds the tags of the chosen answers as interests (archived tags skipped).
@@ -253,7 +253,7 @@ pick it again in the tag picker.
 ### Code
 
 - `src/lib/domain/onboarding.ts`: `buildQuestions`, `answersFromRows`, `toggleAnswer`, `checkAnswers` /
-  `missingRequired` / `answerProblemMessage` (mirror NW005/NW020/NW021), `answersToTags` and
+  `missingRequired` / `answerProblemMessage` (mirror NW005/NW021/NW022), `answersToTags` and
   `interestChanges` (mirror step 3 above), `onboardingPending`, and the zod inputs.
 - `src/lib/interests/onboarding.ts`: `loadOnboardingQuestions`, `loadMyOnboarding`, `loadMyAnswerIds`.
 - Actions: `src/app/(app)/organize/interests/questions/actions.ts` (`createQuestion`, `updateQuestion`,
@@ -261,13 +261,13 @@ pick it again in the tag picker.
   `src/app/(app)/onboarding/actions.ts` (`saveMyAnswers`; `requireUser()`, zod, shared checks, then the RPC).
 - Components: `question-editor.tsx`, `onboarding-form.tsx`, `profile-onboarding-section.tsx` in
   `src/components/interests/`.
-- Error codes `NW020`, `NW021` in `src/lib/domain/errors.ts` and the README.
+- Error codes `NW021`, `NW022` in `src/lib/domain/errors.ts` and the README.
 
 ### Tests
 
 - `supabase/tests/onboarding_questions.test.sql` (41 checks): who may write and read questions, options,
   answers and submissions (staff, attendee, another org, anon); normalization and check constraints; a
-  tag of another event; moving an option; NW021, NW020, NW005, 22004 and NW003 through the RPC; direct
+  tag of another event; moving an option; NW022, NW021, NW005, 22004 and NW003 through the RPC; direct
   inserts refused; answers become interests, changing them removes and adds the right tags (and keeps a
   tag another answer still gives), seeks untouched; `_is_match` turns true after answering; archived
   tags skipped; deleting a question; NW010 with nothing half-saved; a required question without answers.

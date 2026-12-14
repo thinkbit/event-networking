@@ -1,5 +1,5 @@
 /**
- * Business error codes raised by the networking RPCs and triggers (SQLSTATE NW001-NW021).
+ * Business error codes raised by the networking RPCs and triggers (SQLSTATE NW001-NW022).
  * supabase-js puts the SQLSTATE in `error.code`. Show `errorMessage(error)` to users; never show
  * raw database messages.
  */
@@ -24,8 +24,9 @@ export const NETWORKING_ERRORS = {
   NW017: "You have reached the limit of pending requests for this event. Wait for an answer or withdraw a request first.",
   NW018: "This meeting has not ended yet. You can leave feedback once its time slot is over.",
   NW019: "This group still has people in it. Move them to another group (or to no group) first, then delete it.",
-  NW020: "Pick only one answer for a single-choice question.",
-  NW021: "Answer every required question before you save.",
+  NW020: "You have a meeting in this time slot. Cancel the meeting in your agenda first, then block the time.",
+  NW021: "Pick only one answer for a single-choice question.",
+  NW022: "Answer every required question before you save.",
 } as const;
 
 export type NetworkingErrorCode = keyof typeof NETWORKING_ERRORS;

@@ -123,8 +123,8 @@ describe("saveMyAnswers", () => {
     });
   });
 
-  it("passes the database's own answer rules through (NW021 when a question was made required meanwhile)", async () => {
-    seed(() => ({ data: null, error: { code: "NW021" } }));
-    expect(await saveMyAnswers({ eventId: EVENT, optionIds: [O1] })).toEqual({ ok: false, message: NETWORKING_ERRORS.NW021 });
+  it("passes the database's own answer rules through (NW022 when a question was made required meanwhile)", async () => {
+    seed(() => ({ data: null, error: { code: "NW022" } }));
+    expect(await saveMyAnswers({ eventId: EVENT, optionIds: [O1] })).toEqual({ ok: false, message: NETWORKING_ERRORS.NW022 });
   });
 });

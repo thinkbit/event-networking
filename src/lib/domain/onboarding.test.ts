@@ -138,7 +138,7 @@ describe("required-question checks", () => {
     expect(checkAnswers(QUESTIONS, { q1: ["o2"], q2: ["o3", "o4", "o5"] })).toEqual([]);
   });
 
-  it("flags a required question without an answer (NW021)", () => {
+  it("flags a required question without an answer (NW022)", () => {
     expect(checkAnswers(QUESTIONS, {})).toEqual([{ code: "required", questionId: "q1" }]);
     expect(checkAnswers(QUESTIONS, { q1: [], q2: ["o3"] })).toEqual([{ code: "required", questionId: "q1" }]);
     expect(missingRequired(QUESTIONS, { q2: ["o3"] })).toEqual(["q1"]);
@@ -148,7 +148,7 @@ describe("required-question checks", () => {
     expect(missingRequired(QUESTIONS, { q1: ["o1"] })).toEqual([]);
   });
 
-  it("flags two answers to a single-choice question (NW020)", () => {
+  it("flags two answers to a single-choice question (NW021)", () => {
     expect(checkAnswers(QUESTIONS, { q1: ["o1", "o2"] })).toEqual([{ code: "one_only", questionId: "q1" }]);
   });
 

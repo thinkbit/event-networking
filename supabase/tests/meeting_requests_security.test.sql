@@ -299,9 +299,8 @@ select networking.request_meeting('c0000000-0000-4000-8000-000000000001', :'slot
 select tests.login('b0000000-0000-4000-8000-000000000011');
 select tests.throws($$select networking.accept_meeting_request('$$ || :'r_busy_receiver' || $$')$$, 'NW001', 'NW001: the receiver already has a meeting in the slot');
 select tests.login('b0000000-0000-4000-8000-000000000011'); -- 01 asks 04 for 09:00: 04 blocked that slot, 01 meets 02
-select networking.request_meeting('c0000000-0000-4000-8000-000000000004', :'slot_0900', 'Sample blocked') as r_blocked \gset
-select tests.login('b0000000-0000-4000-8000-000000000014');
-select tests.throws($$select networking.accept_meeting_request('$$ || :'r_blocked' || $$')$$, 'NW001', 'NW001: a blocked slot or a meeting of the sender');
+select tests.throws($$select networking.request_meeting('c0000000-0000-4000-8000-000000000004', '$$ || :'slot_0900' || $$', 'Sample blocked')$$,
+  'NW001', 'NW001: a slot the receiver blocked cannot be requested (NET-05-2)');
 rollback;
 
 -- NW002: every table is taken (here: out of use), for a new request and for a proposal.

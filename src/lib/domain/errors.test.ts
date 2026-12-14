@@ -19,11 +19,16 @@ describe("errorMessage", () => {
     expect(errorMessage({ code: "NW019" })).toMatch(/move them/i);
   });
 
-  it("explains the onboarding answer rules (NET-03-5)", () => {
-    expect(errorMessage({ code: "NW020" })).toMatch(/only one answer/i);
-    expect(errorMessage({ code: "NW021" })).toMatch(/every required question/i);
+  it("tells an attendee to cancel the meeting before blocking its slot (NET-05-2)", () => {
+    expect(errorMessage({ code: "NW020" })).toMatch(/cancel the meeting/i);
     expect(isNetworkingErrorCode("NW020")).toBe(true);
+  });
+
+  it("explains the onboarding answer rules (NET-03-5)", () => {
+    expect(errorMessage({ code: "NW021" })).toMatch(/only one answer/i);
+    expect(errorMessage({ code: "NW022" })).toMatch(/every required question/i);
     expect(isNetworkingErrorCode("NW021")).toBe(true);
+    expect(isNetworkingErrorCode("NW022")).toBe(true);
   });
 
   it("maps permission and unique violations to safe messages", () => {

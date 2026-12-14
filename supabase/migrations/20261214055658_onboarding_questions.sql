@@ -13,7 +13,7 @@
 --     recommendations.
 --   * set_my_onboarding_answers(event, option_ids): replaces the caller's answers in one
 --     transaction and updates the interest tags they bring. Errors NW003, NW005, NW010 (more than
---     10 interests), NW020 (two answers to a single-choice question), NW021 (a required question
+--     10 interests), NW021 (two answers to a single-choice question), NW022 (a required question
 --     is unanswered). Archived tags are skipped, not refused.
 
 -- ---------------------------------------------------------------------------------------------
@@ -181,8 +181,8 @@ revoke insert, update, delete, truncate on networking.onboarding_submissions fro
 -- set_my_onboarding_answers(event, option_ids): replace the caller's answers in one transaction.
 --
 -- 1. Checks: the caller is a joined attendee (NW003), every option is one of this event's (NW005),
---    at most one option per single-choice question (NW020), every required question that has
---    options has an answer (NW021).
+--    at most one option per single-choice question (NW021), every required question that has
+--    options has an answer (NW022).
 -- 2. Interest tags: tags of options that are no longer chosen are removed from the caller's
 --    interests (unless another chosen option still gives them); tags of chosen options are added
 --    as interests if the caller does not have them yet. Archived tags are not added. The
@@ -231,7 +231,7 @@ begin
     group by q.id
     having pg_catalog.count(*) > 1
   ) then
-    raise exception 'pick one answer for a single-choice question' using errcode = 'NW020';
+    raise exception 'pick one answer for a single-choice question' using errcode = 'NW021';
   end if;
 
   if exists (
@@ -244,7 +244,7 @@ begin
         select 1 from networking.onboarding_options o where o.question_id = q.id and o.id = any (option_ids)
       )
   ) then
-    raise exception 'answer every required question' using errcode = 'NW021';
+    raise exception 'answer every required question' using errcode = 'NW022';
   end if;
 
   select coalesce(array_agg(distinct o.tag_id), '{}') into v_old_tags
@@ -291,7 +291,7 @@ end;
 $$;
 
 comment on function networking.set_my_onboarding_answers(uuid, uuid[]) is
-  'NET-03-5: replaces the caller''s onboarding answers; their option tags become interests. Errors NW003, NW005, NW010, NW020, NW021.';
+  'NET-03-5: replaces the caller''s onboarding answers; their option tags become interests. Errors NW003, NW005, NW010, NW021, NW022.';
 
 -- ---------------------------------------------------------------------------------------------
 -- Grants

@@ -109,10 +109,10 @@ begin;
 select tests.onboarding_fixture();
 select tests.login('b0000000-0000-4000-8000-000000000016'); -- attendee 06
 select tests.throws($$select networking.set_my_onboarding_answers('e0000000-0000-4000-8000-000000000001',
-  array['a6000000-0000-4000-8000-000000000003']::uuid[])$$, 'NW021', 'the required question must be answered');
+  array['a6000000-0000-4000-8000-000000000003']::uuid[])$$, 'NW022', 'the required question must be answered');
 select tests.throws($$select networking.set_my_onboarding_answers('e0000000-0000-4000-8000-000000000001',
   array['a6000000-0000-4000-8000-000000000001', 'a6000000-0000-4000-8000-000000000002']::uuid[])$$,
-  'NW020', 'a single-choice question takes one answer');
+  'NW021', 'a single-choice question takes one answer');
 select tests.throws($$select networking.set_my_onboarding_answers('e0000000-0000-4000-8000-000000000001',
   array['a6000000-0000-4000-8000-000000000001', 'a6000000-0000-4000-8000-0000000000ff']::uuid[])$$,
   'NW005', 'an unknown option is refused');

@@ -2062,7 +2062,7 @@ export type Database = {
       /**
        * NET-03-5: replaces the caller's onboarding answers for the event. The chosen options' tags become
        * interests; tags of answers no longer given are removed (unless another chosen option gives them);
-       * archived tags are skipped. Errors: NW003, NW005, NW010, NW020, NW021, 22004.
+       * archived tags are skipped. Errors: NW003, NW005, NW010, NW021, NW022, 22004.
        */
       set_my_onboarding_answers: {
         Args: { event: string; option_ids: string[] };
