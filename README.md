@@ -264,6 +264,7 @@ RPCs and triggers raise SQLSTATE codes; supabase-js puts them in `error.code`. M
 | `NW016` | Daily request limit reached: the attendee already sent the organizer's limit of meeting requests today, in the event's time zone (NET-06-5) |
 | `NW017` | Pending request limit reached: the attendee already has the organizer's limit of requests waiting for an answer (NET-06-5) |
 | `NW018` | The meeting has not ended yet: feedback and "did it happen?" open when its time slot is over (NET-07-5) |
+| `NW019` | The group still has invited or joined attendees, so it cannot be deleted; move them first (NET-03-3) |
 
 Plain Postgres codes you will also see: `42501` (RLS/privilege or a guard trigger), `23505` (unique, e.g. a lost double-booking race), `23503` (composite FK, e.g. cross-event reference), `23P01` (overlapping slots), `23514` (check).
 
@@ -438,7 +439,7 @@ Add a section to `rls_test.sql` for every new table or policy (`tests.login(uuid
 - **Directory** (`/directory`): filter people by tag and kind (`?tag=<id>&kind=interest|offer|seek`); each card shows the person's tags. Tags of others are read with RLS (`can_see_attendee`), people through `attendee_directory`.
 - New error codes: `NW009` tag archived, `NW010` more than 10 tags of one kind, `NW011` same tag as offer and seek.
 - SQL tests: `supabase/tests/interests_tags.test.sql` (36 checks).
-- **Attendee groups and group rules (NET-03-2)** (`/organize/interests/groups`): groups, the who-may-request-whom grid, assigning attendees, and NW003 for direct inserts the rules forbid. See [docs/modules/NET-03.md](docs/modules/NET-03.md).
+- **Attendee groups and group rules (NET-03-2)** (`/organize/interests/groups`): groups, the who-may-request-whom grid, assigning attendees, and NW003 for direct inserts the rules forbid. A group that still has invited or joined attendees cannot be deleted (`NW019`, NET-03-3). See [docs/modules/NET-03.md](docs/modules/NET-03.md), which also has the NET-03-3 test list and security review.
 
 ## Matchmaking (NET-04)
 

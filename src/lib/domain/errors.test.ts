@@ -14,6 +14,11 @@ describe("errorMessage", () => {
     expect(errorMessage({ code: "NW017" })).toMatch(/limit of pending requests/i);
   });
 
+  it("tells an organizer why a group with people cannot be deleted (NET-03-3)", () => {
+    expect(errorMessage({ code: "NW019" })).toMatch(/still has people/i);
+    expect(errorMessage({ code: "NW019" })).toMatch(/move them/i);
+  });
+
   it("maps permission and unique violations to safe messages", () => {
     expect(errorMessage({ code: "42501" })).toBe(NETWORKING_ERRORS.NW003);
     expect(errorMessage({ code: "23505" })).toMatch(/just taken/);
@@ -34,6 +39,7 @@ describe("errorMessage", () => {
     expect(isNetworkingErrorCode("NW016")).toBe(true);
     expect(isNetworkingErrorCode("NW017")).toBe(true);
     expect(isNetworkingErrorCode("NW018")).toBe(true);
+    expect(isNetworkingErrorCode("NW019")).toBe(true);
     expect(isNetworkingErrorCode("NW999")).toBe(false);
     expect(isNetworkingErrorCode("toString")).toBe(false);
   });

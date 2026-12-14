@@ -13,8 +13,9 @@ switch between the two halves and keep the selected event. Any org role of the e
   rename it inline, move it up or down, delete it (with a confirmation). Each row shows how many
   invited or joined people are in it and which groups it may request and be requested by. With no
   groups yet, the empty state offers one click to add Buyer, Seller, Sponsor and Speaker.
-  Deleting a group removes its rules (FK cascade) and leaves its members without a group; existing
-  requests and meetings stay.
+  **A group that still has invited or joined people cannot be deleted** (NET-03-3, `NW019`): the
+  trash button explains that they must be moved to another group (or "No group") first. Deleting an
+  empty group removes its rules (FK cascade); existing requests and meetings stay.
 - **Who may request whom.** A grid: rows are the group that **sends** the request, columns the
   group that **receives** it. Each box is one directional rule (`group_rules` row) and saves as soon
   as it is ticked or unticked (it springs back with a message if the save fails). The badges under
@@ -76,3 +77,73 @@ Migration `20261211090211_group_rules_complete.sql`:
   everyone, anon cannot call the helper.
 - `supabase/tests/rls_test.sql`: the two direct-insert group-rule checks now expect NW003 instead of 42501.
 - `src/lib/domain/groups.test.ts`, `src/app/(app)/organize/interests/groups/actions.test.ts`.
+
+## Test and security check (NET-03-3)
+
+Everything of NET-03-1 and NET-03-2 was tested again from the outside and its own code was
+reviewed: every server action, every page and every database path of tags, categories, groups,
+rules and the attendee's picks.
+
+### What is covered
+
+| Done-when item | Where |
+|---|---|
+| Unit tests: tag limits, offer/seek rule, group-rule lookup in both directions | `src/lib/domain/interests-rules.test.ts` (20 tests; the 16 group pairs mirror the SQL matrix) |
+| Attendees cannot create tags, categories, groups or rules; other orgs cannot read or edit them | `supabase/tests/interests_intents_security.test.sql` sections 1 and 2 (attendee, org 2 owner vs org 1 event and the other way round, anon, platform admin read-only) |
+| `can_request_meeting` is false for every pair without a rule and true for each seed rule | same file, section 3: all 16 ordered group pairs (8 true = the seed rules, 8 false), people without a group, and "only about the caller's own row" |
+| Playwright: pick interests and offers, see them on the profile page | `e2e/interests-intents.spec.ts` (test 1; puts the seed tags back at the end) |
+| Playwright: a seller cannot request a meeting with another seller | `e2e/interests-intents.spec.ts` (test 2; also checks `/requests?to=` by hand and that seller -> speaker still works) |
+| Tag, category, group and rule actions: organizer role on the server, zod, no SQL or stack in errors | `src/app/(app)/organize/interests/actions.test.ts` (tags and categories), `.../groups/actions.test.ts` (groups, rules, assignment), `src/lib/domain/tag-input.test.ts` (`firstIssue` over every input schema) |
+| An attendee cannot attach a tag of another event or an archived tag through the API | `interests_intents_security.test.sql` section 4 (direct inserts and `set_my_tags`, every kind), `src/app/(app)/profile/tag-actions.test.ts` |
+| Deleting a group that still has attendees is blocked with a clear message | `supabase/tests/group_delete_guard.test.sql` (15 checks) and `groups/actions.test.ts` |
+
+### Security review: what was checked
+
+- **Authorization.** Every action starts with `requireOrganizer()` (tags, categories, groups, rules,
+  assignment) or `requireUser()` (`saveMyTags`), which redirects before any query. The per-event
+  decision is RLS (`can_manage_event`, `is_my_attendee`), so a signed-in organizer of org A who
+  sends an event or tag id of org B gets "You are not allowed to do this." and changes nothing;
+  `setGroupRule` additionally asks `can_manage_event` first. Tests call each action as a visitor,
+  as a user without an organizer role, and with ids RLS hides.
+- **Validation.** Every action input goes through zod on the server before any query (ids,
+  names trimmed and limited to 100 characters, directions, booleans, at most 10 tags per kind).
+  The database repeats the rules (`attendee_tags_rules`, check constraints, composite foreign keys).
+- **Errors.** Every failure goes through `errorMessage()` or a fixed sentence: no SQL, table or
+  constraint names, hints or stack traces reach the page. Route `error.tsx` files show fixed text.
+- **Cross-event data.** A tag of another event is refused twice: the action only knows this event's
+  tags, and `attendee_tags_rules` answers `NW005`. Archived tags are refused with `NW009` in the
+  action, `set_my_tags` and a direct insert. A rule or tag cannot reference another event's group or
+  category (composite foreign keys, `23503`).
+- **Information.** `can_request_meeting()` answers only about the caller's own row (or an
+  organizer's event). The new delete guard counts attendees as `SECURITY DEFINER` but only raises
+  `NW019`; it never says who is in the group, and a non-organizer's delete is a silent no-op.
+
+### Fixes made in this stage (each has a test that fails without it)
+
+1. **A group with people could be deleted** (NET-03-2 behaviour): its members silently lost their
+   group and, once the event had rules, could neither send nor receive requests. Now the trigger
+   `attendee_groups_block_delete` raises **`NW019`** while an invited or joined attendee is in the
+   group (removed attendees do not count; deleting a whole event or organization still cascades).
+   Migration `20261213143856_group_delete_guard.sql`; tests `group_delete_guard.test.sql`, the
+   `NW019` message in `errors.ts`, and `groups/actions.test.ts`. `group_rules.test.sql` was changed
+   to move the members out before deleting (its old check expected the unsafe behaviour).
+2. **Raw validation wording on a hand-made request.** A payload with a missing field or the wrong
+   shape showed the validation library's text ("Invalid input: expected object, received
+   undefined"). `firstIssue()` now shows one plain line for that wording and keeps the messages
+   written for people. Tests: `tag-input.test.ts`, `actions.test.ts`, `tag-actions.test.ts`.
+
+### Not changed (design, not bugs)
+
+- `requireOrganizer()` only proves the user is staff of *some* organization; RLS makes the real
+  per-event decision (documented in `src/lib/auth/session.ts` and CLAUDE.md).
+- Any org role (owner, admin, staff) may edit tags, groups and rules, as documented in NET-03-1/2.
+- Organizers may insert `attendee_tags` for their own event's attendees (policy
+  `attendee_tags_insert_own_or_managers`); the same trigger rules apply to them.
+
+### Running the checks
+
+```bash
+npm run lint && npm run typecheck && npm test && npm run build
+bash supabase/tests/run.sh                 # SQL tests (README "Testing the database")
+npm run test:e2e -- e2e/interests-intents.spec.ts   # needs the local stack: db:start + .env.local
+```
