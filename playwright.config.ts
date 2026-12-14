@@ -10,6 +10,8 @@ const baseURL = process.env.E2E_BASE_URL ?? "http://localhost:3000";
 
 export default defineConfig({
   testDir: "./e2e",
+  // The six journeys change the data and need their own setup: they run with `npm run test:journeys` (NET-E2E).
+  testIgnore: ["organizer-setup", "join-and-match", "book-meeting", "chat-and-contacts", "safety", "organizer-results"].map((name) => `**/${name}.spec.ts`),
   fullyParallel: false,
   workers: 1,
   retries: 0,
