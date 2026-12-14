@@ -94,10 +94,26 @@ describe("groups", () => {
 
   it("deletes a group by id", async () => {
     db.tables.attendee_groups = { data: [{ id: BUYER }], error: null };
-    expect(await deleteGroup({ id: BUYER })).toEqual({ ok: true, message: "Group deleted. Its members now have no group." });
+    expect(await deleteGroup({ id: BUYER })).toEqual({ ok: true, message: "Group deleted." });
     const [call] = db.writes();
     expect(call.chain).toEqual(["delete", "eq", "select"]);
     expect(argsOf(call, "eq")).toEqual(["id", BUYER]);
+  });
+
+  // NET-03-3: the database refuses to delete a group that still has attendees (NW019). The answer
+  // must say what to do, show nothing from the database, and leave the pages as they were.
+  it("blocks deleting a group that still has attendees, with a clear message and no database text", async () => {
+    db.tables.attendee_groups = {
+      data: null,
+      error: { code: "NW019", message: 'this group still has attendees (table "attendee_groups")' },
+    };
+    const result = await deleteGroup({ id: BUYER });
+    expect(result).toEqual({
+      ok: false,
+      message: "This group still has people in it. Move them to another group (or to no group) first, then delete it.",
+    });
+    expect(JSON.stringify(result)).not.toMatch(/attendee_groups|table/);
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 
   it("reorders by swapping with the neighbour", async () => {

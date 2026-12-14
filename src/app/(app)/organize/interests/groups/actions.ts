@@ -89,7 +89,11 @@ export async function moveGroup(input: { id: string; direction: "up" | "down" })
   return done();
 }
 
-/** Deletes a group. Its rules go with it (FK cascade) and its members are left without a group. */
+/**
+ * Deletes a group. Its rules go with it (FK cascade). A group that still has invited or joined
+ * attendees is refused by the database (trigger attendee_groups_block_delete, NW019): moving them
+ * first is the organizer's call, so nobody silently loses the right to send or receive requests.
+ */
 export async function deleteGroup(input: { id: string }): Promise<ActionResult> {
   await requireOrganizer();
   const parsed = deleteGroupInput.safeParse(input);
@@ -99,7 +103,7 @@ export async function deleteGroup(input: { id: string }): Promise<ActionResult> 
   const { data, error } = await supabase.from("attendee_groups").delete().eq("id", parsed.data.id).select("id");
   if (error) return { ok: false, message: errorMessage(error) };
   if (!data || data.length === 0) return NOT_ALLOWED;
-  return done("Group deleted. Its members now have no group.");
+  return done("Group deleted.");
 }
 
 /** Ticks (allowed) or unticks one cell of the grid: may `fromGroupId` request meetings with `toGroupId`. */

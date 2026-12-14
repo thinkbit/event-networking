@@ -59,7 +59,17 @@ export const setMyTagsInput = z
 
 export type SetMyTagsInput = z.infer<typeof setMyTagsInput>;
 
-/** First issue message of a failed parse, for showing in a form. */
+const FALLBACK_MESSAGE = "Check the form and try again.";
+
+/** zod's own wording for a payload that is the wrong shape ("Invalid input: expected object, received undefined"). */
+const LIBRARY_WORDING = /^(Invalid input|Invalid option|Too small|Too big|Unrecognized key|Invalid string|Invalid number)\b/;
+
+/**
+ * First issue message of a failed parse, for showing in a form. Messages written in this module
+ * are shown as they are; the library's own wording (a missing field, a value of the wrong type,
+ * a hand-made request) names internals and means nothing to a person, so it becomes one plain line.
+ */
 export function firstIssue(error: z.ZodError): string {
-  return error.issues[0]?.message ?? "Check the form and try again.";
+  const message = error.issues[0]?.message;
+  return !message || LIBRARY_WORDING.test(message) ? FALLBACK_MESSAGE : message;
 }
