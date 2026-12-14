@@ -5,6 +5,7 @@ import { Ban, CalendarDays } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { Page, PageHeader } from "@/components/page/page";
 import { Section } from "@/components/page/section";
+import { ProfileOnboardingSection } from "@/components/interests/profile-onboarding-section";
 import { ProfileTagsSection } from "@/components/interests/profile-tags-section";
 import { CompletenessMeter } from "@/components/profile/completeness-meter";
 import { EventSwitcher } from "@/components/profile/event-switcher";
@@ -133,6 +134,8 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
           </Section>
         </div>
       </div>
+
+      <ProfileOnboardingSection eventId={event.id} attendeeId={attendeeId} />
 
       <section aria-label="Interests and intents">
         <ProfileTagsSection eventId={event.id} attendeeId={attendeeId} />

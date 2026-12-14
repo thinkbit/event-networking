@@ -56,6 +56,14 @@ describe("joinEvent rate limit", () => {
     expect(db.rpc.mock.calls.map((c) => c[0])).toEqual(["join_event"]);
   });
 
+  it("sends a new attendee to the onboarding questions when the event has some (NET-03-5)", async () => {
+    db.rpc.mockResolvedValue({ data: "c0000000-0000-4000-8000-000000000001", error: null });
+    db.tables.attendees = { data: { event_id: "e0000000-0000-4000-8000-000000000001" }, error: null };
+    db.tables.onboarding_options = { data: [{ id: "a6000000-0000-4000-8000-000000000001" }], error: null };
+    await expect(joinEvent({}, form("EXPO2026"))).rejects.toThrow("REDIRECT:/onboarding?joined=new");
+    expect(db.writes()).toEqual([]);
+  });
+
   it("gives an unknown code and an existing code in another org the same answer", async () => {
     joinFails("NW005", "no event with code SUMMIT27");
     const state = await joinEvent({}, form("SUMMIT27"));

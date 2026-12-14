@@ -244,6 +244,7 @@ Internal helpers (`_group_pair_allowed`, `_is_blocked_between`, `_have_meeting_l
 | `preview_recommendation_candidates(p_event, p_attendee)` / `preview_featured_people(p_event, p_attendee)` | Organizers (any role): the lists `p_attendee` would be offered, without that attendee's private blocks, saves and skips | NW003, NW005 |
 | `set_recommendation_action(p_event, p_other, p_action)` | The caller saves, skips, unsaves or unskips one person (`saved`, `skipped`, `unsaved`, `unskipped`). Unsave and unskip only delete the caller's own row of that kind | NW003, NW005, 22023 |
 | `review_attendee_report(p_report, p_status, p_note?, p_remove_attendee?)` | Organizers only: sets an open report to `dismissed` or `actioned` with an optional note; with `actioned` it can also set the reported attendee to `removed`. Writes the audit log; nothing is sent to anyone | NW003, NW005, NW013, 22023 |
+| `set_my_onboarding_answers(event, option_ids)` | Replaces the caller's onboarding answers; each chosen answer's tag becomes an interest, tags of answers no longer given are removed (NET-03-5, see `docs/modules/NET-03.md`) | NW003, NW005, NW010, NW020, NW021, 22004 |
 
 ### Error codes
 
@@ -267,6 +268,8 @@ RPCs and triggers raise SQLSTATE codes; supabase-js puts them in `error.code`. M
 | `NW017` | Pending request limit reached: the attendee already has the organizer's limit of requests waiting for an answer (NET-06-5) |
 | `NW018` | The meeting has not ended yet: feedback and "did it happen?" open when its time slot is over (NET-07-5) |
 | `NW019` | The group still has invited or joined attendees, so it cannot be deleted; move them first (NET-03-3) |
+| `NW020` | Two answers to a single-choice onboarding question (NET-03-5) |
+| `NW021` | A required onboarding question has no answer (NET-03-5) |
 
 Plain Postgres codes you will also see: `42501` (RLS/privilege or a guard trigger), `23505` (unique, e.g. a lost double-booking race), `23503` (composite FK, e.g. cross-event reference), `23P01` (overlapping slots), `23514` (check).
 
@@ -434,7 +437,7 @@ Add a section to `rls_test.sql` for every new table or policy (`tests.login(uuid
 
 ## Interests & intents (NET-03)
 
-What people offer and look for, and who may meet whom. Organizers define the vocabulary (tag categories and tags) and the groups with their meeting rules; attendees pick tags and the database enforces the rules. Per-stage details, tests and the security review: [docs/modules/NET-03.md](docs/modules/NET-03.md).
+What people offer and look for, and who may meet whom. Organizers define the vocabulary (tag categories and tags), the groups with their meeting rules and optional onboarding questions; attendees pick tags (or get them from their answers) and the database enforces the rules. Per-stage details, tests and the security review: [docs/modules/NET-03.md](docs/modules/NET-03.md).
 
 ### Screens
 
@@ -442,7 +445,9 @@ What people offer and look for, and who may meet whom. Organizers define the voc
 |---|---|---|
 | `/organize/interests` ("Tags") | any org role of the event | Tag categories and tags |
 | `/organize/interests/groups` ("Groups & rules") | any org role of the event | Attendee groups, the who-may-request-whom grid, assigning attendees |
-| `/profile` ("Interests & intents") | a joined attendee | The tag picker and the chips showing what is on the profile |
+| `/organize/interests/questions` ("Onboarding questions") | any org role of the event | Questions attendees answer after joining; each answer maps to a tag (NET-03-5) |
+| `/onboarding` ("A few questions") | a joined attendee | The organizer's questions, shown after joining and before recommendations (NET-03-5) |
+| `/profile` ("Interests & intents") | a joined attendee | The tag picker and the chips showing what is on the profile; "Your answers" to change the onboarding answers |
 | `/directory`, `/directory/[id]` | a joined attendee | Filter people by tag and kind; each card and profile shows the person's tags |
 
 ### Tag categories and tags (organizers)
@@ -473,11 +478,20 @@ What people offer and look for, and who may meet whom. Organizers define the voc
 - **The rules grid**: rows send, columns receive, one tick box per rule, saved as soon as it is ticked. On a phone (below 640 px) the grid becomes one card per sending group with a tick row per receiving group, so nothing scrolls sideways; from 640 px it is a table. Every box is named in full ("Buyer may request meetings with Seller").
 - The **Request meeting** button on a profile shows only when `can_request_meeting()` allows it.
 
+### Onboarding questions (NET-03-5)
+
+- **Organizers** add questions on `/organize/interests/questions` (third tab of "Tags & groups"): a prompt (up to 200 characters), **single choice** (pick one) or **multiple choice** (pick any), and **required** or optional. Each question gets answers, and **each answer maps to one of the event's tags** (the answer text defaults to the tag's name). Questions can be edited, reordered and deleted; answers added and removed. At most 20 questions per event and 20 answers per question; a question without answers is not shown to attendees (the editor says so).
+- **Attendees** meet the questions right after joining (`join` sends a new attendee to `/onboarding` when the event has questions) and **before recommendations**: `/recommendations` redirects to `/onboarding` until the attendee has saved their answers once, and again whenever a required question has no answer (for example one added later). Required questions must be answered (`NW021`); a single-choice question takes one answer (`NW020`).
+- **Answers count as interests.** Saving calls `set_my_onboarding_answers(event, option_ids)`, which replaces the caller's answers in one transaction and gives them each chosen answer's tag as an **interest** (`attendee_tags`, kind `interest`), so it counts in `matchScore()` and `_is_match` like any picked interest. Archived tags are skipped; the 10-interest limit still applies (`NW010`).
+- **Changing answers later**: "Your answers" on `/profile` shows the same questions. When an answer is changed, the tag of the old answer is removed from the interests (unless another chosen answer still gives it) and the new one is added; the tag picker below follows at once. Offers and "looking for" are never touched. Deleting a question or answer removes the replies to it but leaves interests people already got.
+- **Data**: `onboarding_questions`, `onboarding_options` (`tag_id`), `onboarding_answers` and `onboarding_submissions` (migration `20261214055658_onboarding_questions.sql`). Questions and options: organizers write, the event's attendees read. Answers and submissions: the attendee and the event's organizers read; nobody writes them directly (only the RPC). Rules are mirrored in `src/lib/domain/onboarding.ts` (`answersToTags`, `interestChanges`, `checkAnswers`, `onboardingPending`).
+- **Accessible**: one fieldset per question with the prompt as its legend and "(required)" or "(optional)"; native radio buttons and check boxes in 44 px rows; a missing required answer is announced and tied to its question (`aria-invalid`, `aria-describedby`). Details in [docs/modules/NET-03.md](docs/modules/NET-03.md#onboarding-questions-net-03-5).
+
 ### Errors, tests and accessibility
 
-- Error codes: `NW009` tag archived, `NW010` more than 10 tags of one kind, `NW011` same tag as offer and seek, `NW019` group still has attendees.
-- SQL tests: `interests_tags.test.sql`, `group_rules.test.sql`, `group_delete_guard.test.sql`, `interests_intents_security.test.sql`. Unit tests: `src/lib/domain/{tags,tag-input,groups,interests-rules}.test.ts` and the action tests next to the actions.
-- End-to-end: `e2e/interests-intents.spec.ts` (main flows) and `e2e/interests-accessibility.spec.ts` (axe on the tag editor, rules grid and tag picker at 375 px and 1440 px, no sideways scrolling, keyboard use, kind announcements). Both need the local stack (`npm run db:start`).
+- Error codes: `NW009` tag archived, `NW010` more than 10 tags of one kind, `NW011` same tag as offer and seek, `NW019` group still has attendees, `NW020` two answers to a single-choice question, `NW021` a required question is unanswered.
+- SQL tests: `interests_tags.test.sql`, `group_rules.test.sql`, `group_delete_guard.test.sql`, `interests_intents_security.test.sql`, `onboarding_questions.test.sql`. Unit tests: `src/lib/domain/{tags,tag-input,groups,interests-rules,onboarding}.test.ts` and the action tests next to the actions.
+- End-to-end: `e2e/interests-intents.spec.ts` (main flows), `e2e/interests-accessibility.spec.ts` (axe on the tag editor, rules grid and tag picker at 375 px and 1440 px, no sideways scrolling, keyboard use, kind announcements) and `e2e/onboarding-questions.spec.ts` (questions end to end, with axe on the questions editor and the attendee questions screen). All need the local stack (`npm run db:start`).
 
 ## Matchmaking (NET-04)
 

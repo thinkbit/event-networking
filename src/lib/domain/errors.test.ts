@@ -19,6 +19,13 @@ describe("errorMessage", () => {
     expect(errorMessage({ code: "NW019" })).toMatch(/move them/i);
   });
 
+  it("explains the onboarding answer rules (NET-03-5)", () => {
+    expect(errorMessage({ code: "NW020" })).toMatch(/only one answer/i);
+    expect(errorMessage({ code: "NW021" })).toMatch(/every required question/i);
+    expect(isNetworkingErrorCode("NW020")).toBe(true);
+    expect(isNetworkingErrorCode("NW021")).toBe(true);
+  });
+
   it("maps permission and unique violations to safe messages", () => {
     expect(errorMessage({ code: "42501" })).toBe(NETWORKING_ERRORS.NW003);
     expect(errorMessage({ code: "23505" })).toMatch(/just taken/);

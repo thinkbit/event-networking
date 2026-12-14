@@ -2,13 +2,18 @@ import { ErrorBlock } from "@/components/error-block";
 import { TagChips } from "@/components/interests/tag-chips";
 import { TagPicker } from "@/components/interests/tag-picker";
 import { Section } from "@/components/page/section";
+import { loadMyAnswerIds } from "@/lib/interests/onboarding";
 import { loadAttendeeTags, loadEventTags } from "@/lib/interests/tags";
 
 type ProfileTagsSectionProps = { eventId: string; attendeeId: string };
 
 /** "Interests & intents" block of /profile: what the attendee shows, and the picker to change it. */
 export async function ProfileTagsSection({ eventId, attendeeId }: ProfileTagsSectionProps) {
-  const [{ categories, error }, selection] = await Promise.all([loadEventTags(eventId), loadAttendeeTags(attendeeId)]);
+  const [{ categories, error }, selection, answerIds] = await Promise.all([
+    loadEventTags(eventId),
+    loadAttendeeTags(attendeeId),
+    loadMyAnswerIds(attendeeId),
+  ]);
 
   if (error) {
     return (
@@ -36,7 +41,8 @@ export async function ProfileTagsSection({ eventId, attendeeId }: ProfileTagsSec
         title="Interests & intents"
         description="Pick up to 10 tags of each kind. A tag can be something you offer or something you look for, not both."
       >
-        <TagPicker eventId={eventId} categories={categories} initial={selection} />
+        {/* Keyed by the onboarding answers (NET-03-5): saving them changes interests from outside the picker. */}
+        <TagPicker key={answerIds.join(",")} eventId={eventId} categories={categories} initial={selection} />
       </Section>
     </div>
   );

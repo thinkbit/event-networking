@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Bookmark, CalendarDays, SearchX, Sparkles, Tags } from "lucide-react";
 
 import { EmptyState } from "@/components/empty-state";
@@ -12,6 +13,7 @@ import { getActiveAttendance, getPhotoUrls } from "@/lib/attendee/attendance";
 import { loadRecommendations } from "@/lib/attendee/recommendations";
 import { RECOMMENDATION_LIMIT } from "@/lib/domain/matching";
 import { TAGS_TO_ADD } from "@/lib/domain/recommendations";
+import { loadMyOnboarding } from "@/lib/interests/onboarding";
 
 export const metadata: Metadata = { title: "Recommended" };
 
@@ -37,6 +39,9 @@ export default async function RecommendationsPage() {
   }
 
   const { event, attendeeId } = active;
+  // NET-03-5: the organizer's onboarding questions come first (required ones must be answered).
+  if ((await loadMyOnboarding(event.id, attendeeId)).pending) redirect("/onboarding");
+
   const { people, hasNoTags, skippedCount, groupNames } = await loadRecommendations({ eventId: event.id, attendeeId });
   const photoUrls = await getPhotoUrls(people.map((p) => p.photoPath));
 
