@@ -30,5 +30,15 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   use: { baseURL, trace: "off", screenshot: "only-on-failure", actionTimeout: 15_000 },
   projects: [{ name: "journeys", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } }],
-  webServer: process.env.E2E_BASE_URL ? undefined : { command: "npm run dev", url: baseURL, reuseExistingServer: true, timeout: 180_000 },
+  webServer: process.env.E2E_BASE_URL
+    ? undefined
+    : {
+        command: "npm run dev",
+        url: baseURL,
+        reuseExistingServer: true,
+        timeout: 180_000,
+        // The journeys sign in dozens of times from one address; the default of 10 sign-ins a minute
+        // per address (NET-SEC) would refuse them. Only this test server gets the higher limit.
+        env: { SIGN_IN_RATE_LIMIT_PER_MINUTE: "1000" },
+      },
 });

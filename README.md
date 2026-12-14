@@ -520,6 +520,7 @@ npm run test:journeys
 
 - The journeys run one after the other in file order and depend on a freshly reset database (a second run needs another `npm run db:reset`). Run one file with `npm run test:journeys -- e2e/book-meeting.spec.ts`; it also needs a fresh database.
 - The seed's meeting times are fixed dates (10 and 11 Dec 2026) and the request form only offers times that have not started yet, so before the run `e2e/support/shift-seed-dates.sql` moves the seed event to start tomorrow when its dates are over (set `E2E_SKIP_SEED_SHIFT=1` to skip it). A few steps use `psql` inside the `supabase_db_event-networking` container (`E2E_DB_CONTAINER`, or `E2E_DB_URL` for another Postgres) to read the outbox or to call a function "by force"; see `e2e/support/db.ts`. Never point it at a real project.
+- The journeys sign in many times from one address, so the test server that Playwright starts runs with `SIGN_IN_RATE_LIMIT_PER_MINUTE=1000` (the NET-SEC sign-in limit is 10 a minute per address). If you point the tests at a server you started yourself (`E2E_BASE_URL`, or one already running on the port), start it with the same variable.
 - A step that fails because of an open bug is marked `test.fail(...)` with the issue number: it shows as passed while the bug exists and fails when the bug is fixed, which is the reminder to remove the mark. A step that needs an unfinished module or an unmerged Stretch is `test.skip` with the stage key in its name. The status of every step is in [docs/modules/NET-E2E.md](docs/modules/NET-E2E.md).
 
 ## Deploying (Netlify)
