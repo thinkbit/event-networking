@@ -123,7 +123,7 @@ describe("groups", () => {
         : chain.includes("update")
           ? { data: null, error: null }
           : { data: [{ id: BUYER, name: "Buyer", sort_order: 1 }, { id: SELLER, name: "Seller", sort_order: 2 }], error: null };
-    expect(await moveGroup({ id: SELLER, direction: "up" })).toEqual({ ok: true, message: undefined });
+    expect(await moveGroup({ id: SELLER, direction: "up" })).toEqual({ ok: true, message: "Seller moved up." });
     expect(db.writes().map((w) => argsOf(w, "update"))).toEqual([[{ sort_order: 1 }], [{ sort_order: 2 }]]);
   });
 });

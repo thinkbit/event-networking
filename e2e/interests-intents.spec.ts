@@ -28,9 +28,14 @@ const OFFERS = ["Payments"];
 
 const region = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
 
+/** Each tag button is named with its kind ("Payments, offer"), so screen readers announce it (NET-03-4). */
+const NOUN = { Interests: "interest", "I offer": "offer", "I'm looking for": "looking for" } as const;
+const tagButton = (section: Locator, tag: string, kind: keyof typeof NOUN) =>
+  section.getByRole("button", { name: `${tag}, ${NOUN[kind]}`, exact: true });
+
 /** Puts a tag in the wanted state (the picker toggles on click and shows the state in aria-pressed). */
-async function setTag(section: Locator, name: string, picked: boolean) {
-  const button = section.getByRole("button", { name, exact: true });
+async function setTag(section: Locator, kind: keyof typeof NOUN, name: string, picked: boolean) {
+  const button = tagButton(section, name, kind);
   await expect(button).toBeVisible();
   if ((await button.getAttribute("aria-pressed")) !== String(picked)) await button.click();
   await expect(button).toHaveAttribute("aria-pressed", String(picked));
@@ -47,8 +52,8 @@ async function saveTags(page: Page) {
 }
 
 async function setTags(page: Page, picked: boolean) {
-  for (const name of INTERESTS) await setTag(region(page, "Interests"), name, picked);
-  for (const name of OFFERS) await setTag(region(page, "I offer"), name, picked);
+  for (const name of INTERESTS) await setTag(region(page, "Interests"), "Interests", name, picked);
+  for (const name of OFFERS) await setTag(region(page, "I offer"), "I offer", name, picked);
   await saveTags(page);
 }
 
@@ -65,27 +70,28 @@ test("an attendee picks interests and offers and sees them on the profile page",
 
   // The offer/seek rule shows up in the picker: what you offer cannot also be what you look for.
   const seeking = region(page, "I'm looking for");
-  await seeking.getByRole("button", { name: /^Payments/ }).click();
+  const blockedPayments = seeking.getByRole("button", { name: /^Payments, looking for/ });
+  await blockedPayments.click();
   await expect(seeking.getByText(/offer or something you look for, not both/)).toBeVisible();
-  await expect(seeking.getByRole("button", { name: /^Payments/ })).toHaveAttribute("aria-pressed", "false");
+  await expect(blockedPayments).toHaveAttribute("aria-pressed", "false");
 
   // They are on the profile page after a reload: the server has them, not just the screen.
   await page.reload();
   const chips = page.locator("dl").filter({ hasText: "Interests:" });
   await expect(chips).toBeVisible();
   for (const name of INTERESTS) await expect(chips.getByText(name, { exact: true })).toBeVisible();
-  const offers = page.locator("dl").filter({ hasText: "I offer:" });
+  const offers = page.locator("dl").filter({ hasText: "Offers:" });
   for (const name of OFFERS) await expect(offers.getByText(name, { exact: true })).toBeVisible();
   // The seed tags are still there next to the new ones, and nothing was added to "looking for".
   await expect(chips.getByText("E-commerce", { exact: true })).toBeVisible();
   await expect(offers.getByText("Cloud hosting", { exact: true })).toBeVisible();
-  await expect(page.locator("dl").filter({ hasText: "I'm looking for:" })).toHaveCount(0);
+  await expect(page.locator("dl").filter({ hasText: "Looking for:" })).toHaveCount(0);
 
   // The picker agrees with the chips.
   for (const name of INTERESTS) {
-    await expect(region(page, "Interests").getByRole("button", { name, exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(tagButton(region(page, "Interests"), name, "Interests")).toHaveAttribute("aria-pressed", "true");
   }
-  await expect(region(page, "I offer").getByRole("button", { name: "Payments", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(tagButton(region(page, "I offer"), "Payments", "I offer")).toHaveAttribute("aria-pressed", "true");
 
   // Put the tags back as the seed has them.
   await setTags(page, false);

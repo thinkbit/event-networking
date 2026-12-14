@@ -107,7 +107,7 @@ export function FilterFields({
           <option value="">Interest, offer or looking for</option>
           {TAG_KIND_VALUES.map((k) => (
             <option key={k} value={k}>
-              {TAG_KIND_LABELS[k].title}
+              {TAG_KIND_LABELS[k].group}
             </option>
           ))}
         </NativeSelect>

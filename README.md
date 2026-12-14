@@ -434,14 +434,50 @@ Add a section to `rls_test.sql` for every new table or policy (`tests.login(uuid
 
 ## Interests & intents (NET-03)
 
-- **Organizers** (`/organize/interests`): create tag categories (e.g. Industry, Topic) and tags inside them; rename, reorder (up/down) and archive/restore tags; rename and reorder categories. Names are trimmed and must be unique within the event (case-insensitive): unique index `tags_event_name_key (event_id, lower(name))`, `tag_categories_event_name_key` for categories.
-- **Archiving** sets `tags.archived_at`. Archived tags stay on the profiles that already have them, but nobody can pick them again (NW009).
-- **Attendees** (`/profile`): pick tags as interests, offers and things they look for. A tag can be both an interest and an offer (or seek), but not an offer and a seek (NW011). At most 10 tags per kind (NW010). Saving calls `set_my_tags(event, interest_ids, offer_ids, seek_ids)`, which replaces the caller's tags in one transaction (kept tags stay, even archived ones; errors NW003, NW005, NW009, NW010, NW011).
-- The rules run in the trigger `attendee_tags_rules` (every insert, RPC or direct), mirrored in `src/lib/domain/tags.ts` (`toggleTag`, `pickProblem`, `checkTagSelection`, `tagPickMessage`) and validated with zod in `src/lib/domain/tag-input.ts`.
-- **Directory** (`/directory`): filter people by tag and kind (`?tag=<id>&kind=interest|offer|seek`); each card shows the person's tags. Tags of others are read with RLS (`can_see_attendee`), people through `attendee_directory`.
-- New error codes: `NW009` tag archived, `NW010` more than 10 tags of one kind, `NW011` same tag as offer and seek.
-- SQL tests: `supabase/tests/interests_tags.test.sql` (36 checks).
-- **Attendee groups and group rules (NET-03-2)** (`/organize/interests/groups`): groups, the who-may-request-whom grid, assigning attendees, and NW003 for direct inserts the rules forbid. A group that still has invited or joined attendees cannot be deleted (`NW019`, NET-03-3). See [docs/modules/NET-03.md](docs/modules/NET-03.md), which also has the NET-03-3 test list and security review.
+What people offer and look for, and who may meet whom. Organizers define the vocabulary (tag categories and tags) and the groups with their meeting rules; attendees pick tags and the database enforces the rules. Per-stage details, tests and the security review: [docs/modules/NET-03.md](docs/modules/NET-03.md).
+
+### Screens
+
+| Screen | Who | What |
+|---|---|---|
+| `/organize/interests` ("Tags") | any org role of the event | Tag categories and tags |
+| `/organize/interests/groups` ("Groups & rules") | any org role of the event | Attendee groups, the who-may-request-whom grid, assigning attendees |
+| `/profile` ("Interests & intents") | a joined attendee | The tag picker and the chips showing what is on the profile |
+| `/directory`, `/directory/[id]` | a joined attendee | Filter people by tag and kind; each card and profile shows the person's tags |
+
+### Tag categories and tags (organizers)
+
+- Create **tag categories** (for example Industry, Topic) and **tags** inside them; rename, reorder (up/down) and archive or restore tags; rename and reorder categories. Names are trimmed, limited to 100 characters and unique within the event (case-insensitive): unique index `tags_event_name_key (event_id, lower(name))`, `tag_categories_event_name_key` for categories.
+- **Archiving** sets `tags.archived_at`. Archived tags stay on the profiles that already have them (shown struck through with "Archived"), but nobody can pick them again (`NW009`).
+- Every change is confirmed with a toast ("Fintech moved up.", "Tag archived. ..."), and after Rename, Save or Cancel the keyboard focus returns to the Rename button.
+
+### Interests, offers and seeks (attendees)
+
+- A tag is picked as an **interest** (a topic you care about), an **offer** (what you can provide) or a **seek** (what you look for; the screens say "Looking for"). One tag can be an interest and an offer, or an interest and a seek, but not an offer and a seek at once (`NW011`). At most 10 tags per kind (`NW010`).
+- Saving calls `set_my_tags(event, interest_ids, offer_ids, seek_ids)`, which replaces the caller's tags in one transaction (kept tags stay, even archived ones; errors `NW003`, `NW005`, `NW009`, `NW010`, `NW011`). The rules run in the trigger `attendee_tags_rules` (every insert, RPC or direct), mirrored in `src/lib/domain/tags.ts` (`toggleTag`, `pickProblem`, `checkTagSelection`, `tagPickMessage`) and validated with zod in `src/lib/domain/tag-input.ts`.
+- **One set of words and icons per kind** (`TAG_KIND_LABELS` in `tags.ts`, icons in `src/components/interests/tag-kind.tsx`). The kinds never differ by colour alone:
+
+  | Kind | Picker heading | Lists about anyone (cards, profiles, directory filter) | Icon | Screen reader hears |
+  |---|---|---|---|---|
+  | interest | Interests | Interests | lightbulb | "Fintech, interest" |
+  | offer | I offer | Offers | gift | "Fintech, offer" |
+  | seek | I'm looking for | Looking for | magnifying glass | "Fintech, looking for" |
+
+- **The tag picker is keyboard and screen-reader friendly.** Each tag is a toggle button (`aria-pressed`) named with its kind, and with its state when it cannot be picked ("Logistics, offer (already in I'm looking for)", "... (archived)"); Tab moves between tags, Space or Enter picks or removes; a polite live region says "Fintech added to your interests. 2 of 10 picked."; the "3/10 picked" counter and the "unsaved changes" line are read too. Tags are 44 px tall on a phone and wrap, so the page never scrolls sideways.
+- **Directory** (`/directory`): filter people by tag and kind (`?tag=<id>&kind=interest|offer|seek`); each card shows the person's tags in rows labelled "Interests", "Offers" and "Looking for" with the kind's icon. Tags of others are read with RLS (`can_see_attendee`), people through `attendee_directory`.
+
+### Attendee groups and group rules (organizers)
+
+- **Groups** (for example Buyer, Seller, Sponsor, Speaker): add, rename, reorder and delete; each attendee is in at most one group, set on the same page ("Assign attendees"). A group that still has invited or joined attendees cannot be deleted (`NW019`): move them first.
+- **Group rules** are directional: a rule says that members of *from* may request a meeting with members of *to*. No rules in an event means everyone may meet; once there is one, only listed pairs may, and people without a group can neither send nor receive requests (`NW003`). The seed has buyer <-> seller, buyer <-> sponsor, buyer <-> speaker and seller <-> speaker. Rules are read live (`_group_pair_allowed`, `can_request_meeting`, `request_meeting`, `accept_meeting_request`), so a change applies to the next request at once; pending requests stay.
+- **The rules grid**: rows send, columns receive, one tick box per rule, saved as soon as it is ticked. On a phone (below 640 px) the grid becomes one card per sending group with a tick row per receiving group, so nothing scrolls sideways; from 640 px it is a table. Every box is named in full ("Buyer may request meetings with Seller").
+- The **Request meeting** button on a profile shows only when `can_request_meeting()` allows it.
+
+### Errors, tests and accessibility
+
+- Error codes: `NW009` tag archived, `NW010` more than 10 tags of one kind, `NW011` same tag as offer and seek, `NW019` group still has attendees.
+- SQL tests: `interests_tags.test.sql`, `group_rules.test.sql`, `group_delete_guard.test.sql`, `interests_intents_security.test.sql`. Unit tests: `src/lib/domain/{tags,tag-input,groups,interests-rules}.test.ts` and the action tests next to the actions.
+- End-to-end: `e2e/interests-intents.spec.ts` (main flows) and `e2e/interests-accessibility.spec.ts` (axe on the tag editor, rules grid and tag picker at 375 px and 1440 px, no sideways scrolling, keyboard use, kind announcements). Both need the local stack (`npm run db:start`).
 
 ## Matchmaking (NET-04)
 

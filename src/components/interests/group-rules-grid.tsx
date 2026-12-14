@@ -83,49 +83,85 @@ export function GroupRulesGrid({ eventId, groups, rules }: GroupRulesGridProps) 
 
   return (
     <>
-      <Table
-        label="Which group may request meetings with which"
-        minWidth={128 + groups.length * 96}
-        aria-busy={pending || undefined}
-      >
-        <TableHeader>
-          <TableRow>
-            <TableHead className="w-40">
-              <span className="sr-only">Requests from</span>
-              <span aria-hidden="true">From ↓ · To →</span>
-            </TableHead>
-            {groups.map((g) => (
-              <TableHead key={g.id} className="text-center">
-                {g.name}
+      {/* Phones: one card per sending group with a big tick row per receiving group. Nothing scrolls sideways. */}
+      <ul className="space-y-3 sm:hidden" aria-label="Which group may request meetings with which, group by group">
+        {grid.map((row) => (
+          <li key={row.from.id}>
+            <fieldset className="rounded-xl border bg-card px-3 pb-2 pt-1" aria-busy={pending || undefined}>
+              <legend className="px-1 text-sm font-medium">{row.from.name} may request meetings with</legend>
+              <div className="divide-y">
+                {row.cells.map((cell) => {
+                  const label = `${row.from.name} may request meetings with ${cell.to.name}`;
+                  return (
+                    <label
+                      key={cell.to.id}
+                      className="flex min-h-11 cursor-pointer items-center gap-3 py-1 has-[:focus-visible]:rounded-md has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring"
+                    >
+                      <input
+                        type="checkbox"
+                        className="size-5 shrink-0 cursor-pointer accent-primary"
+                        aria-label={label}
+                        checked={cell.allowed}
+                        onChange={(e) => toggle({ from: row.from, to: cell.to, allowed: e.target.checked })}
+                      />
+                      <span className="text-sm break-words">{cell.to.name}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+          </li>
+        ))}
+      </ul>
+
+      {/* Wider screens: the grid, rows send and columns receive. */}
+      <div className="hidden sm:block">
+        <Table
+          label="Which group may request meetings with which"
+          minWidth={128 + groups.length * 96}
+          aria-busy={pending || undefined}
+        >
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-40">
+                <span className="sr-only">Requests from</span>
+                <span aria-hidden="true">From ↓ · To →</span>
               </TableHead>
-            ))}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {grid.map((row) => (
-            <TableRow key={row.from.id}>
-              <th scope="row" className="px-4 py-3 text-left font-medium">
-                {row.from.name}
-              </th>
-              {row.cells.map((cell) => {
-                const label = `${row.from.name} may request meetings with ${cell.to.name}`;
-                return (
-                  <TableCell key={cell.to.id} className="text-center">
-                    <input
-                      type="checkbox"
-                      className="size-5 cursor-pointer accent-primary align-middle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                      aria-label={label}
-                      title={label}
-                      checked={cell.allowed}
-                      onChange={(e) => toggle({ from: row.from, to: cell.to, allowed: e.target.checked })}
-                    />
-                  </TableCell>
-                );
-              })}
+              {groups.map((g) => (
+                <TableHead key={g.id} className="text-center">
+                  {g.name}
+                </TableHead>
+              ))}
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+          </TableHeader>
+          <TableBody>
+            {grid.map((row) => (
+              <TableRow key={row.from.id}>
+                <th scope="row" className="px-4 py-3 text-left font-medium">
+                  {row.from.name}
+                </th>
+                {row.cells.map((cell) => {
+                  const label = `${row.from.name} may request meetings with ${cell.to.name}`;
+                  return (
+                    <TableCell key={cell.to.id} className="py-1 text-center">
+                      <label className="mx-auto flex size-10 cursor-pointer items-center justify-center rounded-md has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring">
+                        <input
+                          type="checkbox"
+                          className="size-5 cursor-pointer accent-primary"
+                          aria-label={label}
+                          title={label}
+                          checked={cell.allowed}
+                          onChange={(e) => toggle({ from: row.from, to: cell.to, allowed: e.target.checked })}
+                        />
+                      </label>
+                    </TableCell>
+                  );
+                })}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
 
       <Dialog open={confirmLast !== null} onOpenChange={(open) => !open && setConfirmLast(null)}>
         <DialogContent>

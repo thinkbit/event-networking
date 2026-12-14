@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { Archive, ArchiveRestore, ArrowDown, ArrowUp, Pencil, Plus, Tags } from "lucide-react";
 import { toast } from "sonner";
 
@@ -221,13 +221,24 @@ export function EditableName({
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(name);
   const { pending, run } = useAction();
+  const renameButton = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(false);
+
+  // Leaving the edit field (Save, Cancel or Escape) would drop keyboard focus on the page: put it back on Rename.
+  useEffect(() => {
+    if (wasEditing.current && !editing) renameButton.current?.focus();
+    wasEditing.current = editing;
+  }, [editing]);
 
   if (!editing) {
     return (
       <span className="inline-flex max-w-full items-center gap-2">
-        <span className={muted ? "truncate text-muted-foreground line-through" : "truncate"}>{name}</span>
+        <span className={muted ? "truncate text-muted-foreground line-through" : "truncate"} title={name}>
+          {name}
+        </span>
         {suffix}
         <Button
+          ref={renameButton}
           variant="ghost"
           size="icon-sm"
           aria-label={`Rename ${name}`}

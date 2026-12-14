@@ -14,7 +14,7 @@ import {
   setGroupRuleInput,
 } from "@/lib/domain/groups";
 import { firstIssue } from "@/lib/domain/tag-input";
-import { isNameTaken, moveInOrder, nextSortOrder } from "@/lib/domain/tags";
+import { isNameTaken, movedMessage, moveInOrder, nextSortOrder } from "@/lib/domain/tags";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -86,7 +86,7 @@ export async function moveGroup(input: { id: string; direction: "up" | "down" })
     const { error } = await supabase.from("attendee_groups").update({ sort_order: change.sort_order }).eq("id", change.id);
     if (error) return { ok: false, message: errorMessage(error) };
   }
-  return done();
+  return done(movedMessage(siblings, parsed.data.id, parsed.data.direction));
 }
 
 /**

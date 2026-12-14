@@ -13,7 +13,7 @@ import {
   renameCategoryInput,
   renameTagInput,
 } from "@/lib/domain/tag-input";
-import { isNameTaken, moveInOrder, nextSortOrder } from "@/lib/domain/tags";
+import { isNameTaken, movedMessage, moveInOrder, nextSortOrder } from "@/lib/domain/tags";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -88,7 +88,7 @@ export async function moveCategory(input: { id: string; direction: "up" | "down"
     const { error } = await supabase.from("tag_categories").update({ sort_order: change.sort_order }).eq("id", change.id);
     if (error) return { ok: false, message: errorMessage(error) };
   }
-  return done();
+  return done(movedMessage(siblings, parsed.data.id, parsed.data.direction));
 }
 
 export async function createTag(input: { eventId: string; categoryId: string; name: string }): Promise<ActionResult> {
@@ -137,7 +137,7 @@ export async function moveTag(input: { id: string; direction: "up" | "down" }): 
     const { error } = await supabase.from("tags").update({ sort_order: change.sort_order }).eq("id", change.id);
     if (error) return { ok: false, message: errorMessage(error) };
   }
-  return done();
+  return done(movedMessage(siblings, parsed.data.id, parsed.data.direction));
 }
 
 export async function setTagArchived(input: { id: string; archived: boolean }): Promise<ActionResult> {
