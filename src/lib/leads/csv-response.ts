@@ -1,5 +1,6 @@
 import { CSV_BOM } from "@/lib/domain/csv";
 import { leadsCsvHeader, leadsCsvRows } from "@/lib/domain/leads";
+import { redactText } from "@/lib/security/redact";
 
 /** Rows asked for per database call: the RPC clamps to 1,000 and the Data API returns at most `max_rows` (1,000). */
 export const LEADS_EXPORT_PAGE_SIZE = 1000;
@@ -67,7 +68,7 @@ export function leadsCsvStream(first: unknown[], fetchPage: FetchLeadsPage): Rea
         page = next.rows;
       } catch (error) {
         // The SQLSTATE or our own short message only; never the database message or a stack.
-        console.error("lead export stream failed", error instanceof Error ? error.message : "unknown");
+        console.error("lead export stream failed", redactText(error instanceof Error ? error.message : "unknown"));
         controller.error(new Error(LEADS_EXPORT_FAILED));
       }
     },

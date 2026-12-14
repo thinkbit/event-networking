@@ -4,6 +4,8 @@ Multi-tenant networking app for events in the Philippines: organizers run events
 
 Stack: Next.js 16 (App Router) · TypeScript · Tailwind v4 · shadcn/ui · Supabase (schema `networking`) · Vitest · Netlify.
 
+Security: headers, rate limits, the RLS audit, storage limits, dependency audit and logging rules are in [SECURITY.md](SECURITY.md).
+
 This scaffold ships the app shell, sign-in, role-based navigation with placeholder pages ("Coming in NET-xx"), the full data foundation (tables, RLS, helper functions, RPCs), fake seed data and tested domain helpers. Modules NET-01..NET-08 build the screens on top of it.
 
 ## Local setup (about 15 minutes, no cloud account needed)
@@ -95,6 +97,7 @@ Before and after (1440 px, fake seed data). The last column is the same page in 
 | `npm test` | Vitest unit tests (domain helpers, routes, navigation, input validation) |
 | `npm run test:e2e` | Playwright end-to-end tests of the modules; need the local Supabase stack, see `docs/modules/NET-02.md` (not run by CI). Does not include the journeys below |
 | `npm run test:journeys` | The six end-to-end journeys of `JOURNEYS.md` (NET-E2E); local stack with a freshly reset database, see "Journey tests" (run by CI) |
+| `npm run audit:deps` | `npm audit` for high and critical issues (see SECURITY.md) |
 | `npm run build` / `npm start` | Production build / serve |
 | `bash supabase/tests/run.sh` | SQL/RLS tests against a throwaway local Postgres (see "Testing the database") |
 
