@@ -1616,7 +1616,7 @@ export type Database = {
        * failed join_event). join_event raises NW012 after 10 failures in 15 minutes. Error NW003.
        */
       record_join_failure: { Args: Record<PropertyKey, never>; Returns: undefined };
-      /** Organizers. Returns the number of slots in the window. Errors NW003, NW005, NW008. */
+      /** Organizers. Returns the number of slots in the window. Errors NW003, NW005, NW008, 23514 (over 500 slots or 20 breaks, NET-05-3). */
       generate_slots: { Args: { window_id: string }; Returns: number };
       /**
        * NET-05. Organizers: create (p_window_id null) or update a meeting window from the local day
