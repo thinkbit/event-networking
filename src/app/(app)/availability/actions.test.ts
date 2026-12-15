@@ -89,6 +89,18 @@ describe("setSlotAvailability", () => {
     },
   );
 
+  it("uses the attendee row of the slot's own event when the caller joined several events (NET-05-3)", async () => {
+    const OTHER_EVENT = "e0000000-0000-4000-8000-000000000002";
+    const MY_ROW_THERE = "c5000000-0000-4000-8000-000000000004";
+    loadMyAttendances.mockResolvedValue([
+      { attendeeId: ME, event: { id: EVENT } },
+      { attendeeId: MY_ROW_THERE, event: { id: OTHER_EVENT } },
+    ]);
+    results["slots.select"] = { data: { id: SLOT, event_id: OTHER_EVENT, starts_at: FUTURE }, error: null };
+    expect(await block({ eventId: EVENT, attendeeId: ME })).toEqual({ ok: true });
+    expect(calls.find((c) => c.method === "insert")?.args[0]).toEqual({ event_id: OTHER_EVENT, attendee_id: MY_ROW_THERE, slot_id: SLOT });
+  });
+
   it("refuses a slot the caller cannot see, or of an event they have not joined", async () => {
     results["slots.select"] = { data: null, error: null };
     expect((await block()).error).toMatch(/not valid/);

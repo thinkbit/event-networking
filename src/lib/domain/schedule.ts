@@ -10,6 +10,7 @@
 import { z } from "zod";
 
 import { errorMessage } from "./errors";
+import { isIsoDate } from "./events";
 import { generateSlots, overlaps, zonedTimeToUtc, type TimeRange, DEFAULT_TIME_ZONE } from "./slots";
 
 export const WINDOW_MIN_SLOT_MINUTES = 10;
@@ -129,7 +130,8 @@ export const meetingWindowInput = z
   .object({
     eventId: z.uuid("Pick an event."),
     windowId: z.uuid().nullish(),
-    day: z.string().regex(DAY, "Pick a day."),
+    // A real calendar day: "2026-02-30" matches the pattern but the database cannot read it (22008).
+    day: z.string().refine(isIsoDate, "Pick a day."),
     startTime: z.string().regex(TIME, "Enter a start time (HH:mm)."),
     endTime: z.string().regex(TIME, "Enter an end time (HH:mm)."),
     slotMinutes: z.coerce
