@@ -5,14 +5,15 @@ import { revalidatePath } from "next/cache";
 import { requireOrganizer } from "@/lib/auth/session";
 import { errorMessage } from "@/lib/domain/errors";
 import {
+  countWindowSlots,
   createLocationInput,
   firstIssue,
   isLocationNameTaken,
   locationActiveInput,
   locationErrorMessage,
   locationIdInput,
+  locationReservationInput,
   meetingWindowInput,
-  minutesOfDay,
   nextLocationSortOrder,
   renameLocationInput,
   SCHEDULE_ERRORS,
@@ -48,11 +49,12 @@ export async function saveWindow(input: {
   startTime: string;
   endTime: string;
   slotMinutes: number | string;
+  breaks?: { start: string; end: string }[];
 }): Promise<ActionResult> {
   await requireOrganizer();
   const parsed = meetingWindowInput.safeParse(input);
   if (!parsed.success) return { ok: false, message: firstIssue(parsed.error) };
-  const { eventId, windowId, day, startTime, endTime, slotMinutes } = parsed.data;
+  const { eventId, windowId, day, startTime, endTime, slotMinutes, breaks } = parsed.data;
 
   const supabase = await createClient();
   // One transaction: insert/update the window, then generate_slots() for it.
@@ -63,11 +65,14 @@ export async function saveWindow(input: {
     p_start_time: startTime,
     p_end_time: endTime,
     p_slot_minutes: slotMinutes,
+    // NET-05-5: always sent, so removing the last break clears them (null would keep them).
+    p_breaks: breaks.map((b) => ({ start: b.start, end: b.end })),
   });
   if (error) return { ok: false, message: windowErrorMessage(error) };
 
-  const count = (minutesOfDay(endTime) - minutesOfDay(startTime)) / slotMinutes;
-  return done(windowId ? `Window updated: ${count} slots.` : `Window added: ${count} slots.`);
+  const count = countWindowSlots(startTime, endTime, slotMinutes, breaks);
+  const breakText = breaks.length === 0 ? "" : breaks.length === 1 ? " and 1 break" : ` and ${breaks.length} breaks`;
+  return done(windowId ? `Window updated: ${count} slots${breakText}.` : `Window added: ${count} slots${breakText}.`);
 }
 
 export async function deleteWindow(input: { id: string }): Promise<ActionResult> {
@@ -90,11 +95,15 @@ export async function deleteWindow(input: { id: string }): Promise<ActionResult>
 // Locations
 // -------------------------------------------------------------------------------------------
 
-export async function createLocation(input: { eventId: string; name: string }): Promise<ActionResult> {
+export async function createLocation(input: {
+  eventId: string;
+  name: string;
+  reservedGroupId?: string | null;
+}): Promise<ActionResult> {
   await requireOrganizer();
   const parsed = createLocationInput.safeParse(input);
   if (!parsed.success) return { ok: false, message: firstIssue(parsed.error) };
-  const { eventId, name } = parsed.data;
+  const { eventId, name, reservedGroupId } = parsed.data;
 
   const supabase = await createClient();
   const { data: existing, error: readError } = await supabase
@@ -105,10 +114,17 @@ export async function createLocation(input: { eventId: string; name: string }): 
   if (isLocationNameTaken(name, existing ?? [])) return { ok: false, message: SCHEDULE_ERRORS.locationTaken };
 
   // The unique index (event_id, lower(name)) is the real guard against duplicates.
-  const { error } = await supabase
-    .from("locations")
-    .insert({ event_id: eventId, name, sort_order: nextLocationSortOrder(existing ?? []) });
-  if (error) return { ok: false, message: locationErrorMessage(error) };
+  // reserved_group_id: the composite FK (event_id, reserved_group_id) keeps the group in this event.
+  const { error } = await supabase.from("locations").insert({
+    event_id: eventId,
+    name,
+    sort_order: nextLocationSortOrder(existing ?? []),
+    reserved_group_id: reservedGroupId ?? null,
+  });
+  if (error) {
+    if (error.code === "23503") return { ok: false, message: SCHEDULE_ERRORS.groupNotFound };
+    return { ok: false, message: locationErrorMessage(error) };
+  }
   return done(`Location "${name}" added.`);
 }
 
@@ -145,6 +161,35 @@ export async function setLocationActive(input: { id: string; active: boolean }):
     parsed.data.active
       ? "Location activated: new meetings can be assigned to it."
       : "Location deactivated: no new meetings are assigned to it. Existing meetings stay.",
+  );
+}
+
+/**
+ * NET-05-5: reserves a location for an attendee group (e.g. sponsor booths), or opens it to every
+ * meeting (groupId null). accept_meeting_request() and organizer_book_meeting() give a reserved
+ * location only to meetings with someone in that group, and use it before unreserved ones.
+ */
+export async function setLocationReservation(input: { id: string; groupId: string | null }): Promise<ActionResult> {
+  await requireOrganizer();
+  const parsed = locationReservationInput.safeParse(input);
+  if (!parsed.success) return NOT_ALLOWED;
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("locations")
+    .update({ reserved_group_id: parsed.data.groupId })
+    .eq("id", parsed.data.id)
+    .select("id");
+  if (error) {
+    // The composite FK refuses a group of another event (or one deleted meanwhile).
+    if (error.code === "23503") return { ok: false, message: SCHEDULE_ERRORS.groupNotFound };
+    return { ok: false, message: locationErrorMessage(error) };
+  }
+  if (!data || data.length === 0) return NOT_ALLOWED;
+  return done(
+    parsed.data.groupId
+      ? "Location reserved: meetings with someone in that group use it first; other meetings never get it."
+      : "Reservation removed: any meeting can be assigned to this location.",
   );
 }
 

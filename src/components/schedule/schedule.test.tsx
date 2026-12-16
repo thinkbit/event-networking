@@ -22,6 +22,7 @@ const location = (n: number, patch: Partial<ScheduleLocation> = {}): ScheduleLoc
   name: `Table ${n}`,
   active: true,
   sortOrder: n,
+  reservedGroupId: null,
   reservedGroupName: null,
   scheduledMeetings: 0,
   ...patch,
@@ -41,6 +42,7 @@ const window: ScheduleWindow = {
   endAt: "2099-12-10T01:45:00.000Z",
   slotMinutes: 15,
   hasBreaks: false,
+  breaks: [],
   slots: [slot(1, false), slot(2, true), slot(3, false)],
   locked: true,
 };

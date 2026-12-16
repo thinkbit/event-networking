@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
-import { CalendarClock, Lock, Pencil, Plus, Trash2 } from "lucide-react";
+import { CalendarClock, Coffee, Lock, Pencil, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -19,19 +19,24 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Notice } from "@/components/ui/notice";
 import { ACTIONS } from "@/config/copy";
 import {
+  BREAK_ISSUE_MESSAGES,
+  checkBreaks,
   checkWindowTimes,
   eventDays,
   findOverlappingWindow,
   fittingSlotLengths,
+  formatBreaks,
   formatDayLabel,
   previewWindowSlots,
   SCHEDULE_ERRORS,
   WINDOW_ISSUE_MESSAGES,
   WINDOW_MAX_SLOT_MINUTES,
   WINDOW_MIN_SLOT_MINUTES,
+  suggestBreak,
   windowRange,
+  type BreakDraft,
 } from "@/lib/domain/schedule";
-import { formatLocalTime, formatSlotLabel } from "@/lib/domain/slots";
+import { formatLocalTime, formatSlotLabel, MAX_BREAKS_PER_WINDOW } from "@/lib/domain/slots";
 import type { ScheduleWindow } from "@/lib/schedule/data";
 
 type Props = {
@@ -48,6 +53,8 @@ type Draft = {
   startTime: string;
   endTime: string;
   slotMinutes: string;
+  /** NET-05-5: breaks inside the window, local "HH:mm". */
+  breaks: BreakDraft[];
 };
 
 const toRange = (startAt: string, endAt: string) => ({
@@ -111,6 +118,7 @@ export function WindowManager({
       startTime: "09:00",
       endTime: "12:00",
       slotMinutes: "15",
+      breaks: [],
     });
   }
 
@@ -128,6 +136,7 @@ export function WindowManager({
       startTime: formatLocalTime(new Date(w.startAt), timeZone),
       endTime: formatLocalTime(new Date(w.endAt), timeZone),
       slotMinutes: String(w.slotMinutes),
+      breaks: w.breaks,
     });
   }
 
@@ -249,8 +258,13 @@ function WindowRow({
           <p className="font-medium tabular-nums">{label}</p>
           <p className="text-sm text-muted-foreground">
             {w.slots.length} slots of {w.slotMinutes} min
-            {w.hasBreaks ? " · includes a break" : ""}
           </p>
+          {w.breaks.length > 0 && (
+            <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+              <Coffee aria-hidden="true" className="size-4 shrink-0" />
+              {w.breaks.length === 1 ? "Break" : "Breaks"} {formatBreaks(w.breaks)} (no meetings)
+            </p>
+          )}
           <div className="flex flex-wrap gap-1.5">
             {w.locked ? (
               <Badge variant="secondary">
@@ -375,6 +389,7 @@ function WindowForm({
   const issue = timesComplete
     ? checkWindowTimes(draft.startTime, draft.endTime, slotMinutes)
     : null;
+  const breakCheck = timesComplete && !issue ? checkBreaks(draft.startTime, draft.endTime, draft.breaks) : null;
 
   const overlap = useMemo(() => {
     if (!timesComplete || issue) return null;
@@ -388,10 +403,10 @@ function WindowForm({
 
   const preview = useMemo(
     () =>
-      timesComplete && !issue
-        ? previewWindowSlots({ ...draft, slotMinutes }, timeZone)
+      timesComplete && !issue && !breakCheck
+        ? previewWindowSlots({ ...draft, slotMinutes, breakTimes: draft.breaks }, timeZone)
         : [],
-    [draft, slotMinutes, issue, timesComplete, timeZone],
+    [draft, slotMinutes, issue, breakCheck, timesComplete, timeZone],
   );
   const fitting =
     timesComplete && issue === "slot_does_not_fit"
@@ -402,7 +417,11 @@ function WindowForm({
     ? null
     : issue
       ? WINDOW_ISSUE_MESSAGES[issue]
-      : overlap
+      : breakCheck
+        ? `${BREAK_ISSUE_MESSAGES[breakCheck.issue]} (break ${breakCheck.index + 1})`
+        : preview.length === 0
+          ? SCHEDULE_ERRORS.breaksLeaveNoSlot
+          : overlap
         ? `${SCHEDULE_ERRORS.windowOverlap} (${formatSlotLabel(overlap, timeZone)} on ${formatDayLabel(
             windows.find((w) => w.id === overlap.id)?.day ?? draft.day,
           )})`
@@ -419,6 +438,7 @@ function WindowForm({
         startTime: draft.startTime,
         endTime: draft.endTime,
         slotMinutes: draft.slotMinutes,
+        breaks: draft.breaks,
       });
       if (result.ok) {
         toast.success(result.message);
@@ -440,6 +460,36 @@ function WindowForm({
   const badStart = !serverError && Boolean(overlap);
   const badEnd = !serverError && (issue === "end_before_start" || Boolean(overlap));
   const badSlot = !serverError && (issue === "slot_out_of_range" || issue === "slot_does_not_fit");
+  // The break the message is about (all of them when they leave no slot).
+  const noSlotLeft = !serverError && !issue && !breakCheck && timesComplete && preview.length === 0;
+  const badBreak = (index: number) => !serverError && (breakCheck?.index === index || noSlotLeft);
+
+  const addBreakId = `${id}-add-break`;
+  const breakStartId = (index: number) => `${id}-break-${index}-start`;
+  // Focus after adding (the new break's start) or removing a break ("Add break").
+  const focusBreak = useRef<string | null>(null);
+  useEffect(() => {
+    if (!focusBreak.current) return;
+    const target = document.getElementById(focusBreak.current);
+    if (target) {
+      focusBreak.current = null;
+      target.focus();
+    }
+  });
+
+  function addBreak() {
+    focusBreak.current = breakStartId(draft.breaks.length);
+    set({ breaks: [...draft.breaks, suggestBreak({ ...draft, slotMinutes: Number(draft.slotMinutes) })] });
+  }
+
+  function updateBreak(index: number, patch: Partial<BreakDraft>) {
+    set({ breaks: draft.breaks.map((b, i) => (i === index ? { ...b, ...patch } : b)) });
+  }
+
+  function removeBreak(index: number) {
+    focusBreak.current = addBreakId;
+    set({ breaks: draft.breaks.filter((_, i) => i !== index) });
+  }
 
   return (
     <form
@@ -507,6 +557,65 @@ function WindowForm({
           />
         </Field>
       </div>
+
+      <fieldset className="space-y-3">
+        <legend className="text-sm font-medium">Breaks</legend>
+        <p className="text-sm text-muted-foreground">
+          No meetings are booked during a break, e.g. 10:30–10:45 for coffee. Breaks must be inside the window.
+        </p>
+        {draft.breaks.length > 0 && (
+          <ul className="space-y-3">
+            {draft.breaks.map((b, index) => (
+              <li key={index} className="flex flex-wrap items-end gap-2">
+                <Field id={breakStartId(index)} label={`Break ${index + 1} start`} className="w-36">
+                  <Input
+                    type="time"
+                    step={60}
+                    value={b.start}
+                    onChange={(e) => updateBreak(index, { start: e.target.value.slice(0, 5) })}
+                    aria-invalid={badBreak(index) || undefined}
+                    aria-describedby={badBreak(index) ? describedBy : undefined}
+                    required
+                  />
+                </Field>
+                <Field id={`${id}-break-${index}-end`} label={`Break ${index + 1} end`} className="w-36">
+                  <Input
+                    type="time"
+                    step={60}
+                    value={b.end}
+                    onChange={(e) => updateBreak(index, { end: e.target.value.slice(0, 5) })}
+                    aria-invalid={badBreak(index) || undefined}
+                    aria-describedby={badBreak(index) ? describedBy : undefined}
+                    required
+                  />
+                </Field>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => removeBreak(index)}
+                  disabled={pending}
+                  aria-label={`Remove break ${index + 1}`}
+                >
+                  <X aria-hidden="true" />
+                  Remove
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <Button
+          id={addBreakId}
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={addBreak}
+          disabled={pending || draft.breaks.length >= MAX_BREAKS_PER_WINDOW}
+        >
+          <Coffee aria-hidden="true" />
+          Add break
+        </Button>
+      </fieldset>
 
       <div aria-live="polite" className="space-y-1 text-sm">
         {message ? (

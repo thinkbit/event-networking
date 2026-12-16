@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, useTransition } from "react";
-import { CircleCheck, CircleOff, MapPin, Pencil, Plus, Trash2 } from "lucide-react";
+import { CircleCheck, CircleOff, MapPin, Pencil, Plus, Star, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -9,6 +9,7 @@ import {
   deleteLocation,
   renameLocation,
   setLocationActive,
+  setLocationReservation,
   type ActionResult,
 } from "@/app/(app)/organize/schedule/actions";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -18,11 +19,28 @@ import { Section } from "@/components/page/section";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { ACTIONS } from "@/config/copy";
 import { LOCATION_NAME_MAX } from "@/lib/domain/schedule";
-import type { ScheduleLocation } from "@/lib/schedule/data";
+import type { ScheduleGroup, ScheduleLocation } from "@/lib/schedule/data";
 
-type Props = { eventId: string; locations: ScheduleLocation[] };
+type Props = { eventId: string; locations: ScheduleLocation[]; groups?: ScheduleGroup[] };
+
+const NOT_RESERVED = "";
+
+/** "Reserved for" options: every meeting, or one attendee group (NET-05-5). */
+function ReservationOptions({ groups }: { groups: ScheduleGroup[] }) {
+  return (
+    <>
+      <option value={NOT_RESERVED}>Any meeting (not reserved)</option>
+      {groups.map((g) => (
+        <option key={g.id} value={g.id}>
+          {g.name}
+        </option>
+      ))}
+    </>
+  );
+}
 
 function report(result: ActionResult): boolean {
   if (result.ok) toast.success(result.message);
@@ -30,10 +48,12 @@ function report(result: ActionResult): boolean {
   return result.ok;
 }
 
-export function LocationManager({ eventId, locations }: Props) {
+export function LocationManager({ eventId, locations, groups = [] }: Props) {
   const id = useId();
   const nameId = `${id}-name`;
+  const reservedId = `${id}-reserved`;
   const [name, setName] = useState("");
+  const [reservedGroupId, setReservedGroupId] = useState(NOT_RESERVED);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -52,10 +72,11 @@ export function LocationManager({ eventId, locations }: Props) {
     if (pending) return;
     setError(null);
     startTransition(async () => {
-      const result = await createLocation({ eventId, name });
+      const result = await createLocation({ eventId, name, reservedGroupId: reservedGroupId || null });
       if (result.ok) {
         toast.success(result.message);
         setName("");
+        setReservedGroupId(NOT_RESERVED);
       } else {
         setError(result.message);
       }
@@ -67,7 +88,7 @@ export function LocationManager({ eventId, locations }: Props) {
   return (
     <Section
       title="Locations"
-      description="Tables or rooms where meetings happen. Each location hosts one meeting per slot; accepted meetings get a free location automatically."
+      description="Tables or rooms where meetings happen. Each location hosts one meeting per slot; accepted meetings get a free location automatically. Reserve a location for an attendee group (e.g. sponsor booths): meetings with someone in that group use it first, other meetings never get it."
       contentClassName="space-y-4"
     >
       <form onSubmit={add} className="flex flex-wrap items-end gap-2">
@@ -88,6 +109,13 @@ export function LocationManager({ eventId, locations }: Props) {
             required
           />
         </Field>
+        {groups.length > 0 && (
+          <Field id={reservedId} label="Reserved for" className="w-full sm:w-56">
+            <NativeSelect value={reservedGroupId} onChange={(e) => setReservedGroupId(e.target.value)}>
+              <ReservationOptions groups={groups} />
+            </NativeSelect>
+          </Field>
+        )}
         <Button
           type="submit"
           disabled={!pending && name.trim() === ""}
@@ -112,6 +140,7 @@ export function LocationManager({ eventId, locations }: Props) {
             <LocationRow
               key={l.id}
               location={l}
+              groups={groups}
               onDeleting={(deleting) => {
                 deletingId.current = deleting ? l.id : null;
               }}
@@ -125,16 +154,22 @@ export function LocationManager({ eventId, locations }: Props) {
 
 function LocationRow({
   location: l,
+  groups,
   onDeleting,
 }: {
   location: ScheduleLocation;
+  groups: ScheduleGroup[];
   /** Tells the list a delete is on its way (true) or failed (false), so it can move the focus once the row is gone. */
   onDeleting: (deleting: boolean) => void;
 }) {
   const id = useId();
   const renameId = `${id}-rename`;
   const renameButtonId = `${id}-rename-button`;
+  const reserveId = `${id}-reserve`;
+  const reserveButtonId = `${id}-reserve-button`;
   const [editing, setEditing] = useState(false);
+  const [reserving, setReserving] = useState(false);
+  const [groupId, setGroupId] = useState(l.reservedGroupId ?? NOT_RESERVED);
   const [name, setName] = useState(l.name);
   const [pending, startTransition] = useTransition();
 
@@ -165,6 +200,62 @@ function LocationRow({
     startTransition(async () => {
       if (report(await action())) after?.();
     });
+
+  // Reserve (NET-05-5): same focus pattern as Rename.
+  function startReserving() {
+    focusAfter.current = reserveId;
+    setGroupId(l.reservedGroupId ?? NOT_RESERVED);
+    setReserving(true);
+  }
+
+  function stopReserving() {
+    focusAfter.current = reserveButtonId;
+    setReserving(false);
+  }
+
+  if (reserving) {
+    return (
+      <li className="p-3">
+        <form
+          className="flex flex-wrap items-end gap-2"
+          aria-label={`Reserve ${l.name}`}
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && !pending) {
+              e.preventDefault();
+              stopReserving();
+            }
+          }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (pending) return;
+            run(() => setLocationReservation({ id: l.id, groupId: groupId || null }), stopReserving);
+          }}
+        >
+          <Field
+            id={reserveId}
+            label={`${l.name} is reserved for`}
+            hint="Meetings with someone in this group use it first; other meetings never get it."
+            className="min-w-48 flex-1"
+          >
+            <NativeSelect value={groupId} onChange={(e) => setGroupId(e.target.value)}>
+              <ReservationOptions groups={groups} />
+            </NativeSelect>
+          </Field>
+          <Button
+            type="submit"
+            size="sm"
+            aria-disabled={pending || undefined}
+            className="aria-disabled:cursor-progress aria-disabled:opacity-70"
+          >
+            {pending ? ACTIONS.saving : ACTIONS.save}
+          </Button>
+          <Button type="button" size="sm" variant="outline" onClick={stopReserving} disabled={pending}>
+            {ACTIONS.cancel}
+          </Button>
+        </form>
+      </li>
+    );
+  }
 
   if (editing) {
     return (
@@ -232,7 +323,10 @@ function LocationRow({
             </Badge>
           )}
           {l.reservedGroupName && (
-            <Badge variant="outline">Reserved: {l.reservedGroupName}</Badge>
+            <Badge variant="outline">
+              <Star aria-hidden="true" />
+              Reserved for {l.reservedGroupName}
+            </Badge>
           )}
           <Badge variant="outline">
             {l.scheduledMeetings}{" "}
@@ -251,6 +345,18 @@ function LocationRow({
           <Pencil aria-hidden="true" />
           {ACTIONS.rename}
         </Button>
+        {groups.length > 0 && (
+          <Button
+            id={reserveButtonId}
+            variant="outline"
+            size="sm"
+            onClick={startReserving}
+            aria-label={`Reserve ${l.name} for a group`}
+          >
+            <Star aria-hidden="true" />
+            Reserve
+          </Button>
+        )}
         {/* aria-disabled, not disabled, while it runs: the button keeps the keyboard focus (NET-05-4). */}
         <Button
           variant="outline"
