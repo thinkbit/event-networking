@@ -11,7 +11,14 @@ import { z } from "zod";
 
 import { errorMessage } from "./errors";
 import { isIsoDate } from "./events";
-import { generateSlots, overlaps, zonedTimeToUtc, type TimeRange, DEFAULT_TIME_ZONE } from "./slots";
+import {
+  DEFAULT_TIME_ZONE,
+  generateSlots,
+  MAX_BREAKS_PER_WINDOW,
+  overlaps,
+  zonedTimeToUtc,
+  type TimeRange,
+} from "./slots";
 
 export const WINDOW_MIN_SLOT_MINUTES = 10;
 export const WINDOW_MAX_SLOT_MINUTES = 60;
@@ -90,7 +97,17 @@ export function formatDayLabel(day: string): string {
   );
 }
 
-export type WindowDraft = { day: string; startTime: string; endTime: string; slotMinutes: number };
+/** A break inside a window, in local "HH:mm" times (NET-05-5). */
+export type BreakDraft = { start: string; end: string };
+
+export type WindowDraft = {
+  day: string;
+  startTime: string;
+  endTime: string;
+  slotMinutes: number;
+  /** NET-05-5: breaks in local "HH:mm" times. */
+  breakTimes?: readonly BreakDraft[];
+};
 
 /** The instants of a window drafted in local time (event time zone). */
 export function windowRange(draft: WindowDraft, timeZone: string = DEFAULT_TIME_ZONE): TimeRange {
@@ -104,8 +121,117 @@ export function windowRange(draft: WindowDraft, timeZone: string = DEFAULT_TIME_
 export function previewWindowSlots(draft: WindowDraft, timeZone: string = DEFAULT_TIME_ZONE): TimeRange[] {
   if (!DAY.test(draft.day) || !TIME.test(draft.startTime) || !TIME.test(draft.endTime)) return [];
   if (checkWindowTimes(draft.startTime, draft.endTime, draft.slotMinutes)) return [];
+  const breaks = draft.breakTimes ?? [];
+  if (checkBreaks(draft.startTime, draft.endTime, breaks)) return [];
   const range = windowRange(draft, timeZone);
-  return generateSlots({ startAt: range.startsAt, endAt: range.endsAt, slotMinutes: draft.slotMinutes });
+  return generateSlots({
+    startAt: range.startsAt,
+    endAt: range.endsAt,
+    slotMinutes: draft.slotMinutes,
+    breaks: breaks.map((b) => ({
+      startAt: zonedTimeToUtc(draft.day, b.start, timeZone),
+      endAt: zonedTimeToUtc(draft.day, b.end, timeZone),
+    })),
+  });
+}
+
+// -------------------------------------------------------------------------------------------
+// Breaks inside a window (NET-05-5)
+// -------------------------------------------------------------------------------------------
+
+export type BreakIssue = "break_incomplete" | "break_end_before_start" | "break_outside_window" | "break_overlap" | "too_many_breaks";
+
+export type BreakCheck = { issue: BreakIssue; index: number };
+
+/**
+ * Checks a window's breaks (local "HH:mm"). Returns the first problem and the index of the break
+ * it is about, or null. Same rules as save_meeting_window() and the meeting_windows triggers:
+ * each break ends after it starts and lies inside the window, breaks never overlap (touching is
+ * fine), at most MAX_BREAKS_PER_WINDOW.
+ */
+export function checkBreaks(startTime: string, endTime: string, breaks: readonly BreakDraft[]): BreakCheck | null {
+  if (breaks.length > MAX_BREAKS_PER_WINDOW) return { issue: "too_many_breaks", index: MAX_BREAKS_PER_WINDOW };
+  if (!TIME.test(startTime) || !TIME.test(endTime)) return null;
+  const windowStart = minutesOfDay(startTime);
+  const windowEnd = minutesOfDay(endTime);
+  const ranges: { start: number; end: number; index: number }[] = [];
+  for (const [index, b] of breaks.entries()) {
+    if (!TIME.test(b.start) || !TIME.test(b.end)) return { issue: "break_incomplete", index };
+    const start = minutesOfDay(b.start);
+    const end = minutesOfDay(b.end);
+    if (end <= start) return { issue: "break_end_before_start", index };
+    if (start < windowStart || end > windowEnd) return { issue: "break_outside_window", index };
+    ranges.push({ start, end, index });
+  }
+  for (const a of ranges) {
+    const clash = ranges.find((b) => b.index > a.index && a.start < b.end && b.start < a.end);
+    if (clash) return { issue: "break_overlap", index: clash.index };
+  }
+  return null;
+}
+
+export const BREAK_ISSUE_MESSAGES: Record<BreakIssue, string> = {
+  break_incomplete: "Enter a start and an end time for the break.",
+  break_end_before_start: "A break must end after it starts.",
+  break_outside_window: "A break must be inside the window's start and end times.",
+  break_overlap: "Breaks must not overlap each other.",
+  too_many_breaks: `A window can have at most ${MAX_BREAKS_PER_WINDOW} breaks.`,
+};
+
+/**
+ * Number of slots a window of local times gets: same algorithm as generateSlots() / generate_slots()
+ * in wall-clock minutes (a slot that would overlap a break restarts at its end; a short tail is
+ * dropped). For messages only: the database counts the real slots.
+ */
+export function countWindowSlots(
+  startTime: string,
+  endTime: string,
+  slotMinutes: number,
+  breaks: readonly BreakDraft[] = [],
+): number {
+  const end = minutesOfDay(endTime);
+  const ranges = breaks.map((b) => ({ start: minutesOfDay(b.start), end: minutesOfDay(b.end) }));
+  let cursor = minutesOfDay(startTime);
+  let count = 0;
+  if (!Number.isInteger(slotMinutes) || slotMinutes <= 0) return 0;
+  while (cursor + slotMinutes <= end) {
+    const slotEnd = cursor + slotMinutes;
+    const blocking = ranges.filter((b) => b.start < slotEnd && cursor < b.end);
+    if (blocking.length > 0) {
+      cursor = Math.max(...blocking.map((b) => b.end));
+      continue;
+    }
+    count++;
+    cursor = slotEnd;
+  }
+  return count;
+}
+
+/**
+ * A first guess for a new break in the form: one slot long, on a slot boundary in the middle of the
+ * window, or one slot after the last break; never past the window's end.
+ */
+export function suggestBreak(window: {
+  startTime: string;
+  endTime: string;
+  slotMinutes: number;
+  breaks: readonly BreakDraft[];
+}): BreakDraft {
+  if (!TIME.test(window.startTime) || !TIME.test(window.endTime)) return { start: "", end: "" };
+  const start = minutesOfDay(window.startTime);
+  const end = minutesOfDay(window.endTime);
+  if (end <= start) return { start: window.startTime, end: window.endTime };
+  const slot = Number.isInteger(window.slotMinutes) && window.slotMinutes > 0 ? window.slotMinutes : 15;
+  const last = window.breaks.at(-1);
+  let from =
+    last && TIME.test(last.end) ? minutesOfDay(last.end) + slot : start + Math.floor((end - start) / slot / 2) * slot;
+  if (from + slot > end) from = Math.max(start, end - slot);
+  return { start: timeOfDay(from), end: timeOfDay(Math.min(from + slot, end)) };
+}
+
+/** "10:30–10:45" for a break, or "10:30–10:45, 15:00–15:15" for several. */
+export function formatBreaks(breaks: readonly BreakDraft[]): string {
+  return breaks.map((b) => `${b.start}–${b.end}`).join(", ");
 }
 
 /** The first existing window (other than `ignoreId`) that overlaps `range`, or null. Touching is fine. */
@@ -137,6 +263,16 @@ export const meetingWindowInput = z
     slotMinutes: z.coerce
       .number({ error: "Enter the slot length in minutes." })
       .int("Slot length must be a whole number of minutes."),
+    // NET-05-5: breaks inside the window, local times. Missing = no breaks.
+    breaks: z
+      .array(
+        z.object({
+          start: z.string().regex(TIME, BREAK_ISSUE_MESSAGES.break_incomplete),
+          end: z.string().regex(TIME, BREAK_ISSUE_MESSAGES.break_incomplete),
+        }),
+      )
+      .max(MAX_BREAKS_PER_WINDOW, BREAK_ISSUE_MESSAGES.too_many_breaks)
+      .default([]),
   })
   .superRefine((value, ctx) => {
     // Field errors are reported above; only compare times that parsed.
@@ -148,6 +284,15 @@ export const meetingWindowInput = z
         message: WINDOW_ISSUE_MESSAGES[issue],
         path: [issue === "end_before_start" ? "endTime" : "slotMinutes"],
       });
+      return;
+    }
+    const breakIssue = checkBreaks(value.startTime, value.endTime, value.breaks);
+    if (breakIssue) {
+      ctx.addIssue({ code: "custom", message: BREAK_ISSUE_MESSAGES[breakIssue.issue], path: ["breaks", breakIssue.index] });
+      return;
+    }
+    if (countWindowSlots(value.startTime, value.endTime, value.slotMinutes, value.breaks) === 0) {
+      ctx.addIssue({ code: "custom", message: SCHEDULE_ERRORS.breaksLeaveNoSlot, path: ["breaks"] });
     }
   });
 
@@ -161,10 +306,17 @@ const locationName = z
   .min(1, "Enter a name, e.g. Table 1 or Room A.")
   .max(LOCATION_NAME_MAX, `Use at most ${LOCATION_NAME_MAX} characters.`);
 
-export const createLocationInput = z.object({ eventId: z.uuid("Pick an event."), name: locationName });
+export const createLocationInput = z.object({
+  eventId: z.uuid("Pick an event."),
+  name: locationName,
+  // NET-05-5: optional attendee group the new location is reserved for.
+  reservedGroupId: z.uuid().nullish(),
+});
 export const renameLocationInput = z.object({ id: z.uuid(), name: locationName });
 export const locationActiveInput = z.object({ id: z.uuid(), active: z.boolean() });
 export const locationIdInput = z.object({ id: z.uuid() });
+/** NET-05-5: reserve a location for an attendee group (null = open to every meeting). */
+export const locationReservationInput = z.object({ id: z.uuid(), groupId: z.uuid().nullable() });
 
 /** First zod issue message, for a single-line form error. */
 export function firstIssue(error: z.ZodError): string {
@@ -198,6 +350,8 @@ export const SCHEDULE_ERRORS = {
     "Check the window: it must be within the event dates, end after it starts, and fit a whole number of 10–60 minute slots.",
   locationTaken: "A location with this name already exists in this event. Pick another name.",
   locationInUse: "This location already has meetings, so it can't be deleted. Deactivate it instead.",
+  breaksLeaveNoSlot: "The breaks leave no meeting slot in this window. Shorten or remove a break.",
+  groupNotFound: "That attendee group no longer exists in this event. Refresh the page and pick another.",
 } as const;
 
 /** User-facing message for a database error from a meeting window action. */

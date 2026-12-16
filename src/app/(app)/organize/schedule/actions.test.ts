@@ -92,7 +92,7 @@ describe("saveWindow", () => {
     expect(rpcCalls).toEqual([
       {
         name: "save_meeting_window",
-        args: { p_event_id: EVENT, p_window_id: null, p_day: "2026-12-11", p_start_time: "09:00", p_end_time: "12:00", p_slot_minutes: 15 },
+        args: { p_event_id: EVENT, p_window_id: null, p_day: "2026-12-11", p_start_time: "09:00", p_end_time: "12:00", p_slot_minutes: 15, p_breaks: [] },
       },
     ]);
     expect(revalidatePath).toHaveBeenCalledWith("/organize/schedule");
@@ -173,7 +173,7 @@ describe("createLocation", () => {
 
   it("inserts the trimmed name at the end of the list, and nothing else", async () => {
     expect(await createLocation({ eventId: EVENT, name: "  Room A  " })).toEqual({ ok: true, message: 'Location "Room A" added.' });
-    expect(calls).toContainEqual({ table: "locations", method: "insert", args: [{ event_id: EVENT, name: "Room A", sort_order: 5 }] });
+    expect(calls).toContainEqual({ table: "locations", method: "insert", args: [{ event_id: EVENT, name: "Room A", sort_order: 5, reserved_group_id: null }] });
   });
 
   it("refuses a name another location already has (any case) before inserting", async () => {

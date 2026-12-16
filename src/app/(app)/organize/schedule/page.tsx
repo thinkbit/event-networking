@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarDays } from "lucide-react";
+import { CalendarDays, Printer } from "lucide-react";
 
 import { EmptyState } from "@/components/empty-state";
 import { ErrorBlock } from "@/components/error-block";
@@ -38,7 +38,7 @@ export default async function SchedulePage({ searchParams }: PageProps<"/organiz
     );
   }
 
-  const { windows, locations, error } = await loadSchedule(current.id);
+  const { windows, locations, groups, error } = await loadSchedule(current.id, current.timeZone);
   const totalSlots = windows.reduce((n, w) => n + w.slots.length, 0);
   const activeLocations = locations.filter((l) => l.active).length;
 
@@ -52,7 +52,17 @@ export default async function SchedulePage({ searchParams }: PageProps<"/organiz
             are shown in {current.timeZone}.
           </>
         }
-        actions={<EventPicker events={events} selectedId={current.id} action="/organize/schedule" />}
+        actions={
+          <>
+            <EventPicker events={events} selectedId={current.id} action="/organize/schedule" />
+            <Button asChild variant="outline">
+              <Link href={`/organize/schedule/plan?event=${current.id}`}>
+                <Printer aria-hidden="true" />
+                Table plan
+              </Link>
+            </Button>
+          </>
+        }
       />
 
       {error ? (
@@ -84,7 +94,7 @@ export default async function SchedulePage({ searchParams }: PageProps<"/organiz
             endsOn={current.endsOn}
             windows={windows}
           />
-          <LocationManager key={`loc-${current.id}`} eventId={current.id} locations={locations} />
+          <LocationManager key={`loc-${current.id}`} eventId={current.id} locations={locations} groups={groups} />
         </>
       )}
     </Page>

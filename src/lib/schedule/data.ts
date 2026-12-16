@@ -1,7 +1,8 @@
 import { cookies } from "next/headers";
 
 import { ACTIVE_EVENT_COOKIE, pickActiveEventId } from "@/lib/active-event";
-import { isWindowLocked } from "@/lib/domain/schedule";
+import { isWindowLocked, type BreakDraft } from "@/lib/domain/schedule";
+import { formatLocalTime } from "@/lib/domain/slots";
 import { createClient } from "@/lib/supabase/server";
 import type { EventStatus } from "@/lib/supabase/types";
 
@@ -28,6 +29,8 @@ export type ScheduleWindow = {
   endAt: string;
   slotMinutes: number;
   hasBreaks: boolean;
+  /** NET-05-5: breaks in local "HH:mm" times (event time zone), sorted by start. */
+  breaks: BreakDraft[];
   slots: ScheduleSlot[];
   /** True when any slot has a meeting or a meeting request: times cannot change. */
   locked: boolean;
@@ -38,9 +41,31 @@ export type ScheduleLocation = {
   name: string;
   active: boolean;
   sortOrder: number;
+  reservedGroupId: string | null;
   reservedGroupName: string | null;
   scheduledMeetings: number;
 };
+
+export type ScheduleGroup = { id: string; name: string };
+
+/**
+ * meeting_windows.breaks ([{ start_at, end_at }] instants) as local "HH:mm" times. Malformed
+ * entries are skipped (the database trigger never stores them).
+ */
+export function parseBreaks(value: unknown, timeZone: string): BreakDraft[] {
+  if (!Array.isArray(value)) return [];
+  const out: { start: string; end: string; at: number }[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const { start_at: startAt, end_at: endAt } = item as Record<string, unknown>;
+    if (typeof startAt !== "string" || typeof endAt !== "string") continue;
+    const start = new Date(startAt);
+    const end = new Date(endAt);
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) continue;
+    out.push({ start: formatLocalTime(start, timeZone), end: formatLocalTime(end, timeZone), at: start.getTime() });
+  }
+  return out.sort((a, b) => a.at - b.at).map(({ start, end }) => ({ start, end }));
+}
 
 /**
  * Events the user organizes, and the one to show: `requested` (?event=) if it is one of them,
@@ -78,7 +103,8 @@ export async function getManagedEvents(
 /** Windows (with slots and lock state) and locations of one event. */
 export async function loadSchedule(
   eventId: string,
-): Promise<{ windows: ScheduleWindow[]; locations: ScheduleLocation[]; error: boolean }> {
+  timeZone: string,
+): Promise<{ windows: ScheduleWindow[]; locations: ScheduleLocation[]; groups: ScheduleGroup[]; error: boolean }> {
   const supabase = await createClient();
   const [windowsRes, slotsRes, meetingsRes, requestsRes, locationsRes, groupsRes] = await Promise.all([
     supabase
@@ -95,11 +121,11 @@ export async function loadSchedule(
       .eq("event_id", eventId)
       .order("sort_order")
       .order("name"),
-    supabase.from("attendee_groups").select("id, name").eq("event_id", eventId),
+    supabase.from("attendee_groups").select("id, name").eq("event_id", eventId).order("sort_order").order("name"),
   ]);
 
   const failed = [windowsRes, slotsRes, meetingsRes, requestsRes, locationsRes, groupsRes].some((r) => r.error);
-  if (failed) return { windows: [], locations: [], error: true };
+  if (failed) return { windows: [], locations: [], groups: [], error: true };
 
   const meetings = meetingsRes.data ?? [];
   const booked = new Set<string>([
@@ -123,6 +149,7 @@ export async function loadSchedule(
       endAt: w.end_at,
       slotMinutes: w.slot_minutes,
       hasBreaks: Array.isArray(w.breaks) && w.breaks.length > 0,
+      breaks: parseBreaks(w.breaks, timeZone),
       slots,
       locked: isWindowLocked(
         slots.map((s) => s.id),
@@ -142,9 +169,12 @@ export async function loadSchedule(
     name: l.name,
     active: l.active,
     sortOrder: l.sort_order,
+    reservedGroupId: l.reserved_group_id,
     reservedGroupName: l.reserved_group_id ? (groupName.get(l.reserved_group_id) ?? null) : null,
     scheduledMeetings: scheduledByLocation.get(l.id) ?? 0,
   }));
 
-  return { windows, locations, error: false };
+  const groups: ScheduleGroup[] = (groupsRes.data ?? []).map((g) => ({ id: g.id, name: g.name }));
+
+  return { windows, locations, groups, error: false };
 }
