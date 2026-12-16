@@ -95,6 +95,23 @@ export const AVAILABILITY_LABELS: Record<SlotAvailability, string> = {
   busy: "Meeting",
 };
 
+/**
+ * Visible text and accessible name of the Block / Make available button of one slot (NET-05-4).
+ * The name starts with the visible text (WCAG 2.5.3 "label in name", axe
+ * label-content-name-mismatch), so a voice-control user can say what they see; the time it adds
+ * tells the many buttons of a day apart. `slotLabel` is "Thu 17 Dec, 9:15–9:30 AM".
+ */
+export function slotToggleText(slotLabel: string, blocked: boolean, pending = false): { text: string; name: string } {
+  if (blocked) {
+    return pending
+      ? { text: "Opening…", name: `Opening… ${slotLabel}` }
+      : { text: "Make available", name: `Make available: ${slotLabel}` };
+  }
+  return pending
+    ? { text: "Blocking…", name: `Blocking… ${slotLabel}` }
+    : { text: "Block", name: `Block ${slotLabel}: I cannot meet then` };
+}
+
 const INVALID = "That time slot is not valid. Refresh the page and try again.";
 
 /** Server-side input of the block / unblock action. Only the slot is posted; the attendee comes from the session. */

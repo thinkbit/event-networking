@@ -413,6 +413,30 @@ Tests: `supabase/tests/{messaging,contacts,messaging_contacts_security}.test.sql
 
 Organizer rules for meeting windows and locations (`/organize/schedule`): see [docs/modules/NET-05.md](docs/modules/NET-05.md).
 
+When and where meetings can happen. Organizers set meeting windows and locations on **`/organize/schedule`** (with the event picker; a summary shows slots, active locations and meeting capacity); attendees block the times they cannot meet on **`/availability`**. All times are stored as `timestamptz` and shown in the event's time zone (default Asia/Manila).
+
+**Meeting windows**
+- A window is one event day, a start and an end time (`HH:mm`, local) and a slot length of **10–60 minutes that divides the window evenly**. The form previews the slots ("12 slots: 09:00–09:15 … 11:45–12:00"), lists the slot lengths that would fit, and checks overlaps before saving.
+- Windows of one event never overlap (**NW008**; touching windows like 12:00/12:00 are fine). A window with meetings or meeting requests is **locked**: its times cannot change and it cannot be deleted (**NW004**) until they are cancelled or moved.
+- Saved with `save_meeting_window()` (create or update, then slot generation, in one transaction). Server actions: `src/app/(app)/organize/schedule/actions.ts`, each one `requireOrganizer()` + zod (`meetingWindowInput`) first.
+
+**Slot generation**
+- `generate_slots(window_id)` (mirrored by `generateSlots()` in `src/lib/domain/slots.ts`) cuts a window into slots of its length, skips breaks and drops a tail shorter than one slot. Regenerating keeps slots that already have requests or meetings.
+- At most **500 slots and 20 breaks per window** (23514); slots are written only by `generate_slots()` (no direct inserts or moves through the API).
+
+**Locations**
+- Tables or rooms, each hosting **one meeting per slot**; an accepted meeting gets a free active location automatically. Names are unique per event (case-insensitive, up to 100 characters). A location can be renamed, deactivated (no new meetings) and activated again; one that hosted meetings cannot be deleted, deactivate it instead. A location can be reserved for an attendee group (e.g. sponsor booths): only meetings with someone in that group get it.
+
+**Attendee availability (`/availability`)**
+- A day view of the current event's slots, one day at a time (`?day=YYYY-MM-DD`). Each slot is **Open** (button **Block**), **Blocked** (button **Make available**) or **Meeting** (cancel it in the agenda first), shown by a word and an icon, never by colour alone; slots that have started show **Over**.
+- Nobody can request a blocked slot (**NW001**, the same answer as "has a meeting"), and blocking a slot expires pending requests for it. Others never see why a slot is not free: they only get slot ids from `attendee_busy_slots()`.
+
+**Accessibility (NET-05-4)**
+- axe reports no critical or serious issues on the schedule editor, the locations list and the availability day view at 375 px and 1440 px (`e2e/slots-locations-accessibility.spec.ts`). At 375 px the day view is a vertical list of slots.
+- Every window and location field has a visible label; form errors are tied to the fields they are about. Blocking and unblocking a slot works by keyboard and keeps the focus on the slot's button; the window and rename forms take the focus when they open and give it back when they close (Escape closes them).
+
+Tests: SQL `supabase/tests/{slots_locations,availability,slots_locations_security}.test.sql`; unit tests in `src/lib/domain` (`schedule`, `slots`, `slot-generation`, `availability`), `src/components/{schedule,availability}` and the two `actions.test.ts`; Playwright `e2e/availability.spec.ts` and `e2e/slots-locations-accessibility.spec.ts` (`npm run test:e2e`, needs the local stack).
+
 ## Testing the database
 
 `supabase/tests/rls_test.sql` proves the RLS and RPC rules (107 checks: anon denied, cross-org isolation, hidden/matches/blocked visibility, group rules, `accept_meeting_request` incl. NW001/NW002/NW003/NW004/NW006, raw double-booking constraints, message gating, contacts, `join_event`, function-written tables). It runs on plain Postgres 16 with `supabase/tests/support/auth_stub.sql` (roles `anon`/`authenticated`/`service_role`, `auth.users`, `auth.uid()` reading `request.jwt.claim.sub`). **Never run the stub on Supabase.**

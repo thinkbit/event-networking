@@ -111,7 +111,7 @@ test.describe("Journey 1: organizer sets up the event, people and schedule", () 
     await page.getByLabel("Day").selectOption({ index: 0 }); // 10 Dec 2030
     await page.getByLabel("Start", { exact: true }).fill("09:00");
     await page.getByLabel("End", { exact: true }).fill("12:00");
-    await page.getByLabel("Slot length (min)").fill("15");
+    await page.getByLabel("Slot length (minutes)").fill("15");
     await page.getByRole("button", { name: /^(Add|Save)( window)?$/ }).click();
     await expect(page.getByText("12 slots of 15 min")).toBeVisible();
 

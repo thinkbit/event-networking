@@ -42,7 +42,19 @@ describe("DayView", () => {
 
   it("offers Block on open slots and Make available on blocked ones, with labels that name the time", () => {
     expect(html).toContain('aria-label="Block Thu 10 Dec, 9:00–9:15 AM: I cannot meet then"');
-    expect(html).toContain('aria-label="Make Thu 10 Dec, 9:15–9:30 AM available again"');
+    expect(html).toContain('aria-label="Make available: Thu 10 Dec, 9:15–9:30 AM"');
+  });
+
+  it("keeps the toggle buttons focusable: never the disabled attribute, the visible text in the name (NET-05-4)", () => {
+    const buttons = [...html.matchAll(/<button([^>]*)>(.*?)<\/button>/g)];
+    expect(buttons).toHaveLength(2);
+    for (const [, attrs, inner] of buttons) {
+      expect(attrs).not.toMatch(/\sdisabled(=|\s|$)/);
+      const visible = inner.replace(/<[^>]+>/g, "").trim();
+      const name = /aria-label="([^"]+)"/.exec(attrs)?.[1] ?? "";
+      expect(["Block", "Make available"]).toContain(visible);
+      expect(name.startsWith(visible)).toBe(true);
+    }
   });
 
   it("offers no toggle on a slot with a meeting and says to cancel it in the agenda first", () => {
