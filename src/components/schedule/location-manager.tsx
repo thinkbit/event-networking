@@ -1,7 +1,7 @@
 "use client";
 
-import { useId, useState, useTransition } from "react";
-import { MapPin, Pencil, Plus, Trash2 } from "lucide-react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { CircleCheck, CircleOff, MapPin, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -32,12 +32,24 @@ function report(result: ActionResult): boolean {
 
 export function LocationManager({ eventId, locations }: Props) {
   const id = useId();
+  const nameId = `${id}-name`;
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
+  // Keyboard focus (NET-05-4): after a delete the row is gone, so the focus goes to the "New location
+  // name" field instead of falling to the top of the page.
+  const deletingId = useRef<string | null>(null);
+  useEffect(() => {
+    if (deletingId.current && !locations.some((l) => l.id === deletingId.current)) {
+      deletingId.current = null;
+      document.getElementById(nameId)?.focus();
+    }
+  }, [locations, nameId]);
+
   function add(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (pending) return;
     setError(null);
     startTransition(async () => {
       const result = await createLocation({ eventId, name });
@@ -47,6 +59,8 @@ export function LocationManager({ eventId, locations }: Props) {
       } else {
         setError(result.message);
       }
+      // Back to the name field: ready for the next location, or to fix this one.
+      document.getElementById(nameId)?.focus();
     });
   }
 
@@ -58,7 +72,7 @@ export function LocationManager({ eventId, locations }: Props) {
     >
       <form onSubmit={add} className="flex flex-wrap items-end gap-2">
         <Field
-          id={`${id}-name`}
+          id={nameId}
           label="New location name"
           error={error}
           className="min-w-48 flex-1"
@@ -74,7 +88,12 @@ export function LocationManager({ eventId, locations }: Props) {
             required
           />
         </Field>
-        <Button type="submit" disabled={pending || name.trim() === ""}>
+        <Button
+          type="submit"
+          disabled={!pending && name.trim() === ""}
+          aria-disabled={pending || undefined}
+          className="aria-disabled:cursor-progress aria-disabled:opacity-70"
+        >
           <Plus aria-hidden="true" />
           {pending ? ACTIONS.adding : "Add location"}
         </Button>
@@ -90,7 +109,13 @@ export function LocationManager({ eventId, locations }: Props) {
       ) : (
         <ul className="divide-y rounded-lg border">
           {locations.map((l) => (
-            <LocationRow key={l.id} location={l} />
+            <LocationRow
+              key={l.id}
+              location={l}
+              onDeleting={(deleting) => {
+                deletingId.current = deleting ? l.id : null;
+              }}
+            />
           ))}
         </ul>
       )}
@@ -98,11 +123,43 @@ export function LocationManager({ eventId, locations }: Props) {
   );
 }
 
-function LocationRow({ location: l }: { location: ScheduleLocation }) {
+function LocationRow({
+  location: l,
+  onDeleting,
+}: {
+  location: ScheduleLocation;
+  /** Tells the list a delete is on its way (true) or failed (false), so it can move the focus once the row is gone. */
+  onDeleting: (deleting: boolean) => void;
+}) {
   const id = useId();
+  const renameId = `${id}-rename`;
+  const renameButtonId = `${id}-rename-button`;
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(l.name);
   const [pending, startTransition] = useTransition();
+
+  // Keyboard focus (NET-05-4): Rename moves the focus into the name field; Save, Cancel and Escape
+  // bring it back to the Rename button of the same row.
+  const focusAfter = useRef<string | null>(null);
+  useEffect(() => {
+    if (!focusAfter.current) return;
+    const target = document.getElementById(focusAfter.current);
+    if (target) {
+      focusAfter.current = null;
+      target.focus();
+    }
+  });
+
+  function startEditing() {
+    focusAfter.current = renameId;
+    setEditing(true);
+  }
+
+  function stopEditing() {
+    focusAfter.current = renameButtonId;
+    setName(l.name);
+    setEditing(false);
+  }
 
   const run = (action: () => Promise<ActionResult>, after?: () => void) =>
     startTransition(async () => {
@@ -114,15 +171,26 @@ function LocationRow({ location: l }: { location: ScheduleLocation }) {
       <li className="p-3">
         <form
           className="flex flex-wrap items-end gap-2"
+          aria-label={`Rename ${l.name}`}
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && !pending) {
+              e.preventDefault();
+              stopEditing();
+            }
+          }}
           onSubmit={(e) => {
             e.preventDefault();
+            if (pending) return;
             run(
               () => renameLocation({ id: l.id, name }),
-              () => setEditing(false),
+              () => {
+                focusAfter.current = renameButtonId;
+                setEditing(false);
+              },
             );
           }}
         >
-          <Field id={`${id}-rename`} label="Name" className="min-w-48 flex-1">
+          <Field id={renameId} label={`New name for ${l.name}`} className="min-w-48 flex-1">
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -133,19 +201,13 @@ function LocationRow({ location: l }: { location: ScheduleLocation }) {
           <Button
             type="submit"
             size="sm"
-            disabled={pending || name.trim() === ""}
+            disabled={!pending && name.trim() === ""}
+            aria-disabled={pending || undefined}
+            className="aria-disabled:cursor-progress aria-disabled:opacity-70"
           >
-            {ACTIONS.save}
+            {pending ? ACTIONS.saving : ACTIONS.save}
           </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              setName(l.name);
-              setEditing(false);
-            }}
-          >
+          <Button type="button" size="sm" variant="outline" onClick={stopEditing} disabled={pending}>
             {ACTIONS.cancel}
           </Button>
         </form>
@@ -158,7 +220,17 @@ function LocationRow({ location: l }: { location: ScheduleLocation }) {
       <div className="space-y-1">
         <p className="font-medium">{l.name}</p>
         <div className="flex flex-wrap gap-1.5">
-          {!l.active && <Badge variant="secondary">Inactive</Badge>}
+          {l.active ? (
+            <Badge variant="outline">
+              <CircleCheck aria-hidden="true" />
+              Active
+            </Badge>
+          ) : (
+            <Badge variant="secondary">
+              <CircleOff aria-hidden="true" />
+              Inactive
+            </Badge>
+          )}
           {l.reservedGroupName && (
             <Badge variant="outline">Reserved: {l.reservedGroupName}</Badge>
           )}
@@ -170,21 +242,25 @@ function LocationRow({ location: l }: { location: ScheduleLocation }) {
       </div>
       <div className="flex flex-wrap gap-2">
         <Button
+          id={renameButtonId}
           variant="outline"
           size="sm"
-          onClick={() => setEditing(true)}
+          onClick={startEditing}
           aria-label={`Rename ${l.name}`}
         >
           <Pencil aria-hidden="true" />
           {ACTIONS.rename}
         </Button>
+        {/* aria-disabled, not disabled, while it runs: the button keeps the keyboard focus (NET-05-4). */}
         <Button
           variant="outline"
           size="sm"
-          disabled={pending}
-          onClick={() =>
-            run(() => setLocationActive({ id: l.id, active: !l.active }))
-          }
+          aria-disabled={pending || undefined}
+          aria-label={`${l.active ? "Deactivate" : "Activate"} ${l.name}`}
+          className="aria-disabled:cursor-progress aria-disabled:opacity-70"
+          onClick={() => {
+            if (!pending) run(() => setLocationActive({ id: l.id, active: !l.active }));
+          }}
         >
           {l.active ? "Deactivate" : "Activate"}
         </Button>
@@ -196,8 +272,9 @@ function LocationRow({ location: l }: { location: ScheduleLocation }) {
           pending={pending}
           onConfirm={() =>
             new Promise<void>((resolve) => {
+              onDeleting(true);
               startTransition(async () => {
-                report(await deleteLocation({ id: l.id }));
+                if (!report(await deleteLocation({ id: l.id }))) onDeleting(false);
                 resolve();
               });
             })

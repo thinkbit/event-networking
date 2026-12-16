@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState, useTransition } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
 import { CalendarClock, Lock, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -55,6 +55,8 @@ const toRange = (startAt: string, endAt: string) => ({
   endsAt: new Date(endAt),
 });
 
+const editButtonId = (windowId: string) => `edit-window-${windowId}`;
+
 export function WindowManager({
   eventId,
   timeZone,
@@ -65,6 +67,33 @@ export function WindowManager({
   const days = useMemo(() => eventDays(startsOn, endsOn), [startsOn, endsOn]);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [lockedNotice, setLockedNotice] = useState<string | null>(null);
+  const baseId = useId();
+  const addButtonId = `${baseId}-add`;
+  const formId = `${baseId}-form`;
+
+  // Keyboard focus (NET-05-4): the form takes the focus when it opens (WindowForm), and when it
+  // closes the focus goes back to the button that opened it. After a delete the row is gone, so the
+  // focus goes to "Add window" (or the open form) instead of falling to the top of the page.
+  const focusNext = useRef<string[] | null>(null);
+  const deletingId = useRef<string | null>(null);
+  useEffect(() => {
+    if (deletingId.current && !windows.some((w) => w.id === deletingId.current)) {
+      deletingId.current = null;
+      focusNext.current = [addButtonId, `${formId}-day`];
+    }
+    const ids = focusNext.current;
+    if (!ids) return;
+    const target = ids.map((id) => document.getElementById(id)).find((el) => el !== null);
+    if (target) {
+      focusNext.current = null;
+      target.focus();
+    }
+  });
+
+  function closeForm() {
+    focusNext.current = draft?.windowId ? [editButtonId(draft.windowId), addButtonId] : [addButtonId];
+    setDraft(null);
+  }
 
   const byDay = useMemo(() => {
     const map = new Map<string, ScheduleWindow[]>();
@@ -114,7 +143,7 @@ export function WindowManager({
       }
       actions={
         !draft && (
-          <Button onClick={startAdd} disabled={days.length === 0}>
+          <Button id={addButtonId} onClick={startAdd} disabled={days.length === 0}>
             <Plus aria-hidden="true" />
             Add window
           </Button>
@@ -124,13 +153,14 @@ export function WindowManager({
     >
       {draft && (
         <WindowForm
+          id={formId}
           eventId={eventId}
           timeZone={timeZone}
           days={days}
           draft={draft}
           windows={windows}
           onChange={setDraft}
-          onDone={() => setDraft(null)}
+          onDone={closeForm}
         />
       )}
 
@@ -162,6 +192,9 @@ export function WindowManager({
                   timeZone={timeZone}
                   showLockedNotice={lockedNotice === w.id}
                   onEdit={() => startEdit(w)}
+                  onDeleting={(deleting) => {
+                    deletingId.current = deleting ? w.id : null;
+                  }}
                 />
               ))}
             </ul>
@@ -177,11 +210,14 @@ function WindowRow({
   timeZone,
   showLockedNotice,
   onEdit,
+  onDeleting,
 }: {
   window: ScheduleWindow;
   timeZone: string;
   showLockedNotice: boolean;
   onEdit: () => void;
+  /** Tells the list a delete is on its way (true) or failed (false), so it can move the focus once the row is gone. */
+  onDeleting: (deleting: boolean) => void;
 }) {
   const [pending, startTransition] = useTransition();
   const label = formatSlotLabel(toRange(w.startAt, w.endAt), timeZone);
@@ -192,11 +228,15 @@ function WindowRow({
       toast.error(SCHEDULE_ERRORS.windowLocked);
       return Promise.resolve();
     }
+    onDeleting(true);
     return new Promise<void>((resolve) => {
       startTransition(async () => {
         const result = await deleteWindow({ id: w.id });
         if (result.ok) toast.success(result.message);
-        else toast.error(result.message);
+        else {
+          onDeleting(false);
+          toast.error(result.message);
+        }
         resolve();
       });
     });
@@ -224,6 +264,7 @@ function WindowRow({
         </div>
         <div className="flex flex-wrap gap-2">
           <Button
+            id={editButtonId(w.id)}
             variant="outline"
             size="sm"
             onClick={onEdit}
@@ -273,7 +314,7 @@ function WindowRow({
 
       <details className="mt-3">
         <summary className="cursor-pointer text-sm text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm w-fit">
-          Show slots
+          Show slots{bookedCount > 0 && ` (${bookedCount} booked, marked with a lock)`}
         </summary>
         <ul
           className="mt-2 flex flex-wrap gap-1.5"
@@ -285,14 +326,9 @@ function WindowRow({
                 variant={s.booked ? "secondary" : "outline"}
                 className="tabular-nums"
               >
+                {s.booked && <Lock aria-hidden="true" />}
                 {formatSlotLabel(toRange(s.startsAt, s.endsAt), timeZone)}
                 {s.booked && <span className="sr-only"> (booked)</span>}
-                {s.booked && (
-                  <span
-                    aria-hidden="true"
-                    className="size-1.5 rounded-full bg-brand"
-                  />
-                )}
               </Badge>
             </li>
           ))}
@@ -303,6 +339,7 @@ function WindowRow({
 }
 
 function WindowForm({
+  id,
   eventId,
   timeZone,
   days,
@@ -311,6 +348,8 @@ function WindowForm({
   onChange,
   onDone,
 }: {
+  /** Base id of the form's fields (`<id>-day` is the first one). */
+  id: string;
   eventId: string;
   timeZone: string;
   days: string[];
@@ -319,9 +358,14 @@ function WindowForm({
   onChange: (d: Draft) => void;
   onDone: () => void;
 }) {
-  const id = useId();
   const [pending, startTransition] = useTransition();
   const [serverError, setServerError] = useState<string | null>(null);
+
+  // Opening the form (Add window or Edit) moves the focus to its first field, and scrolls it into
+  // view, so keyboard and screen reader users land in the form instead of staying on the button.
+  useEffect(() => {
+    document.getElementById(`${id}-day`)?.focus();
+  }, [id, draft.windowId]);
 
   const slotMinutes = Number(draft.slotMinutes);
   const timesComplete =
@@ -391,14 +435,25 @@ function WindowForm({
   };
   const errorId = `${id}-error`;
   const message = serverError ?? clientError;
+  // Which fields the message is about: they get aria-invalid and point to it (aria-describedby).
+  const describedBy = message ? errorId : undefined;
+  const badStart = !serverError && Boolean(overlap);
+  const badEnd = !serverError && (issue === "end_before_start" || Boolean(overlap));
+  const badSlot = !serverError && (issue === "slot_out_of_range" || issue === "slot_does_not_fit");
 
   return (
     <form
       onSubmit={submit}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && !pending) {
+          e.preventDefault();
+          onDone();
+        }
+      }}
       className="space-y-4 rounded-lg border bg-muted/30 p-3 sm:p-4"
-      aria-describedby={message ? errorId : undefined}
+      aria-labelledby={`${id}-title`}
     >
-      <h3 className="font-medium">
+      <h3 id={`${id}-title`} className="font-medium">
         {draft.windowId ? "Edit window" : "New window"}
       </h3>
       <div className="grid gap-3 sm:grid-cols-4">
@@ -421,6 +476,8 @@ function WindowForm({
             step={60}
             value={draft.startTime}
             onChange={(e) => set({ startTime: e.target.value.slice(0, 5) })}
+            aria-invalid={badStart || undefined}
+            aria-describedby={badStart ? describedBy : undefined}
             required
           />
         </Field>
@@ -430,11 +487,12 @@ function WindowForm({
             step={60}
             value={draft.endTime}
             onChange={(e) => set({ endTime: e.target.value.slice(0, 5) })}
-            aria-invalid={issue === "end_before_start" || undefined}
+            aria-invalid={badEnd || undefined}
+            aria-describedby={badEnd ? describedBy : undefined}
             required
           />
         </Field>
-        <Field id={`${id}-slot`} label="Slot length (min)">
+        <Field id={`${id}-slot`} label="Slot length (minutes)">
           <Input
             type="number"
             inputMode="numeric"
@@ -443,11 +501,8 @@ function WindowForm({
             step={1}
             value={draft.slotMinutes}
             onChange={(e) => set({ slotMinutes: e.target.value })}
-            aria-invalid={
-              issue === "slot_out_of_range" ||
-              issue === "slot_does_not_fit" ||
-              undefined
-            }
+            aria-invalid={badSlot || undefined}
+            aria-describedby={badSlot ? describedBy : undefined}
             required
           />
         </Field>
