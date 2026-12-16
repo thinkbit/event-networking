@@ -1631,6 +1631,11 @@ export type Database = {
           p_start_time: string;
           p_end_time: string;
           p_slot_minutes: number;
+          /**
+           * NET-05-5: breaks inside the window as local times, e.g. [{ start: "10:30", end: "10:45" }]
+           * (each inside the window, no overlaps, at most 20; null or omitted keeps the current breaks).
+           */
+          p_breaks?: { start: string; end: string }[] | null;
         };
         Returns: string;
       };
