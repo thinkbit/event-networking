@@ -431,11 +431,18 @@ When and where meetings can happen. Organizers set meeting windows and locations
 - A day view of the current event's slots, one day at a time (`?day=YYYY-MM-DD`). Each slot is **Open** (button **Block**), **Blocked** (button **Make available**) or **Meeting** (cancel it in the agenda first), shown by a word and an icon, never by colour alone; slots that have started show **Over**.
 - Nobody can request a blocked slot (**NW001**, the same answer as "has a meeting"), and blocking a slot expires pending requests for it. Others never see why a slot is not free: they only get slot ids from `attendee_busy_slots()`.
 
+**Breaks, reserved locations and the table plan (NET-05-5)**
+- **Breaks:** the window form has **Add break** (e.g. 10:30–10:45); no slots are generated during a break. Breaks lie inside the window, do not overlap and leave at least one slot (at most 20). Saved by `save_meeting_window(…, p_breaks)` with the window; a window with bookings keeps its breaks (NW004).
+- **Reserved locations:** **Reserved for** / **Reserve** on a location picks an attendee group (e.g. Sponsor for sponsor booths). Meetings with someone in that group use it first; other meetings never get it; when it is taken the group falls back to unreserved tables.
+- **Table plan (`/organize/schedule/plan`):** one day at a time, every slot with each location and its meeting (names and companies, never emails); **Hide free tables**; **Print table plan** prints on A4 portrait with every column on the page.
+- Details and tests: [docs/modules/NET-05.md](docs/modules/NET-05.md#stretch-net-05-5).
+
 **Accessibility (NET-05-4)**
 - axe reports no critical or serious issues on the schedule editor, the locations list and the availability day view at 375 px and 1440 px (`e2e/slots-locations-accessibility.spec.ts`). At 375 px the day view is a vertical list of slots.
 - Every window and location field has a visible label; form errors are tied to the fields they are about. Blocking and unblocking a slot works by keyboard and keeps the focus on the slot's button; the window and rename forms take the focus when they open and give it back when they close (Escape closes them).
 
 Tests: SQL `supabase/tests/{slots_locations,availability,slots_locations_security}.test.sql`; unit tests in `src/lib/domain` (`schedule`, `slots`, `slot-generation`, `availability`), `src/components/{schedule,availability}` and the two `actions.test.ts`; Playwright `e2e/availability.spec.ts` and `e2e/slots-locations-accessibility.spec.ts` (`npm run test:e2e`, needs the local stack).
+NET-05-5 adds `supabase/tests/slots_locations_stretch.test.sql`, `src/lib/domain/schedule-breaks.test.ts`, `src/app/(app)/organize/schedule/actions-stretch.test.ts`, `src/components/schedule/{schedule-stretch,table-plan}.test.tsx` and `e2e/slots-locations-stretch.spec.ts`.
 
 ## Testing the database
 
