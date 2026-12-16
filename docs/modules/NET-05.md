@@ -55,3 +55,22 @@ What is tested, and the fixes this stage made (migration `20261215023129_slots_l
 - Errors go through `windowErrorMessage()`, `locationErrorMessage()` and `availabilityErrorMessage()`: fixed messages, never the database's text.
 - The module has no route handlers. Pages read through RLS only (`src/lib/schedule/data.ts`, `src/lib/meetings/availability.ts`); the organizer screen only offers events of the user's own organizations.
 - Found outside this module: `meeting_requests_limits()` (NET-06) leaks a forged sender's request counts the same way; reported as [#97](https://github.com/thinkbit/event-networking/issues/97).
+
+## Polish (NET-05-4)
+
+UX and accessibility pass over `/organize/schedule` (meeting windows and locations) and `/availability`, at 375 px and 1440 px. No database change.
+
+**What changed**
+
+- **Make available had a serious axe issue.** Its accessible name ("Make Thu 17 Dec, 9:15–9:30 AM available again") split the visible text, so voice-control users could not say "Make available" (axe `label-content-name-mismatch`, WCAG 2.5.3). Names now start with the visible text: "Make available: Thu 17 Dec, 9:15–9:30 AM", "Block Thu 17 Dec, 9:15–9:30 AM: I cannot meet then" (`slotToggleText()` in `src/lib/domain/availability.ts`). The first axe run missed it because the seed has no blocked slot; the new test blocks one first.
+- **Blocking by keyboard kept dropping the focus.** The button was `disabled` while the action ran, which sends the focus to the top of the page. It is now `aria-disabled` (the submit lock still stops a second post), so the same button keeps the focus and reads "Make available" afterwards.
+- **Focus in the schedule editor.** Add window and Edit move the focus to the form's Day field; Save, Cancel and Escape give it back to the button that opened the form; after deleting a window it goes to Add window. Rename moves the focus to the name field and Save, Cancel or Escape give it back to Rename; after adding a location the focus is back in the name field; after deleting one it goes there too. Activate / Deactivate keep the focus while they run.
+- **Clearer names and states.** Activate / Deactivate say which location they change ("Deactivate Table 1"; four plain "Deactivate" buttons could not be told apart). Each location shows **Active** or **Inactive** with an icon. Booked slots in "Show slots" have a lock icon (was a coloured dot) and the summary says how many are booked. The rename field is labelled "New name for Table 1", the slot field "Slot length (minutes)".
+- **Window form errors point at their fields.** The message is linked (`aria-describedby`) to the fields it is about and only those are `aria-invalid`: End for "must end after it starts", Start and End for an overlap, Slot length for a length that is out of range or does not fit.
+- Already fine and now tested: open, blocked and meeting slots differ by a word and an icon; at 375 px the day view is a vertical list (it stays a list at 1440 px, in the narrow page column); every field has a visible label; no page scrolls sideways.
+
+**Tests**
+
+- `e2e/slots-locations-accessibility.spec.ts` (12 tests over the two viewports): axe (no critical or serious issues) on the schedule editor, the window form (also with an error), the locations list while renaming and with the delete dialog open, and the day view with open, blocked and meeting slots; visible labels on every window and location field; distinct Activate / Deactivate names; the vertical list at 375 px; block and unblock by keyboard with the focus kept; the focus moves of the window and location forms (add, edit, cancel, Escape, delete). Each test undoes what it changes. Without the fixes, five of the six tests fail; the sixth (words and icons, vertical list) passed before and guards it.
+- Unit: `slotToggleText()` in `src/lib/domain/availability.test.ts`; `src/components/availability/availability.test.tsx` (toggle buttons never `disabled`, name starts with the visible text); `src/components/schedule/schedule.test.tsx` (location names on the toggles, Active / Inactive with icons, the label of the new location field, booked slots with a lock, ids for focus return).
+- `e2e/availability.spec.ts` and the organizer journey (`e2e/organizer-setup.spec.ts`) use the new button and field names.
