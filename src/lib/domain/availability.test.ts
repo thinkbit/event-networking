@@ -7,6 +7,7 @@ import {
   canToggleSlot,
   pickAvailabilityDay,
   slotAvailability,
+  slotToggleText,
 } from "./availability";
 
 const slot = (id: string, startsAt: string, minutes = 15) => ({
@@ -140,5 +141,38 @@ describe("availabilityErrorMessage", () => {
 
   it("never shows raw database messages", () => {
     expect(availabilityErrorMessage({ code: "XX000" })).toBe("Something went wrong. Please try again.");
+  });
+});
+
+describe("slotToggleText (NET-05-4)", () => {
+  const time = "Thu 17 Dec, 9:15–9:30 AM";
+  // axe label-content-name-mismatch / WCAG 2.5.3: the visible text is part of the accessible name.
+  const normalize = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const cases = [
+    { blocked: false, pending: false },
+    { blocked: true, pending: false },
+    { blocked: false, pending: true },
+    { blocked: true, pending: true },
+  ];
+
+  it.each(cases)("puts the visible text first in the accessible name (blocked $blocked, pending $pending)", ({ blocked, pending }) => {
+    const { text, name } = slotToggleText(time, blocked, pending);
+    expect(normalize(name).startsWith(normalize(text))).toBe(true);
+    expect(name).toContain(time);
+  });
+
+  it("says Block on an open slot and Make available on a blocked one", () => {
+    expect(slotToggleText(time, false)).toEqual({ text: "Block", name: `Block ${time}: I cannot meet then` });
+    expect(slotToggleText(time, true)).toEqual({ text: "Make available", name: `Make available: ${time}` });
+  });
+
+  it("says what is happening while the action runs", () => {
+    expect(slotToggleText(time, false, true).text).toBe("Blocking…");
+    expect(slotToggleText(time, true, true).text).toBe("Opening…");
+  });
+
+  it("no longer uses the old name, whose visible text 'Make available' was split by the time", () => {
+    const { name } = slotToggleText(time, true);
+    expect(name).not.toMatch(/^Make .+ available again$/);
   });
 });

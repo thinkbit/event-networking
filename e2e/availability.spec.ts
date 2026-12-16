@@ -56,7 +56,7 @@ test("an attendee blocks a time slot and sees it as blocked in the day view", as
   await row.getByRole("button", { name: /^Block .*: I cannot meet then$/ }).click();
   await expect(row).toHaveAttribute("data-state", "blocked");
   await expect(row.getByText("Blocked", { exact: true })).toBeVisible();
-  await expect(row.getByRole("button", { name: /^Make .* available again$/ })).toBeVisible();
+  await expect(row.getByRole("button", { name: /^Make available: / })).toBeVisible();
   await expect(row.getByRole("button", { name: /^Block / })).toHaveCount(0);
   await expect(summary).toContainText(`${blockedBefore + 1} blocked`);
 
@@ -66,7 +66,7 @@ test("an attendee blocks a time slot and sees it as blocked in the day view", as
   await expect(slotRow(page, time).getByText("Blocked", { exact: true })).toBeVisible();
 
   // Make it available again, so the next run starts from the same state.
-  await slotRow(page, time).getByRole("button", { name: /^Make .* available again$/ }).click();
+  await slotRow(page, time).getByRole("button", { name: /^Make available: / }).click();
   await expect(slotRow(page, time)).toHaveAttribute("data-state", "open");
   await expect(slotRow(page, time).getByText("Open", { exact: true })).toBeVisible();
   await expect(summary).toContainText(`${blockedBefore} blocked`);
