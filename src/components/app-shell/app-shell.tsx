@@ -13,12 +13,12 @@ export function AppShell({ user, children }: { user: CurrentUser; children: Reac
     <div className="flex min-h-screen flex-col">
       <a
         href="#main-content"
-        className="sr-only z-50 rounded-md bg-background px-4 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:ring-[3px] focus:ring-ring/50"
+        className="sr-only z-50 rounded-md print:hidden bg-background px-4 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:ring-[3px] focus:ring-ring/50"
       >
         Skip to content
       </a>
 
-      <header className="sticky top-0 z-40 flex h-(--header-height) items-center gap-2 border-b bg-background/95 px-3 backdrop-blur md:px-6">
+      <header className="sticky top-0 z-40 flex print:hidden h-(--header-height) items-center gap-2 border-b bg-background/95 px-3 backdrop-blur md:px-6">
         <MobileNav role={user.role} isOrganizer={user.isOrganizer} />
         <Link
           href="/"
@@ -46,11 +46,11 @@ export function AppShell({ user, children }: { user: CurrentUser; children: Reac
       </header>
 
       <div className="flex flex-1">
-        <aside className="sticky top-(--header-height) hidden h-[calc(100vh-var(--header-height))] w-(--sidebar-width) shrink-0 overflow-y-auto border-r bg-sidebar md:block">
+        <aside className="sticky top-(--header-height) hidden print:hidden! h-[calc(100vh-var(--header-height))] w-(--sidebar-width) shrink-0 overflow-y-auto border-r bg-sidebar md:block">
           <SidebarNav role={user.role} isOrganizer={user.isOrganizer} />
         </aside>
-        <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 p-4 outline-none md:p-8">
-          <div className="mx-auto w-full max-w-6xl">{children}</div>
+        <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 p-4 outline-none md:p-8 print:p-0">
+          <div className="mx-auto w-full max-w-6xl print:max-w-none">{children}</div>
         </main>
       </div>
     </div>

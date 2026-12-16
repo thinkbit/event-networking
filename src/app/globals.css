@@ -158,3 +158,33 @@
     @apply bg-background font-sans text-foreground antialiased;
   }
 }
+
+/*
+ * Printing (NET-05-5 table plan): always light colours on paper, even in dark mode, and no
+ * shadows. The app shell hides its header and sidebar with print:hidden.
+ */
+@media print {
+  :root,
+  .dark {
+    color-scheme: light;
+    --background: oklch(1 0 0);
+    --foreground: oklch(0 0 0);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0 0 0);
+    --muted: oklch(0.97 0 0);
+    --muted-foreground: oklch(0.35 0 0);
+    --border: oklch(0.6 0 0);
+  }
+  body {
+    print-color-adjust: exact;
+  }
+  * {
+    box-shadow: none !important;
+  }
+  /* Scrolling table cards (ScrollRegion): no sideways scroll or card frame on paper. */
+  [role="region"][tabindex="0"] {
+    overflow: visible !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+  }
+}
