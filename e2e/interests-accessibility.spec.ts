@@ -47,6 +47,9 @@ test("axe: the tag picker has no critical or serious issues, also with a message
   await expect(region(page, "I offer").getByText(/not both/)).toBeVisible();
   await region(page, "Interests").getByRole("button", { name: "Fintech, interest", exact: true }).click();
   await expect(page.getByText("You have unsaved changes.")).toBeVisible();
+  // The tag and the Save button fade to their new colours (transition-colors). Let every fade finish
+  // so axe measures the final colours, not a half-way frame (white text on a still-light background).
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
   await expectNoSeriousViolations(page, "tag picker with a message and unsaved changes", info);
 });
 
