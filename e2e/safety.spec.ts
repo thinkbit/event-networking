@@ -150,10 +150,8 @@ test.describe("Journey 5: safety, hide, block and report", () => {
   });
 
   test("5b. Sam is gone from the directory and search for everyone but organizers, also for Bea who has a meeting with him", async ({ page }) => {
-    // Known bug thinkbit/event-networking#92: a hidden attendee is still found by anyone they have a meeting or request
-    // with (the profile page says so on purpose), while JOURNEYS.md says "everyone but organizers". Reported as passed
-    // while it fails; fails once the app and the journey agree.
-    test.fail(true, "Open bug thinkbit/event-networking#92: hidden attendees stay visible to people they have a meeting with");
+    // Fixed in #92: the directory and its search read directory_listing, which leaves hidden people out for everyone
+    // but organizers (and themselves). Bea still sees Sam on her agenda (step 5) and can open him from there.
     await signIn(page, email(1));
     expect(await directoryHas(page, 2)).toBe(false);
   });

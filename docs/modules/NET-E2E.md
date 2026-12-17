@@ -21,7 +21,7 @@ The seed has 4 tables (the journey text says 6), and Sam does not offer Cloud ho
 | 2. `join-and-match` | 1 to 6 | none |
 | 3. `book-meeting` | 1, 2, 3 (screen), 4, 5, 6 and the accept-side guard (3b) | 3 (forced call, "3a"): expected failure, [#91](https://github.com/thinkbit/event-networking/issues/91) |
 | 4. `chat-and-contacts` | 1 to 6 (step 5 moves the slot into the past to let time pass) | none |
-| 5. `safety` | 1 to 5 | 5 (also hidden for Bea who has a meeting, "5b"): expected failure, [#92](https://github.com/thinkbit/event-networking/issues/92) |
+| 5. `safety` | 1 to 5, and 5 for Bea who has a meeting ("5b", fixed in [#92](https://github.com/thinkbit/event-networking/issues/92)) | none |
 | 6. `organizer-results` | 1 to 5 | 6: expected failure, [#93](https://github.com/thinkbit/event-networking/issues/93) |
 
 Observed, not a journey step: the "Visibility saved." message of the visibility form does not stay on screen after saving (the value is saved), so journey 5 reads it from the database.

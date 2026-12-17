@@ -1591,6 +1591,22 @@ export type Database = {
         };
         Relationships: [];
       };
+      /** Like attendee_directory, but only people the caller may find in the directory (no hidden ones, except for organizers and self). */
+      directory_listing: {
+        Row: {
+          id: string;
+          event_id: string;
+          name: string;
+          company: string | null;
+          job_title: string | null;
+          bio: string | null;
+          photo_path: string | null;
+          links: Json;
+          group_id: string | null;
+          joined_at: string | null;
+        };
+        Relationships: [];
+      };
     };
     Functions: {
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
@@ -1602,6 +1618,8 @@ export type Database = {
       is_event_attendee: { Args: { event: string }; Returns: boolean };
       is_my_attendee: { Args: { attendee: string }; Returns: boolean };
       can_see_attendee: { Args: { attendee: string }; Returns: boolean };
+      /** May the caller find this attendee in the directory and search? Like can_see_attendee, but never a hidden attendee (except for organizers and self). */
+      can_list_attendee: { Args: { attendee: string }; Returns: boolean };
       can_request_meeting: { Args: { from_attendee: string; to_attendee: string }; Returns: boolean };
       has_accepted_meeting: { Args: { a: string; b: string }; Returns: boolean };
       can_message: { Args: { sender: string; recipient: string }; Returns: boolean };

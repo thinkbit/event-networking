@@ -199,7 +199,7 @@ All tables live in schema `networking` (migrations: `20261207000000_init_network
 | `outbox` | Simulated email queue (`org_id`, optional `event_id`). **Nothing ever sends real email** |
 | `audit_log` | Append-only actor/action/before/after log |
 
-View **`attendee_directory`**: the way attendees read *other* attendees (id, event_id, name, company, job_title, bio, photo_path, links, group_id, joined_at). It applies `can_see_attendee()` for the caller and never exposes `email`, `user_id` or `badge_code`. The `attendees` table itself is readable only by the attendee (own row), organizers and platform admins.
+View **`attendee_directory`**: the way attendees read *other* attendees (id, event_id, name, company, job_title, bio, photo_path, links, group_id, joined_at). It applies `can_see_attendee()` for the caller and never exposes `email`, `user_id` or `badge_code`. The `attendees` table itself is readable only by the attendee (own row), organizers and platform admins. View **`directory_listing`** has the same columns but applies `can_list_attendee()`: the people directory and its search read it, so a `hidden` attendee is listed only for organizers and themself.
 
 ### Helper functions (SECURITY DEFINER, `search_path = ''`)
 
@@ -213,6 +213,7 @@ View **`attendee_directory`**: the way attendees read *other* attendees (id, eve
 | `is_event_attendee(event)` | Caller has joined the event |
 | `is_my_attendee(attendee)` | That attendee row is the caller's own joined row |
 | `can_see_attendee(attendee)` | Organizer of the event; self; or a joined attendee of the same event per visibility, unless a block exists either way. `everyone`: all; `matches`: attendees who match (group pair allowed either way AND a shared interest or an offer↔seek complement, the DB twin of `matchScore() > 0`) or who share a request/meeting; `hidden`: only those who share a request/meeting |
+| `can_list_attendee(attendee)` | May the caller find this attendee in the directory and its search? As `can_see_attendee`, but a `hidden` attendee only for organizers and themself (not for people who share a request/meeting with them). Used by the `directory_listing` view |
 | `can_request_meeting(from, to)` | `from` is the caller's row (or caller organizes the event), event `open`, both joined, no block, `group_rules` allow from→to, and `to` is visible to `from` |
 | `has_accepted_meeting(a, b)` / `can_message(sender, recipient)` | A non-cancelled meeting exists between them (and, for `can_message`, no block) |
 
@@ -310,12 +311,12 @@ Attendee profiles and a searchable people directory. Every screen works at 375 p
 - **Completeness meter:** a percentage bar plus the names of what is still missing. It scores six equal items (name, job title, company, a bio of at least 20 characters, a photo, a link); the two tag items (interests, offer/seek) are not scored here: they are picked in the "Interests & intents" section further down the page. Logic: `profileCompleteness()` in `src/lib/domain/profile.ts`.
 
 **Directory (`/directory`) and profiles (`/directory/<id>`)**
-- Lists the people of the current event from the `attendee_directory` view (name, title, company, group, tags, photo; never an email or badge code). At 375 px it shows one card per row, a search box and a **Filters** button that opens a sheet; at 1440 px the search and filters sit in a column beside a grid of cards.
+- Lists the people of the current event from the `directory_listing` view (like `attendee_directory`, but hidden people are left out for everyone but organizers) (name, title, company, group, tags, photo; never an email or badge code). At 375 px it shows one card per row, a search box and a **Filters** button that opens a sheet; at 1440 px the search and filters sit in a column beside a grid of cards.
 - Search (name, company, title; every word must match, accents and case ignored) and the company, group, tag and "tag as" filters combine with AND, live in the URL (`?q=&company=&group=&tag=&kind=&page=`) and can be shared. "Clear filters" restores the list. When nothing matches, the page says "No one matches these filters" with a Clear filters button; an empty event says to check back and complete your own profile. Logic: `src/lib/domain/directory.ts`; reads: `src/lib/attendee/directory.ts`.
 - A profile page shows bio, links, group and tags, and a **Request meeting** button when `can_request_meeting()` allows it (group rules, blocks, event open). An id from another event, a hidden attendee or an unknown id is a plain 404.
 
 **Visibility**
-- On `/profile` ("Who can see my profile"): `everyone`, `matches` (only people the rules say you match with) or `hidden`. It is applied by the database (`can_see_attendee`), so the directory, tags, photos and profile pages all follow it. Organizers always see everyone, and people who already share a meeting request or meeting with you still see you. People who were removed from the event leave the directory.
+- On `/profile` ("Who can see my profile"): `everyone`, `matches` (only people the rules say you match with) or `hidden`. It is applied by the database (`can_see_attendee`), so the directory, tags, photos and profile pages all follow it. Organizers always see everyone. People who already share a meeting request or meeting with you still see you on that request, meeting or chat (and can open your profile from it), but when you are `hidden` they no longer find you in the directory or search. People who were removed from the event leave the directory.
 - Event A never sees event B: every query goes through `attendee_directory` or an RLS policy; the `attendees` table is read only for your own row (`src/lib/attendee/data-access.test.ts` enforces this).
 
 **Blocking and reporting (NET-02-5)**
