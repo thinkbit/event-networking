@@ -19,13 +19,26 @@ import { createClient } from "@/lib/supabase/server";
 
 /**
  * Organizer actions for attendee groups, group rules and group assignments (NET-03-2). Every
- * action checks the session, validates its input with zod, and leaves the access decision to RLS
- * (networking.can_manage_event). Rules are read live by the database, so a change applies to the
- * next meeting request at once; pending requests are never touched here.
+ * action checks the session and validates its input with zod. Groups and rules are event setup:
+ * only owners and admins of the event's organization may change them (bug #90; RLS
+ * networking.can_configure_event, checked here too so staff get a clear answer and nothing is
+ * written). Any org role may put attendees in a group (RLS can_manage_event). Rules are read live
+ * by the database, so a change applies to the next meeting request at once; pending requests are
+ * never touched here.
  */
 
 const PATH = "/organize/interests/groups";
 const NOT_ALLOWED: ActionResult = { ok: false, message: errorMessage({ code: "NW003" }) };
+const SETUP_NOT_ALLOWED: ActionResult = { ok: false, message: "Only owners and admins can change groups and rules." };
+
+type Client = Awaited<ReturnType<typeof createClient>>;
+
+/** Null when the caller is owner/admin of the event's organization, else the answer to return. */
+async function denySetup(supabase: Client, eventId: string): Promise<ActionResult | null> {
+  const { data, error } = await supabase.rpc("can_configure_event", { event: eventId });
+  if (error) return { ok: false, message: errorMessage(error) };
+  return data === true ? null : SETUP_NOT_ALLOWED;
+}
 
 function nameTaken(name: string): ActionResult {
   return { ok: false, message: `A group named "${name}" already exists in this event. Pick another name.` };
@@ -46,6 +59,8 @@ export async function createGroup(input: { eventId: string; name: string }): Pro
   const { eventId, name } = parsed.data;
 
   const supabase = await createClient();
+  const denied = await denySetup(supabase, eventId);
+  if (denied) return denied;
   const { data: existing } = await supabase.from("attendee_groups").select("id, name, sort_order").eq("event_id", eventId);
   if (existing && isNameTaken(name, existing)) return nameTaken(name);
 
@@ -77,6 +92,8 @@ export async function moveGroup(input: { id: string; direction: "up" | "down" })
   const supabase = await createClient();
   const { data: group } = await supabase.from("attendee_groups").select("event_id").eq("id", parsed.data.id).maybeSingle();
   if (!group) return NOT_ALLOWED;
+  const denied = await denySetup(supabase, group.event_id);
+  if (denied) return denied;
   const { data: siblings } = await supabase
     .from("attendee_groups")
     .select("id, name, sort_order")
@@ -119,9 +136,9 @@ export async function setGroupRule(input: {
   const { eventId, fromGroupId, toGroupId, allowed } = parsed.data;
 
   const supabase = await createClient();
-  const { data: canManage, error: roleError } = await supabase.rpc("can_manage_event", { event: eventId });
-  if (roleError) return { ok: false, message: errorMessage(roleError) };
-  if (canManage !== true) return NOT_ALLOWED;
+  // Owners and admins only (bug #90): staff could untick a rule and it was saved.
+  const denied = await denySetup(supabase, eventId);
+  if (denied) return denied;
 
   if (allowed) {
     // The composite foreign keys reject a group of another event; a repeated tick is a no-op.

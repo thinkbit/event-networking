@@ -47,3 +47,13 @@ export async function loadGroupSetup(eventId: string): Promise<GroupSetup> {
     ),
   };
 }
+
+/**
+ * True when the caller is owner or admin of the event's organization, so may change its groups and
+ * group rules (bug #90). Staff read them only. Display hint: RLS (can_configure_event) decides.
+ */
+export async function canEditGroupSetup(eventId: string): Promise<boolean> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("can_configure_event", { event: eventId });
+  return !error && data === true;
+}

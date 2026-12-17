@@ -31,14 +31,15 @@ import {
   ruleStatus,
 } from "@/lib/domain/groups";
 import { getManagedEventContext } from "@/lib/interests/context";
-import { loadGroupSetup, type GroupSetup } from "@/lib/organizer/groups";
+import { canEditGroupSetup, loadGroupSetup, type GroupSetup } from "@/lib/organizer/groups";
 
 export const metadata: Metadata = { title: "Groups & rules" };
 
 /**
  * NET-03-2: an event's attendee groups, the rules of which group may request meetings with which,
- * and the list to put each attendee in one group. Any org role of the event may edit (RLS:
- * can_manage_event), the same as tags.
+ * and the list to put each attendee in one group. Owners and admins change groups and rules (RLS:
+ * can_configure_event, bug #90); staff see them read-only. Any org role may assign attendees
+ * (RLS: can_manage_event).
  */
 export default async function GroupsPage({ searchParams }: PageProps<"/organize/interests/groups">) {
   const user = await requireOrganizer();
@@ -65,8 +66,9 @@ export default async function GroupsPage({ searchParams }: PageProps<"/organize/
 
   const current = events.find((e) => e.id === eventId);
   let setup: GroupSetup | null = null;
+  let canEdit = false;
   try {
-    setup = await loadGroupSetup(eventId);
+    [setup, canEdit] = await Promise.all([loadGroupSetup(eventId), canEditGroupSetup(eventId)]);
   } catch {
     setup = null;
   }
@@ -86,7 +88,7 @@ export default async function GroupsPage({ searchParams }: PageProps<"/organize/
       <InterestsTabs current="groups" eventId={eventId} />
 
       {setup ? (
-        <GroupsBody eventId={eventId} setup={setup} params={params} />
+        <GroupsBody eventId={eventId} setup={setup} params={params} canEdit={canEdit} />
       ) : (
         <ErrorBlock
           title="Could not load the groups"
@@ -101,10 +103,12 @@ function GroupsBody({
   eventId,
   setup,
   params,
+  canEdit,
 }: {
   eventId: string;
   setup: GroupSetup;
   params: Record<string, string | string[] | undefined>;
+  canEdit: boolean;
 }) {
   const { groups, rules, attendees } = setup;
   const counts = countByGroup(attendees);
@@ -113,13 +117,25 @@ function GroupsBody({
 
   return (
     <>
+      {!canEdit && (
+        <Notice title="View only">
+          Only owners and admins of the organization change groups and rules. You can still put attendees in a group
+          below.
+        </Notice>
+      )}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <Section
           title="Groups"
           description="Each attendee is in one group. Renaming a group keeps its members and rules."
           id="groups-heading"
         >
-          <GroupManager eventId={eventId} groups={groups} rules={rules} memberCounts={Object.fromEntries(counts)} />
+          <GroupManager
+            eventId={eventId}
+            groups={groups}
+            rules={rules}
+            memberCounts={Object.fromEntries(counts)}
+            canEdit={canEdit}
+          />
         </Section>
 
         <Section
@@ -144,7 +160,7 @@ function GroupsBody({
                   </Link>
                 </Notice>
               ) : null}
-              <GroupRulesGrid eventId={eventId} groups={groups} rules={rules} />
+              <GroupRulesGrid eventId={eventId} groups={groups} rules={rules} canEdit={canEdit} />
               <p className="text-sm text-muted-foreground">
                 Changes apply to new requests at once. Pending requests stay; they can be accepted only while the rule
                 still allows them.

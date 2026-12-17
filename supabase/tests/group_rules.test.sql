@@ -40,21 +40,21 @@ select tests.ok((select count(*) from networking.attendee_groups where event_id 
 rollback;
 
 -- ==========================================================================================
--- 2. Organizers create, rename and delete groups; others cannot
+-- 2. Owners/admins create, rename and delete groups; others cannot
 -- ==========================================================================================
 begin;
-select tests.login('b0000000-0000-4000-8000-000000000002'); -- org 1 staff
+select tests.login('b0000000-0000-4000-8000-000000000001'); -- org 1 owner (staff cannot: bug #90, group_setup_owner_admin.test.sql)
 insert into networking.attendee_groups (id, event_id, name, sort_order)
 values ('f0000000-0000-4000-8000-0000000000a1', 'e0000000-0000-4000-8000-000000000001', '  Media   partner ', 5);
 select tests.ok((select name from networking.attendee_groups where id = 'f0000000-0000-4000-8000-0000000000a1') = 'Media partner',
-  'staff creates a group; the name is trimmed and inner spaces collapsed');
+  'the owner creates a group; the name is trimmed and inner spaces collapsed');
 select tests.throws($$insert into networking.attendee_groups (event_id, name) values ('e0000000-0000-4000-8000-000000000001', ' BUYER ')$$,
   '23505', 'group names are unique within the event (case and spaces ignored)');
 select tests.throws($$insert into networking.attendee_groups (event_id, name) values ('e0000000-0000-4000-8000-000000000001', '   ')$$,
   '23514', 'a group needs a name');
 update networking.attendee_groups set name = 'Press' where id = 'f0000000-0000-4000-8000-0000000000a1';
 select tests.ok((select name from networking.attendee_groups where id = 'f0000000-0000-4000-8000-0000000000a1') = 'Press',
-  'staff renames a group');
+  'the owner renames a group');
 select tests.throws($$update networking.attendee_groups set name = 'seller' where id = 'f0000000-0000-4000-8000-0000000000a1'$$,
   '23505', 'a group cannot be renamed to a name used in the event');
 rollback;
@@ -189,7 +189,7 @@ select tests.ok(networking.can_request_meeting('c0000000-0000-4000-8000-00000000
 rollback;
 
 begin;
-select tests.login('b0000000-0000-4000-8000-000000000002'); -- org 1 staff allows buyer -> buyer
+select tests.login('b0000000-0000-4000-8000-000000000001'); -- org 1 owner allows buyer -> buyer
 insert into networking.group_rules (event_id, from_group_id, to_group_id)
 values ('e0000000-0000-4000-8000-000000000001', 'f0000000-0000-4000-8000-000000000001', 'f0000000-0000-4000-8000-000000000001');
 select tests.throws($$insert into networking.group_rules (event_id, from_group_id, to_group_id) values ('e0000000-0000-4000-8000-000000000001', 'f0000000-0000-4000-8000-000000000001', 'f0000000-0000-4000-8000-000000000001')$$,

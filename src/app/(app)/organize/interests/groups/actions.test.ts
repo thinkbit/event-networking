@@ -25,9 +25,12 @@ const SELLER = "f0000000-0000-4000-8000-000000000002";
 const PERSON = "c0000000-0000-4000-8000-000000000001";
 const NOT_ALLOWED = "You are not allowed to do this.";
 const RULE = { eventId: EVENT, fromGroupId: BUYER, toGroupId: SELLER, allowed: true };
+const SETUP_NOT_ALLOWED = "Only owners and admins can change groups and rules.";
 
 beforeEach(() => {
   db = fakeSupabase();
+  // can_configure_event: the caller is owner/admin unless a test says otherwise.
+  db.rpc.mockResolvedValue({ data: true, error: null });
   signedIn = true;
   revalidatePath.mockClear();
 });
@@ -62,6 +65,17 @@ describe("session and input", () => {
 });
 
 describe("groups", () => {
+  it("refuses staff adding or reordering groups before any write (bug #90)", async () => {
+    db.rpc.mockResolvedValue({ data: false, error: null });
+    db.tables.attendee_groups = (chain) =>
+      chain.includes("maybeSingle") ? { data: { event_id: EVENT }, error: null } : { data: [], error: null };
+    expect(await createGroup({ eventId: EVENT, name: "Press" })).toEqual({ ok: false, message: SETUP_NOT_ALLOWED });
+    expect(await moveGroup({ id: SELLER, direction: "up" })).toEqual({ ok: false, message: SETUP_NOT_ALLOWED });
+    expect(db.rpc).toHaveBeenCalledWith("can_configure_event", { event: EVENT });
+    expect(db.writes()).toHaveLength(0);
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
   it("adds a group at the end with a normalized name", async () => {
     db.tables.attendee_groups = (chain) =>
       chain.includes("insert") ? { data: null, error: null } : { data: [{ id: BUYER, name: "Buyer", sort_order: 4 }], error: null };
@@ -129,10 +143,27 @@ describe("groups", () => {
 });
 
 describe("setGroupRule", () => {
-  it("checks the caller manages the event and writes nothing otherwise", async () => {
+  // Bug #90: staff (can_manage_event, but not owner/admin) could untick a rule and it was saved.
+  it("checks the caller is owner/admin of the event and writes nothing otherwise", async () => {
     db.rpc.mockResolvedValueOnce({ data: false, error: null });
-    expect(await setGroupRule(RULE)).toEqual({ ok: false, message: NOT_ALLOWED });
-    expect(db.rpc).toHaveBeenCalledWith("can_manage_event", { event: EVENT });
+    expect(await setGroupRule(RULE)).toEqual({ ok: false, message: SETUP_NOT_ALLOWED });
+    expect(db.rpc).toHaveBeenCalledWith("can_configure_event", { event: EVENT });
+    expect(db.rpc).not.toHaveBeenCalledWith("can_manage_event", expect.anything());
+    expect(db.writes()).toHaveLength(0);
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("refuses staff unticking a rule (the bug's journey step) without deleting anything", async () => {
+    db.rpc.mockResolvedValueOnce({ data: false, error: null });
+    expect(await setGroupRule({ ...RULE, allowed: false })).toEqual({ ok: false, message: SETUP_NOT_ALLOWED });
+    expect(db.writes()).toHaveLength(0);
+  });
+
+  it("shows no database text when the role check fails", async () => {
+    db.rpc.mockResolvedValueOnce({ data: null, error: { code: "XX000", message: "function can_configure_event failed" } });
+    const result = await setGroupRule(RULE);
+    expect(result.ok).toBe(false);
+    expect(JSON.stringify(result)).not.toContain("can_configure_event");
     expect(db.writes()).toHaveLength(0);
   });
 

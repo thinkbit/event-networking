@@ -1597,6 +1597,8 @@ export type Database = {
       has_org_role: { Args: { org: string; roles: string[] }; Returns: boolean };
       is_org_member: { Args: { org: string }; Returns: boolean };
       can_manage_event: { Args: { event: string }; Returns: boolean };
+      /** Bug #90: caller is owner/admin of the event's org (event setup: groups, group rules). Staff: false. */
+      can_configure_event: { Args: { event: string }; Returns: boolean };
       /** The caller's joined attendee id in the event, or null. */
       my_attendee_id: { Args: { event: string }; Returns: string | null };
       is_event_attendee: { Args: { event: string }; Returns: boolean };

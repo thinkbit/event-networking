@@ -19,10 +19,12 @@ type GroupManagerProps = {
   rules: GroupRule[];
   /** Members per group id (invited and joined). */
   memberCounts: Record<string, number>;
+  /** Owners and admins change groups; staff see the list only (bug #90). The database enforces it. */
+  canEdit: boolean;
 };
 
-/** Create, rename, reorder and delete an event's attendee groups (NET-03-2). */
-export function GroupManager({ eventId, groups, rules, memberCounts }: GroupManagerProps) {
+/** Create, rename, reorder and delete an event's attendee groups (NET-03-2). Read-only for staff. */
+export function GroupManager({ eventId, groups, rules, memberCounts, canEdit }: GroupManagerProps) {
   const { pending, run } = useAction();
 
   function addSuggested() {
@@ -42,11 +44,17 @@ export function GroupManager({ eventId, groups, rules, memberCounts }: GroupMana
           icon={UsersRound}
           headingLevel="h3"
           title="No groups yet"
-          description="Groups say what role someone has at the event, for example buyer, seller, sponsor or speaker. Each attendee is in one group, and the rules below say which groups may request meetings with which."
+          description={
+            canEdit
+              ? "Groups say what role someone has at the event, for example buyer, seller, sponsor or speaker. Each attendee is in one group, and the rules below say which groups may request meetings with which."
+              : "Groups say what role someone has at the event, for example buyer or seller. An owner or admin of the organization adds them."
+          }
           action={
-            <Button type="button" variant="outline" disabled={pending} onClick={addSuggested}>
-              {pending ? ACTIONS.adding : `Add ${SUGGESTED_GROUPS.join(", ")}`}
-            </Button>
+            canEdit ? (
+              <Button type="button" variant="outline" disabled={pending} onClick={addSuggested}>
+                {pending ? ACTIONS.adding : `Add ${SUGGESTED_GROUPS.join(", ")}`}
+              </Button>
+            ) : undefined
           }
         />
       ) : (
@@ -60,17 +68,20 @@ export function GroupManager({ eventId, groups, rules, memberCounts }: GroupMana
               hasRules={rules.length > 0}
               isFirst={index === 0}
               isLast={index === groups.length - 1}
+              canEdit={canEdit}
             />
           ))}
         </ul>
       )}
-      <AddNameForm
-        id="new-group"
-        label="New group"
-        placeholder="e.g. Buyer, Exhibitor, Media"
-        submitLabel="Add group"
-        onSubmit={(name) => createGroup({ eventId, name })}
-      />
+      {canEdit && (
+        <AddNameForm
+          id="new-group"
+          label="New group"
+          placeholder="e.g. Buyer, Exhibitor, Media"
+          submitLabel="Add group"
+          onSubmit={(name) => createGroup({ eventId, name })}
+        />
+      )}
     </div>
   );
 }
@@ -86,6 +97,7 @@ function GroupRow({
   hasRules,
   isFirst,
   isLast,
+  canEdit,
 }: {
   group: GroupSummary;
   members: number;
@@ -93,6 +105,7 @@ function GroupRow({
   hasRules: boolean;
   isFirst: boolean;
   isLast: boolean;
+  canEdit: boolean;
 }) {
   const { pending, run } = useAction();
   const people = `${members} ${members === 1 ? "person" : "people"}`;
@@ -100,72 +113,81 @@ function GroupRow({
   return (
     <li className="flex flex-wrap items-start gap-2 px-3 py-2">
       <div className="min-w-0 flex-1 space-y-1">
-        <EditableName
-          name={group.name}
-          label={`Group name for ${group.name}`}
-          onSave={(name) => renameGroup({ id: group.id, name })}
-          suffix={<Badge variant="outline">{people}</Badge>}
-        />
+        {canEdit ? (
+          <EditableName
+            name={group.name}
+            label={`Group name for ${group.name}`}
+            onSave={(name) => renameGroup({ id: group.id, name })}
+            suffix={<Badge variant="outline">{people}</Badge>}
+          />
+        ) : (
+          <p className="flex min-h-9 flex-wrap items-center gap-2">
+            <span className="font-medium break-words">{group.name}</span>
+            <Badge variant="outline">{people}</Badge>
+          </p>
+        )}
         <p className="text-xs text-muted-foreground">
           {hasRules
             ? `Can request: ${names(reach.canRequest)}. Can be requested by: ${names(reach.canBeRequestedBy)}.`
             : "No rules yet, so this group can meet everyone."}
         </p>
       </div>
-      <div className="flex items-center gap-1">
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={`Move ${group.name} up`}
-          disabled={isFirst || pending}
-          onClick={() => run(() => moveGroup({ id: group.id, direction: "up" }))}
-        >
-          <ArrowUp aria-hidden="true" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={`Move ${group.name} down`}
-          disabled={isLast || pending}
-          onClick={() => run(() => moveGroup({ id: group.id, direction: "down" }))}
-        >
-          <ArrowDown aria-hidden="true" />
-        </Button>
-        {members > 0 ? (
-          // A group with people cannot be deleted (the database refuses it too, NW019): say why
-          // instead of offering a confirmation that could only fail.
+      {canEdit && (
+        <div className="flex items-center gap-1">
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label={`Delete ${group.name}`}
-            onClick={() =>
-              toast.error(
-                `${group.name} still has ${people}. Move them to another group (or No group) under "Assign attendees", then delete it.`,
-              )
-            }
+            aria-label={`Move ${group.name} up`}
+            disabled={isFirst || pending}
+            onClick={() => run(() => moveGroup({ id: group.id, direction: "up" }))}
           >
-            <Trash2 aria-hidden="true" />
+            <ArrowUp aria-hidden="true" />
           </Button>
-        ) : (
-          <ConfirmDialog
-            trigger={
-              <Button variant="ghost" size="icon-sm" aria-label={`Delete ${group.name}`} disabled={pending}>
-                <Trash2 aria-hidden="true" />
-              </Button>
-            }
-            title={`Delete ${group.name}?`}
-            description={
-              <>
-                Every rule for {group.name} is removed. Existing requests and meetings stay. This cannot be undone.
-              </>
-            }
-            confirmLabel={ACTIONS.delete}
-            pendingLabel={ACTIONS.deleting}
-            pending={pending}
-            onConfirm={() => run(() => deleteGroup({ id: group.id }))}
-          />
-        )}
-      </div>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Move ${group.name} down`}
+            disabled={isLast || pending}
+            onClick={() => run(() => moveGroup({ id: group.id, direction: "down" }))}
+          >
+            <ArrowDown aria-hidden="true" />
+          </Button>
+          {members > 0 ? (
+            // A group with people cannot be deleted (the database refuses it too, NW019): say why
+            // instead of offering a confirmation that could only fail.
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`Delete ${group.name}`}
+              onClick={() =>
+                toast.error(
+                  `${group.name} still has ${people}. Move them to another group (or No group) under "Assign attendees", then delete it.`,
+                )
+              }
+            >
+              <Trash2 aria-hidden="true" />
+            </Button>
+          ) : (
+            <ConfirmDialog
+              trigger={
+                <Button variant="ghost" size="icon-sm" aria-label={`Delete ${group.name}`} disabled={pending}>
+                  <Trash2 aria-hidden="true" />
+                </Button>
+              }
+              title={`Delete ${group.name}?`}
+              description={
+                <>
+                  Every rule for {group.name} is removed. Existing requests and meetings stay. This cannot be undone.
+                </>
+              }
+              confirmLabel={ACTIONS.delete}
+              pendingLabel={ACTIONS.deleting}
+              pending={pending}
+              onConfirm={() => run(() => deleteGroup({ id: group.id }))}
+            />
+          )}
+        </div>
+      )}
     </li>
   );
 }

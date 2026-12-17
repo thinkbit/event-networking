@@ -18,8 +18,15 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ACTIONS } from "@/config/copy";
 import { buildRuleGrid, isLastRule, ruleKey, type GroupSummary } from "@/lib/domain/groups";
 import type { GroupRule } from "@/lib/domain/matching";
+import { cn } from "@/lib/utils";
 
-type GroupRulesGridProps = { eventId: string; groups: GroupSummary[]; rules: GroupRule[] };
+type GroupRulesGridProps = {
+  eventId: string;
+  groups: GroupSummary[];
+  rules: GroupRule[];
+  /** Owners and admins change rules; staff see the grid with disabled boxes (bug #90). The database enforces it. */
+  canEdit: boolean;
+};
 
 type Change = { from: GroupSummary; to: GroupSummary; allowed: boolean };
 
@@ -27,8 +34,9 @@ type Change = { from: GroupSummary; to: GroupSummary; allowed: boolean };
  * The grid of who may request meetings with whom (NET-03-2). Rows are the group that SENDS the
  * request, columns the group that RECEIVES it; each box is one directional rule. A box saves as soon
  * as it is ticked or unticked, and shows its new state at once (it goes back if the save fails).
+ * Without `canEdit` the boxes are disabled: the same grid, read-only.
  */
-export function GroupRulesGrid({ eventId, groups, rules }: GroupRulesGridProps) {
+export function GroupRulesGrid({ eventId, groups, rules, canEdit }: GroupRulesGridProps) {
   const [pending, startTransition] = useTransition();
   // Boxes changed in this visit, until the server's fresh rules arrive.
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
@@ -74,6 +82,7 @@ export function GroupRulesGrid({ eventId, groups, rules }: GroupRulesGridProps) 
   }
 
   function toggle(change: Change) {
+    if (!canEdit) return;
     if (!change.allowed && isLastRule(effective, change.from.id, change.to.id)) {
       setConfirmLast(change);
       return;
@@ -95,12 +104,16 @@ export function GroupRulesGrid({ eventId, groups, rules }: GroupRulesGridProps) 
                   return (
                     <label
                       key={cell.to.id}
-                      className="flex min-h-11 cursor-pointer items-center gap-3 py-1 has-[:focus-visible]:rounded-md has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring"
+                      className={cn(
+                        "flex min-h-11 items-center gap-3 py-1 has-[:focus-visible]:rounded-md has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring",
+                        canEdit ? "cursor-pointer" : "cursor-not-allowed",
+                      )}
                     >
                       <input
                         type="checkbox"
-                        className="size-5 shrink-0 cursor-pointer accent-primary"
+                        className={cn("size-5 shrink-0 accent-primary", canEdit ? "cursor-pointer" : "cursor-not-allowed")}
                         aria-label={label}
+                        disabled={!canEdit}
                         checked={cell.allowed}
                         onChange={(e) => toggle({ from: row.from, to: cell.to, allowed: e.target.checked })}
                       />
@@ -144,12 +157,18 @@ export function GroupRulesGrid({ eventId, groups, rules }: GroupRulesGridProps) 
                   const label = `${row.from.name} may request meetings with ${cell.to.name}`;
                   return (
                     <TableCell key={cell.to.id} className="py-1 text-center">
-                      <label className="mx-auto flex size-10 cursor-pointer items-center justify-center rounded-md has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring">
+                      <label
+                        className={cn(
+                          "mx-auto flex size-10 items-center justify-center rounded-md has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
+                          canEdit ? "cursor-pointer" : "cursor-not-allowed",
+                        )}
+                      >
                         <input
                           type="checkbox"
-                          className="size-5 cursor-pointer accent-primary"
+                          className={cn("size-5 accent-primary", canEdit ? "cursor-pointer" : "cursor-not-allowed")}
                           aria-label={label}
                           title={label}
+                          disabled={!canEdit}
                           checked={cell.allowed}
                           onChange={(e) => toggle({ from: row.from, to: cell.to, allowed: e.target.checked })}
                         />
