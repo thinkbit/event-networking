@@ -124,3 +124,36 @@ select tests.throws($$select networking.add_org_role('a0000000-0000-4000-8000-00
 rollback;
 
 select 'done' as events_organizers_tests;
+
+-- #89: owners and admins create events with `insert ... returning` (what supabase-js
+-- `.insert().select("id")` sends); the SELECT policy must accept the new row.
+begin;
+select tests.login('b0000000-0000-4000-8000-000000000001');
+with i as (
+  insert into networking.events (org_id, name, slug, starts_on, ends_on)
+  values ('a0000000-0000-4000-8000-000000000001', 'Sample Returning Expo', 'sample-returning-expo', '2027-04-01', '2027-04-01')
+  returning id
+)
+select tests.ok((select count(*) from i) = 1, 'owner creates an event with insert ... returning id');
+select tests.throws($$insert into networking.events (org_id, name, slug, starts_on, ends_on) values ('a0000000-0000-4000-8000-000000000002', 'Sample Other Org', 'sample-other-org', '2027-04-01', '2027-04-01') returning id$$,
+  '42501', 'an owner still cannot create (or read back) an event in another org');
+rollback;
+
+begin;
+insert into networking.org_roles (org_id, profile_id, role)
+values ('a0000000-0000-4000-8000-000000000001', 'b0000000-0000-4000-8000-000000000011', 'admin');
+select tests.login('b0000000-0000-4000-8000-000000000011');
+with i as (
+  insert into networking.events (org_id, name, slug, starts_on, ends_on)
+  values ('a0000000-0000-4000-8000-000000000001', 'Sample Admin Expo', 'sample-admin-expo', '2027-04-02', '2027-04-02')
+  returning id
+)
+select tests.ok((select count(*) from i) = 1, 'admin creates an event with insert ... returning id');
+rollback;
+
+-- Read access is unchanged: staff see their org's events, other orgs and non-members see nothing.
+begin;
+select tests.login('b0000000-0000-4000-8000-000000000002');
+select tests.ok((select count(*) from networking.events where org_id = 'a0000000-0000-4000-8000-000000000002') = 0,
+  'org 1 staff cannot read org 2 events');
+rollback;
