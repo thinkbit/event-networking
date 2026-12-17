@@ -21,35 +21,25 @@ test.describe("Journey 1: organizer sets up the event, people and schedule", () 
   let eventId = "";
 
   test("1. Olivia signs in and creates the event as a draft", async ({ page }) => {
-    // Known bug thinkbit/event-networking#89: creating an event from the form fails for every organizer. Playwright
-    // reports this step as passed while it fails, and as failed once the bug is fixed (remove test.fail then).
-    test.fail(true, "Open bug thinkbit/event-networking#89: creating an event from the form fails");
-    try {
-      await signIn(page, OLIVIA);
-      await page.goto("/organize/events/new");
-      await page.getByLabel("Event name").fill(eventName);
-      await page.getByLabel("Start date").fill("2030-12-10");
-      await page.getByLabel("End date").fill("2030-12-11");
-      await page.getByLabel("Venue").fill("Sample Convention Hall");
-      await expect(page.getByLabel("Time zone")).toHaveValue("Asia/Manila");
-      await page.getByRole("button", { name: "Create event" }).click();
+    await signIn(page, OLIVIA);
+    await page.goto("/organize/events/new");
+    await page.getByLabel("Event name").fill(eventName);
+    await page.getByLabel("Start date").fill("2030-12-10");
+    await page.getByLabel("End date").fill("2030-12-11");
+    await page.getByLabel("Venue").fill("Sample Convention Hall");
+    await expect(page.getByLabel("Time zone")).toHaveValue("Asia/Manila");
+    await page.getByRole("button", { name: "Create event" }).click();
 
-      await expect(page).toHaveURL(/\/organize\/events\/[0-9a-f-]{36}/);
-      eventId = page.url().match(/events\/([0-9a-f-]{36})/)![1];
-      await expect(page.getByRole("heading", { name: eventName })).toBeVisible();
+    await expect(page).toHaveURL(/\/organize\/events\/[0-9a-f-]{36}/);
+    eventId = page.url().match(/events\/([0-9a-f-]{36})/)![1];
+    await expect(page.getByRole("heading", { name: eventName })).toBeVisible();
 
-      // Expected: a draft in /organize/events.
-      await page.goto("/organize/events");
-      const row = page.getByRole("link", { name: new RegExp(eventName) });
-      await expect(row).toBeVisible();
-      await expect(row).toContainText("Draft");
-    } finally {
-      // The next steps need the event: while the bug is open, create the same draft event directly.
-      if (!eventId) {
-        eventId = queryRows(`insert into networking.events (org_id, slug, name, starts_on, ends_on, time_zone, venue)
-          values ('a0000000-0000-4000-8000-000000000001', 'sample-tech-expo-2026-${run}', '${eventName}', '2030-12-10', '2030-12-11', 'Asia/Manila', 'Sample Convention Hall') returning id`)[0][0];
-      }
-    }
+    // Expected: a draft in /organize/events.
+    await page.goto("/organize/events");
+    const row = page.getByRole("link", { name: new RegExp(eventName) });
+    await expect(row).toBeVisible();
+    // The status badge sits next to the link in the event's card, not inside the link.
+    await expect(page.getByRole("listitem").filter({ has: row })).toContainText("Draft");
   });
 
   test("2. tag categories Industry and Topic with 5 tags each, and 4 groups", async ({ page }) => {
