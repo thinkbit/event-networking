@@ -17,7 +17,7 @@ The seed has 4 tables (the journey text says 6), and Sam does not offer Cloud ho
 
 | Journey (file) | Steps passing | Steps marked | 
 |---|---|---|
-| 1. `organizer-setup` | 2, 3, 4, 6, 7, 8 | 1: expected failure, [#89](https://github.com/thinkbit/event-networking/issues/89). 5: skipped, NET-05-5 (break inside a window, not merged). 8 (rules part, "8b"): expected failure, [#90](https://github.com/thinkbit/event-networking/issues/90) |
+| 1. `organizer-setup` | 1, 2, 3, 4, 6, 7, 8 | 5: skipped, NET-05-5 (break inside a window, not merged). 8 (rules part, "8b"): expected failure, [#90](https://github.com/thinkbit/event-networking/issues/90) |
 | 2. `join-and-match` | 1 to 6 | none |
 | 3. `book-meeting` | 1, 2, 3 (screen), 4, 5, 6 and the accept-side guard (3b) | 3 (forced call, "3a"): expected failure, [#91](https://github.com/thinkbit/event-networking/issues/91) |
 | 4. `chat-and-contacts` | 1 to 6 (step 5 moves the slot into the past to let time pass) | none |
