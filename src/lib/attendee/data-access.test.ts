@@ -51,7 +51,7 @@ describe("attendee data access", () => {
 
   it("never selects email, badge code or user id from the attendees table or the directory", () => {
     for (const { rel, text } of files) {
-      const reads = text.match(/\.from\(\s*["'`](?:attendees|attendee_directory)["'`]\s*\)[\s\S]{0,300}?\.(?:select|update|eq|in|order)\(/g) ?? [];
+      const reads = text.match(/\.from\(\s*["'`](?:attendees|attendee_directory|directory_listing)["'`]\s*\)[\s\S]{0,300}?\.(?:select|update|eq|in|order)\(/g) ?? [];
       for (const read of reads) {
         const selected = read.match(/\.select\(\s*["'`]([^"'`]*)["'`]/)?.[1] ?? "";
         if (ORGANIZER_ONLY.has(rel)) {
@@ -76,6 +76,20 @@ describe("attendee data access", () => {
     expect(directory).toBeDefined();
     expect(directory?.text).toContain('"attendee_directory"');
     expect(directory?.text).not.toMatch(/\.from\(\s*["'`]attendees["'`]\s*\)/);
+  });
+
+  // Bug #92: a hidden attendee must be gone from the directory and its search for everyone but
+  // organizers, also for people who share a meeting with them. attendee_directory still returns
+  // those meeting partners (agenda, chat, profile from a meeting need them), so the list must read
+  // directory_listing (networking.can_list_attendee), which leaves them out.
+  it("lists and searches the directory from directory_listing, so hidden people stay out", () => {
+    const directory = files.find((f) => f.rel === "lib/attendee/directory.ts");
+    const loadDirectory = directory?.text.match(/export async function loadDirectory[\s\S]*?\n}\n/)?.[0] ?? "";
+    expect(loadDirectory).toContain('.from("directory_listing")');
+    expect(loadDirectory).not.toContain('"attendee_directory"');
+    for (const { rel, text } of files) {
+      if (/\.from\(\s*["'`]directory_listing["'`]\s*\)/.test(text)) expect(rel).toBe("lib/attendee/directory.ts");
+    }
   });
 
   it("keeps every organizer-only reader behind requireOrganizer", () => {
