@@ -93,6 +93,71 @@ select tests.ok((select count(*) from networking.attendee_directory where id = '
   'a hidden attendee stays visible to people they already have a meeting with (agenda, chat)');
 rollback;
 
+-- Bug #92: hidden means gone from the directory and search for everyone but organizers (and self),
+-- also for people who share a meeting or request with them. The meeting itself keeps working.
+begin;
+select tests.ok((select count(*) from information_schema.columns
+  where table_schema = 'networking' and table_name = 'directory_listing'
+    and column_name in ('email', 'user_id', 'badge_code', 'status', 'visibility')) = 0,
+  'directory_listing has no email, user id, badge code, status or visibility column');
+select tests.login('b0000000-0000-4000-8000-000000000011'); -- 01 hides themself; 02 has a meeting with 01
+update networking.attendees set visibility = 'hidden' where id = 'c0000000-0000-4000-8000-000000000001';
+select tests.ok((select count(*) from networking.directory_listing where id = 'c0000000-0000-4000-8000-000000000001') = 1,
+  'a hidden attendee still finds themself in the directory listing');
+select tests.login('b0000000-0000-4000-8000-000000000012'); -- 02 has an accepted meeting with 01
+select tests.ok((select count(*) from networking.directory_listing where id = 'c0000000-0000-4000-8000-000000000001') = 0,
+  'a hidden attendee is not listed in the directory for someone they have a meeting with');
+select tests.ok((select count(*) from networking.directory_listing
+  where event_id = 'e0000000-0000-4000-8000-000000000001' and name ilike '%Attendee 01%') = 0,
+  'searching the directory listing by name does not find the hidden attendee either');
+select tests.ok(not networking.can_list_attendee('c0000000-0000-4000-8000-000000000001'),
+  'can_list_attendee is false for a hidden meeting partner');
+select tests.ok((select count(*) from networking.attendee_directory where id = 'c0000000-0000-4000-8000-000000000001') = 1
+  and networking.can_see_attendee('c0000000-0000-4000-8000-000000000001'),
+  'the meeting partner can still see them on the meeting itself (agenda, chat header, profile from the agenda)');
+select tests.ok(exists (select 1 from networking.meetings m
+  where m.status = 'scheduled'
+    and 'c0000000-0000-4000-8000-000000000001' in (m.attendee_a, m.attendee_b)
+    and 'c0000000-0000-4000-8000-000000000002' in (m.attendee_a, m.attendee_b)),
+  'the existing meeting stays on the partner''s agenda');
+select tests.ok(networking.can_message('c0000000-0000-4000-8000-000000000002', 'c0000000-0000-4000-8000-000000000001'),
+  'chat with the hidden meeting partner keeps working');
+select tests.ok((select count(*) from networking.directory_listing where id = 'c0000000-0000-4000-8000-000000000003') = 1,
+  'people who are not hidden are still listed');
+select tests.login('b0000000-0000-4000-8000-000000000013'); -- 03: no request or meeting with 01
+select tests.ok((select count(*) from networking.directory_listing where id = 'c0000000-0000-4000-8000-000000000001') = 0,
+  'a hidden attendee is not listed for other attendees');
+select tests.login('b0000000-0000-4000-8000-000000000001'); -- organizer of event 1
+select tests.ok((select count(*) from networking.directory_listing where event_id = 'e0000000-0000-4000-8000-000000000001') = 10,
+  'organizers still list all 10 joined attendees, hidden ones included');
+select tests.login('b0000000-0000-4000-8000-000000000003'); -- owner of another organization
+select tests.ok((select count(*) from networking.directory_listing where event_id = 'e0000000-0000-4000-8000-000000000001') = 0,
+  'organizers of another organization list nobody');
+rollback;
+
+-- directory_listing applies the same rules as attendee_directory for everyone who is not hidden.
+begin;
+select tests.login('b0000000-0000-4000-8000-000000000011'); -- 01 buyer
+select tests.ok((select count(*) from networking.directory_listing where event_id = 'e0000000-0000-4000-8000-000000000001') = 8,
+  'attendee 01 lists the same 8 people in directory_listing as in attendee_directory');
+select tests.ok((select count(*) from networking.directory_listing where id in
+  ('c0000000-0000-4000-8000-000000000008', 'c0000000-0000-4000-8000-000000000009',
+   'c0000000-0000-4000-8000-000000000011', 'c0000000-0000-4000-8000-000000000012')) = 0,
+  'matches-only (no match), hidden and invited attendees are not listed');
+select tests.login('b0000000-0000-4000-8000-000000000016'); -- 06 blocked 05; 06 matches 08 (matches-only)
+select tests.ok((select count(*) from networking.directory_listing where id = 'c0000000-0000-4000-8000-000000000005') = 0,
+  'a blocked attendee is not listed');
+select tests.ok((select count(*) from networking.directory_listing where id = 'c0000000-0000-4000-8000-000000000008') = 1,
+  'a matches-only attendee is listed for someone who matches');
+reset role;
+select tests.ok(not has_table_privilege('anon', 'networking.directory_listing', 'select')
+  and not has_function_privilege('anon', 'networking.can_list_attendee(uuid)', 'execute'),
+  'anon cannot read directory_listing or call can_list_attendee');
+select tests.ok((select prosecdef and proconfig @> array['search_path=""']
+  from pg_proc where oid = 'networking.can_list_attendee(uuid)'::regprocedure),
+  'can_list_attendee is SECURITY DEFINER with an empty search_path');
+rollback;
+
 -- Tags and groups come with the profile; both are scoped to the attendee's own event.
 begin;
 select tests.login('b0000000-0000-4000-8000-000000000011');

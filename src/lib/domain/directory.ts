@@ -175,7 +175,7 @@ export const VISIBILITY_OPTIONS: ReadonlyArray<{ value: Visibility; label: strin
     value: "hidden",
     label: "Hidden",
     description:
-      "You do not appear in the directory or search. Organizers still see you, and so do people you have a meeting request with.",
+      "You do not appear in the directory or search for other attendees. Organizers still see you, and people you already have a meeting request or meeting with can still open your profile from it.",
   },
 ];
 

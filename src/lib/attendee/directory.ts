@@ -5,9 +5,12 @@ import type { TagKind } from "@/lib/supabase/types";
 
 /**
  * Reads for the people directory (NET-02-2). Everything here goes through RLS as the signed-in
- * user: `attendee_directory` already applies visibility and blocks (networking.can_see_attendee),
- * never exposes email, user id or badge code, and returns nothing for events the caller has not
+ * user and never exposes email, user id or badge code, nor anything of events the caller has not
  * joined. Server-only.
+ * - The list and its search read `directory_listing` (networking.can_list_attendee): visibility and
+ *   blocks, and a `hidden` attendee is listed for organizers and themselves only (bug #92).
+ * - One profile reads `attendee_directory` (networking.can_see_attendee): people who share a request
+ *   or meeting with a hidden attendee can still open them from their agenda, requests or chat.
  */
 
 export type EventGroup = { id: string; name: string };
@@ -64,13 +67,13 @@ export async function loadTaxonomy(eventId: string): Promise<{ groups: EventGrou
   };
 }
 
-/** Every attendee of the event that the caller may see, with their tag ids, plus the filter lists. */
+/** Every attendee of the event that the caller may find in the directory, with their tag ids, plus the filter lists. */
 export async function loadDirectory(eventId: string): Promise<DirectoryData> {
   const supabase = await createClient();
   const [people, tagRows, taxonomy] = await Promise.all([
     fetchAll((from, to) =>
       supabase
-        .from("attendee_directory")
+        .from("directory_listing")
         .select("id, name, company, job_title, bio, photo_path, group_id")
         .eq("event_id", eventId)
         .order("name")
