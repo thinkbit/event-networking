@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   MessagesSquare,
   Sparkles,
+  Store,
   Tags,
   UserRound,
   Users,
@@ -110,6 +111,13 @@ export const ATTENDEE_NAV: NavItem[] = [
     taskKey: "NET-07",
     description: "Your badge QR for others to scan, your saved contacts with private notes, vCard download.",
   },
+  {
+    title: "My leads",
+    href: "/leads",
+    icon: Store,
+    taskKey: "NET-08",
+    description: "Sponsors and exhibitors: the people you scanned or met, notes you can share with the organizers, and a CSV of your own leads.",
+  },
 ];
 
 /** Users with at least one org role (owner, admin, staff). */
@@ -164,6 +172,13 @@ export const ORGANIZER_NAV: NavItem[] = [
     taskKey: "NET-08",
     description: "All meetings with filters, no-show marking and CSV export.",
     related: ["NET-06"],
+  },
+  {
+    title: "Sponsor leads",
+    href: "/organize/leads",
+    icon: Store,
+    taskKey: "NET-08",
+    description: "Per sponsor or exhibitor: the attendees they met or scanned, with the notes they chose to share, and a CSV.",
   },
   {
     title: "Reports",

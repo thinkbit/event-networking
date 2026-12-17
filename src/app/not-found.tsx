@@ -2,11 +2,13 @@ import Link from "next/link";
 import { FileQuestionMark } from "lucide-react";
 
 import { EmptyState } from "@/components/empty-state";
+import { FullPageMessage } from "@/components/full-page-message";
 import { Button } from "@/components/ui/button";
+import { ACTIONS } from "@/config/copy";
 
 export default function NotFound() {
   return (
-    <main className="flex min-h-screen items-center justify-center p-4">
+    <FullPageMessage>
       <EmptyState
         icon={FileQuestionMark}
         title="Page not found"
@@ -14,10 +16,10 @@ export default function NotFound() {
         headingLevel="h1"
         action={
           <Button asChild variant="outline">
-            <Link href="/">Go home</Link>
+            <Link href="/">{ACTIONS.backToHome}</Link>
           </Button>
         }
       />
-    </main>
+    </FullPageMessage>
   );
 }

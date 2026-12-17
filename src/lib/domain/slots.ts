@@ -12,6 +12,10 @@
 export const DEFAULT_TIME_ZONE = "Asia/Manila";
 export const MIN_SLOT_MINUTES = 5;
 export const MAX_SLOT_MINUTES = 240;
+/** At most this many slots per meeting window (constraint meeting_windows_max_slots, generate_slots: 23514). */
+export const MAX_SLOTS_PER_WINDOW = 500;
+/** At most this many breaks per meeting window (constraint meeting_windows_breaks_max, generate_slots: 23514). */
+export const MAX_BREAKS_PER_WINDOW = 20;
 
 export type TimeRange = { startsAt: Date; endsAt: Date };
 
@@ -48,6 +52,13 @@ export function generateSlots(window: MeetingWindowInput): TimeRange[] {
     throw new RangeError(`slotMinutes must be a whole number from ${MIN_SLOT_MINUTES} to ${MAX_SLOT_MINUTES}`);
   }
   if (end.getTime() <= start.getTime()) throw new RangeError("endAt must be after startAt");
+  // Same caps as the database, checked before any slot is built (a crafted window cannot make millions).
+  if (Math.floor((end.getTime() - start.getTime()) / (minutes * 60_000)) > MAX_SLOTS_PER_WINDOW) {
+    throw new RangeError(`a window can hold at most ${MAX_SLOTS_PER_WINDOW} slots`);
+  }
+  if ((window.breaks?.length ?? 0) > MAX_BREAKS_PER_WINDOW) {
+    throw new RangeError(`a window can have at most ${MAX_BREAKS_PER_WINDOW} breaks`);
+  }
 
   const breaks: TimeRange[] = (window.breaks ?? []).map((b, i) => {
     const range = { startsAt: toDate(b.startAt, `breaks[${i}].startAt`), endsAt: toDate(b.endAt, `breaks[${i}].endAt`) };

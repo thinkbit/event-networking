@@ -34,11 +34,25 @@ export const COMPLETE_PROFILE_PERCENT = 100;
 
 const filled = (value: string | null | undefined) => (value ?? "").trim().length > 0;
 
+export type CompletenessOptions = {
+  /**
+   * Count the tag items (interests, offer/seek)? Default true: eight items. The tags are picked in
+   * NET-03; a screen that cannot edit them yet (NET-02 profile page) passes false so a profile
+   * with every field it can edit reaches 100% (six items).
+   */
+  includeTags?: boolean;
+};
+
 /**
  * Eight equally weighted items: name, job title, company, bio (>= 20 chars), photo, at least one
  * link, at least one interest, and at least one offer or seek ("what I offer / look for").
+ * With `{ includeTags: false }` only the first six count.
  */
-export function profileCompleteness(profile: ProfileForCompleteness): ProfileCompleteness {
+export function profileCompleteness(
+  profile: ProfileForCompleteness,
+  options: CompletenessOptions = {},
+): ProfileCompleteness {
+  const { includeTags = true } = options;
   const tags = profile.tagCounts ?? {};
   const items: ProfileItem[] = [
     { key: "name", label: "Name", done: filled(profile.name) },
@@ -54,14 +68,15 @@ export function profileCompleteness(profile: ProfileForCompleteness): ProfileCom
       done: (tags.offer ?? 0) > 0 || (tags.seek ?? 0) > 0,
     },
   ];
-  const done = items.filter((i) => i.done).length;
+  const scored = includeTags ? items : items.filter((i) => i.key !== "interests" && i.key !== "intents");
+  const done = scored.filter((i) => i.done).length;
   return {
-    percent: Math.round((done / items.length) * 100),
-    items,
-    missing: items.filter((i) => !i.done).map((i) => i.label),
+    percent: Math.round((done / scored.length) * 100),
+    items: scored,
+    missing: scored.filter((i) => !i.done).map((i) => i.label),
   };
 }
 
-export function isProfileComplete(profile: ProfileForCompleteness): boolean {
-  return profileCompleteness(profile).percent >= COMPLETE_PROFILE_PERCENT;
+export function isProfileComplete(profile: ProfileForCompleteness, options: CompletenessOptions = {}): boolean {
+  return profileCompleteness(profile, options).percent >= COMPLETE_PROFILE_PERCENT;
 }

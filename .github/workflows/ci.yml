@@ -3,6 +3,8 @@ name: CI
 on:
   pull_request:
     branches: [main]
+  # Lets the "Keep PRs up to date" workflow re-run CI after it merges main into a PR branch.
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -47,3 +49,48 @@ jobs:
         run: >
           npx --yes license-checker@25 --production --excludePrivatePackages --summary
           --failOn "GPL-2.0;GPL-2.0-only;GPL-2.0-or-later;GPL-3.0;GPL-3.0-only;GPL-3.0-or-later;AGPL-3.0;AGPL-3.0-only;AGPL-3.0-or-later"
+
+  # NET-E2E: the six journeys of JOURNEYS.md, run in a real browser against the local Supabase stack
+  # (migrations + supabase/seed.sql, fake data only; sign-in codes are read from the stack's Mailpit).
+  journeys:
+    name: journeys
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Install the browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Start local Supabase (applies the migrations and the seed)
+        run: npm run db:start
+
+      - name: App settings for the local stack (local-only keys, never committed)
+        run: |
+          eval "$(npx -y supabase@^3 status -o env | grep -E '^(API_URL|ANON_KEY)=')"
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=${API_URL}"
+            echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=${ANON_KEY}"
+            echo "NEXT_PUBLIC_SITE_URL=http://localhost:3000"
+          } > .env.local
+
+      - name: Journey tests
+        run: npm run test:journeys
+
+      - name: Keep the report and screenshots of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: journeys-report
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7

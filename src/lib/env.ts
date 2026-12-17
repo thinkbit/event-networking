@@ -22,3 +22,18 @@ export function getSiteUrl(fallbackOrigin?: string): string {
   const url = process.env.NEXT_PUBLIC_SITE_URL || fallbackOrigin || "http://localhost:3000";
   return url.replace(/\/+$/, "");
 }
+
+/** Default sign-in attempts allowed per minute from one address (NET-SEC). */
+export const DEFAULT_SIGN_IN_RATE_LIMIT = 10;
+
+/**
+ * Sign-in attempts allowed per minute from one address. Set SIGN_IN_RATE_LIMIT_PER_MINUTE to raise
+ * it for an event whose attendees share one public address (venue Wi-Fi); a missing or invalid
+ * value keeps the default of 10. Not a secret.
+ */
+export function getSignInRateLimit(): number {
+  const raw = process.env.SIGN_IN_RATE_LIMIT_PER_MINUTE;
+  if (!raw || !/^\d{1,4}$/.test(raw.trim())) return DEFAULT_SIGN_IN_RATE_LIMIT;
+  const value = Number(raw);
+  return value >= 1 ? value : DEFAULT_SIGN_IN_RATE_LIMIT;
+}
