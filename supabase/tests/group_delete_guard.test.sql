@@ -27,8 +27,9 @@ rollback;
 
 begin;
 select tests.login('b0000000-0000-4000-8000-000000000002'); -- org 1 staff
-select tests.throws($$delete from networking.attendee_groups where id = 'f0000000-0000-4000-8000-000000000001'$$,
-  'NW019', 'staff cannot delete a group with attendees either (Buyer)');
+-- Bug #90: groups are owner/admin setup, so staff delete nothing (no row, no error) whatever the group holds.
+with d as (delete from networking.attendee_groups where id = 'f0000000-0000-4000-8000-000000000001' returning 1)
+select tests.ok((select count(*) from d) = 0, 'staff cannot delete a group (Buyer): nothing is deleted');
 rollback;
 
 -- Invited attendees count too.
@@ -52,8 +53,9 @@ select tests.ok(not exists (select 1 from networking.attendee_groups where id = 
 rollback;
 
 begin;
-select tests.login('b0000000-0000-4000-8000-000000000002'); -- staff
+select tests.login('b0000000-0000-4000-8000-000000000002'); -- staff may still move people out of a group
 update networking.attendees set group_id = null where group_id = 'f0000000-0000-4000-8000-000000000003';
+select tests.login('b0000000-0000-4000-8000-000000000001'); -- the owner deletes it (bug #90: staff cannot)
 delete from networking.attendee_groups where id = 'f0000000-0000-4000-8000-000000000003';
 select tests.ok(not exists (select 1 from networking.attendee_groups where id = 'f0000000-0000-4000-8000-000000000003'),
   'after its members were moved out, the group can be deleted');

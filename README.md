@@ -209,6 +209,7 @@ View **`attendee_directory`**: the way attendees read *other* attendees (id, eve
 | `has_org_role(org, roles[])` | Caller holds one of `roles` in `org` |
 | `is_org_member(org)` | Caller holds any org role in `org` (attendees are not org members) |
 | `can_manage_event(event)` | Owner/admin/staff of the event's org |
+| `can_configure_event(event)` | Owner/admin of the event's org (event setup: groups and group rules; staff excluded, bug #90) |
 | `my_attendee_id(event)` | Returns the caller's **joined** attendee id (null if invited/removed/none) |
 | `is_event_attendee(event)` | Caller has joined the event |
 | `is_my_attendee(attendee)` | That attendee row is the caller's own joined row |
@@ -288,7 +289,7 @@ Cancelling a meeting (status `cancelled`) frees both the slot and the location. 
 ### Who can do what (RLS)
 
 - **anon**: nothing (no grants on any table, view or function).
-- **Organizers** (`can_manage_event`): read/write their org's events and all event-scoped config, attendees (with emails), requests, meetings, reports, blocks (not meeting feedback: they read only totals, from `meeting_outcome_summary()` and the feedback CSV export, NET-07-5); owner/admin manage `org_roles`, create/delete events, read `outbox`/`audit_log`. They **cannot** read messages, contacts or saved/skipped lists.
+- **Organizers** (`can_manage_event`): read/write their org's events and all event-scoped config, attendees (with emails), requests, meetings, reports, blocks (not meeting feedback: they read only totals, from `meeting_outcome_summary()` and the feedback CSV export, NET-07-5); owner/admin manage `org_roles`, create/delete events, read `outbox`/`audit_log`, and change groups and group rules (`can_configure_event`; staff read them and assign attendees to groups). They **cannot** read messages, contacts or saved/skipped lists.
 - **Attendees**: read their event's config (groups, rules, tags, windows, slots, locations); read others only through `attendee_directory`; edit only their own profile columns (`name, company, job_title, bio, photo_path, links, visibility`; a trigger rejects the rest); manage their own tags, availability, saved/skipped, blocks, reports; see only requests/meetings/messages/contacts they are part of. Requests are inserted with RLS (`can_request_meeting`); recipients decline, senders cancel (trigger-enforced transitions); acceptance only via `accept_meeting_request()`. Meetings: participants may only cancel.
 - **Platform admin** (`is_admin`): read-only on org data; no access to private messages/contacts.
 - **Nobody crosses orgs**: every policy goes through the helpers above, and composite FKs stop cross-event references even for organizers.

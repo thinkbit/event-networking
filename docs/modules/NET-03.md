@@ -136,7 +136,8 @@ rules and the attendee's picks.
 
 - `requireOrganizer()` only proves the user is staff of *some* organization; RLS makes the real
   per-event decision (documented in `src/lib/auth/session.ts` and CLAUDE.md).
-- Any org role (owner, admin, staff) may edit tags, groups and rules, as documented in NET-03-1/2.
+- Any org role (owner, admin, staff) may edit tags, as documented in NET-03-1. Groups and rules were
+  the same until bug #90: they are now owner/admin only (see "Bug #90" below).
 - Organizers may insert `attendee_tags` for their own event's attendees (policy
   `attendee_tags_insert_own_or_managers`); the same trigger rules apply to them.
 
@@ -280,3 +281,27 @@ pick it again in the tag picker.
   answer on the profile while the interests follow; **axe finds no critical or serious issue** on the
   editor (empty, with answers, editing) and the attendee screen (also with the required message showing);
   no sideways scrolling. `/organize/interests/questions` was added to `e2e/ui-consistency.spec.ts`.
+
+## Bug #90: staff could change the group rules
+
+Group rules and groups are event setup, which belongs to the organization's owners and admins
+(SCOPE.md: staff run the event day). The write policies on `group_rules` and `attendee_groups` used
+`can_manage_event()`, which includes staff, so a staff member could tick or untick rules, and delete
+a group (its rules go with it by FK cascade), rename or add one.
+
+- Migration `20261217022543_group_setup_owner_admin.sql`: new helper
+  `networking.can_configure_event(event)` (owner/admin of the event's org, only about the caller);
+  INSERT/UPDATE/DELETE on `group_rules` and `attendee_groups` use it. SELECT is unchanged (staff,
+  the event's attendees and platform admins still read them). Putting an attendee in a group
+  (`attendees.group_id`) is unchanged: any org role may still do it. `duplicate_event()` was already
+  owner/admin only.
+- Actions: `setGroupRule`, `createGroup` and `moveGroup` call `can_configure_event` first and answer
+  "Only owners and admins can change groups and rules." without writing; `renameGroup` and
+  `deleteGroup` get no row back from RLS and answer "not allowed".
+- Screen: for staff the rules grid is shown with disabled boxes, the group list without add, rename,
+  move or delete controls, and a "View only" notice. Assigning attendees stays available.
+- Tests: `supabase/tests/group_setup_owner_admin.test.sql` (staff read but cannot insert, update or
+  delete rules or groups; owner and admin can; the helper answers only about the caller; anon cannot
+  call it), `group_rules.test.sql` and `group_delete_guard.test.sql` now write as the owner,
+  `groups/actions.test.ts` (staff refused before any write), and journey step 8b in
+  `e2e/organizer-setup.spec.ts` (no longer marked `test.fail`).

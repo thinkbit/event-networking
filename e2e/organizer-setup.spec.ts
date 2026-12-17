@@ -167,16 +167,17 @@ test.describe("Journey 1: organizer sets up the event, people and schedule", () 
   });
 
   test("8b. Paolo (staff) cannot change the group rules", async ({ page }) => {
-    // Known bug thinkbit/event-networking#90: staff can untick a rule and it is saved (group_rules policies use
-    // can_manage_event instead of owner/admin). Reported as passed while it fails; fails once fixed.
-    test.fail(true, "Open bug thinkbit/event-networking#90: staff can change the group rules");
+    // Bug thinkbit/event-networking#90 (fixed): rules and groups are owner/admin setup; staff see the grid read-only.
     await signIn(page, PAOLO);
     await page.goto(`/organize/interests/groups?event=${eventId}`);
-    const rule = page.getByLabel("Buyer may request meetings with Seller");
-    await expect(rule).toBeChecked();
-    await rule.uncheck().catch(() => {}); // the control may be disabled or hidden once the bug is fixed
+    // The grid is rendered twice (phone list + table); only one is visible.
+    const rule = () => page.getByLabel("Buyer may request meetings with Seller").locator("visible=true");
+    await expect(rule()).toBeChecked();
+    await expect(rule()).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Add group" })).toHaveCount(0);
+    await rule().uncheck({ timeout: 2000 }).catch(() => {}); // disabled for staff: the click must not save anything
     await page.waitForTimeout(1500);
     await page.reload();
-    await expect(page.getByLabel("Buyer may request meetings with Seller")).toBeChecked();
+    await expect(rule()).toBeChecked();
   });
 });
