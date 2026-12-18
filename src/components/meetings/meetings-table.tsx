@@ -1,3 +1,4 @@
+import { PersonAvatar } from "@/components/brand/person-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatDayLabel } from "@/lib/domain/dashboard";
@@ -11,19 +12,23 @@ import {
 import type { MeetingStatus } from "@/lib/supabase/types";
 import { OutcomeButtons } from "./outcome-buttons";
 
-const STATUS_VARIANT: Record<MeetingStatus, "default" | "secondary" | "outline" | "destructive"> = {
-  scheduled: "outline",
-  held: "default",
-  no_show: "destructive",
-  cancelled: "secondary",
+/** Status tones (UI.md "Brand"): blue waiting, green done, danger no-show, grey cancelled. */
+const STATUS_VARIANT: Record<MeetingStatus, "blue" | "green" | "danger" | "neutral"> = {
+  scheduled: "blue",
+  held: "green",
+  no_show: "danger",
+  cancelled: "neutral",
 };
 
 function Party({ party }: { party: MeetingParty }) {
   const detail = [party.company, party.group].filter(Boolean).join(" · ");
   return (
-    <div>
-      <p className="font-medium">{party.name}</p>
-      {detail && <p className="text-xs text-muted-foreground">{detail}</p>}
+    <div className="flex items-center gap-2.5">
+      <PersonAvatar seed={party.id} className="size-8" />
+      <div>
+        <p className="font-semibold">{party.name}</p>
+        {detail && <p className="text-xs text-muted-foreground">{detail}</p>}
+      </div>
     </div>
   );
 }
@@ -59,7 +64,7 @@ export function MeetingsTable({ rows, timeZone }: MeetingsTableProps) {
             <TableCell>
               <div className="flex flex-wrap gap-1.5">
                 <Badge variant={STATUS_VARIANT[row.status]}>{MEETING_STATUS_LABELS[row.status]}</Badge>
-                {row.bookedByOrganizer && <Badge variant="secondary">{BOOKED_BY_ORGANIZER}</Badge>}
+                {row.bookedByOrganizer && <Badge variant="violet">{BOOKED_BY_ORGANIZER}</Badge>}
               </div>
             </TableCell>
             <TableCell>

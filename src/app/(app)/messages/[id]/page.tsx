@@ -5,11 +5,10 @@ import { z } from "zod";
 
 import { ThreadView } from "@/components/messages/thread-view";
 import { Page, PageHeader } from "@/components/page/page";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { PersonAvatar } from "@/components/brand/person-avatar";
 import { Button } from "@/components/ui/button";
 import { getActiveAttendance, getPhotoUrl } from "@/lib/attendee/attendance";
 import { canMessage, loadChatPartner, loadThreadMessages } from "@/lib/attendee/messages";
-import { initials } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Conversation" };
 
@@ -52,10 +51,7 @@ export default async function ConversationPage({ params }: PageProps<"/messages/
         description={subtitle || undefined}
         breadcrumbs={[{ label: "Messages", href: "/messages" }, { label: partner.name }]}
         badges={
-          <Avatar className="size-8 text-sm">
-            {photoUrl && <AvatarImage src={photoUrl} alt="" />}
-            <AvatarFallback aria-hidden="true">{initials(partner.name)}</AvatarFallback>
-          </Avatar>
+          <PersonAvatar seed={id} src={photoUrl} className="size-9" />
         }
         actions={
           <Button asChild variant="outline" size="sm" className="h-11 sm:h-8">

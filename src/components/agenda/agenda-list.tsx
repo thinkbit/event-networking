@@ -1,7 +1,9 @@
 import Link from "next/link";
-import { CalendarClock } from "lucide-react";
+import { CalendarClock, CalendarDays, Clock, Handshake } from "lucide-react";
 
 import { CancelMeetingDialog } from "@/components/agenda/cancel-meeting-dialog";
+import { IconChip } from "@/components/brand/icon-chip";
+import { PersonAvatar } from "@/components/brand/person-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { AgendaDay } from "@/lib/domain/agenda";
@@ -18,23 +20,29 @@ export function AgendaList({ days }: { days: AgendaDay[] }) {
     <div className="space-y-8">
       {days.map((day) => (
         <section key={day.day} aria-labelledby={`day-${day.day}`} className="space-y-3">
-          <h2 id={`day-${day.day}`} className="text-lg font-semibold">
+          <h2 id={`day-${day.day}`} className="flex items-center gap-2.5 text-lg font-bold">
+            <IconChip icon={CalendarDays} tone="blue" size="sm" />
             {day.label}
           </h2>
           <ul aria-label={`Meetings on ${day.label}`} className="space-y-3">
             {day.meetings.map((meeting) => (
-              <li key={meeting.id} className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
-                <div className="min-w-0 space-y-1.5">
+              <li key={meeting.id} className="space-y-4 rounded-xl border border-l-4 border-l-brand bg-card p-4 sm:p-5">
+                <div className="flex min-w-0 items-start gap-3.5">
+                <IconChip icon={Handshake} tone="green" size="lg" className="hidden sm:inline-flex" />
+                <div className="min-w-0 flex-1 space-y-1.5">
                   <p
                     data-slot="agenda-headline"
                     className="text-2xl leading-tight font-semibold tracking-tight break-words tabular-nums sm:text-3xl"
                   >
                     {meeting.glanceLabel}
                   </p>
-                  <p className="text-sm text-muted-foreground tabular-nums">
+                  <p className="flex items-center gap-1.5 text-sm text-muted-foreground tabular-nums">
+                    <Clock aria-hidden="true" className="size-3.5 shrink-0 text-brand" />
                     <time dateTime={meeting.startsAt}>{meeting.timeLabel}</time> · {meeting.minutes} min
                   </p>
-                  <p className="text-base break-words">
+                  <p className="flex flex-wrap items-center gap-2 text-base break-words">
+                    <PersonAvatar seed={meeting.otherId} className="size-8" />
+                    <span>
                     With{" "}
                     <Link
                       href={`/directory/${meeting.otherId}`}
@@ -42,8 +50,10 @@ export function AgendaList({ days }: { days: AgendaDay[] }) {
                     >
                       {meeting.otherName}
                     </Link>
+                    </span>
                   </p>
-                  {meeting.bookedByOrganizer && <Badge variant="secondary">{BOOKED_BY_ORGANIZER}</Badge>}
+                  {meeting.bookedByOrganizer && <Badge variant="violet">{BOOKED_BY_ORGANIZER}</Badge>}
+                </div>
                 </div>
                 <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                   <Button asChild variant="outline" size="sm" className="h-11 sm:h-8">

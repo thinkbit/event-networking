@@ -1,6 +1,7 @@
 import Link from "next/link";
 
-import { APP_NAME, APP_SHORT_NAME } from "@/config/app";
+import { ProductMark, Wordmark } from "@/components/brand/brand";
+import { APP_SHORT_NAME } from "@/config/app";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import type { CurrentUser } from "@/lib/auth/session";
 import { MobileNav } from "./mobile-nav";
@@ -8,7 +9,17 @@ import { SidebarNav } from "./sidebar-nav";
 import { UserMenu } from "./user-menu";
 
 /** Header + role-based sidebar (sheet on mobile) + main content area. */
-export function AppShell({ user, children }: { user: CurrentUser; children: React.ReactNode }) {
+export function AppShell({
+  user,
+  avatarSeed,
+  children,
+}: {
+  user: CurrentUser;
+  /** The id that picks the user's illustrated avatar: their attendee id in the current event, so it
+   *  matches the avatar other screens show for them; the user id when they have joined no event. */
+  avatarSeed: string;
+  children: React.ReactNode;
+}) {
   return (
     <div className="flex min-h-screen flex-col">
       <a
@@ -18,25 +29,25 @@ export function AppShell({ user, children }: { user: CurrentUser; children: Reac
         Skip to content
       </a>
 
-      <header className="sticky top-0 z-40 flex print:hidden h-(--header-height) items-center gap-2 border-b bg-background/95 px-3 backdrop-blur md:px-6">
+      {/* White header with the ThinkBIT Labs stripe (blue, green, violet) on top (UI.md "Brand"). */}
+      <header className="sticky top-0 z-40 flex print:hidden h-(--header-height) items-center gap-2 border-b bg-card px-3 text-card-foreground md:px-6">
+        <div aria-hidden="true" className="brand-stripe absolute inset-x-0 top-0 h-1.25" />
         <MobileNav role={user.role} isOrganizer={user.isOrganizer} />
         <Link
           href="/"
-          className="flex items-center gap-2 rounded-md font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="flex items-center rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
-          <span
-            aria-hidden="true"
-            className="flex size-8 items-center justify-center rounded-lg bg-brand text-sm font-bold text-brand-foreground"
-          >
-            {APP_NAME.charAt(0)}
+          <Wordmark className="hidden sm:flex" />
+          <span className="flex items-center gap-2 font-bold sm:hidden">
+            <ProductMark />
+            {APP_SHORT_NAME}
           </span>
-          <span className="hidden sm:inline">{APP_NAME}</span>
-          <span className="sm:hidden">{APP_SHORT_NAME}</span>
         </Link>
         <div className="ml-auto flex items-center gap-1">
           <ThemeToggle />
           <UserMenu
             name={user.name}
+            seed={avatarSeed}
             email={user.email}
             avatarUrl={user.avatarUrl}
             role={user.role}
@@ -46,8 +57,12 @@ export function AppShell({ user, children }: { user: CurrentUser; children: Reac
       </header>
 
       <div className="flex flex-1">
-        <aside className="sticky top-(--header-height) hidden print:hidden! h-[calc(100vh-var(--header-height))] w-(--sidebar-width) shrink-0 overflow-y-auto border-r bg-sidebar md:block">
-          <SidebarNav role={user.role} isOrganizer={user.isOrganizer} />
+        {/* The column stretches to the page's full height (white with its border all the way down);
+            the nav inside stays in view while the page scrolls. */}
+        <aside className="hidden print:hidden! w-(--sidebar-width) shrink-0 self-stretch border-r bg-sidebar md:block">
+          <div className="sticky top-(--header-height) max-h-[calc(100vh-var(--header-height))] overflow-y-auto">
+            <SidebarNav role={user.role} isOrganizer={user.isOrganizer} />
+          </div>
         </aside>
         <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 p-4 outline-none md:p-8 print:p-0">
           <div className="mx-auto w-full max-w-6xl print:max-w-none">{children}</div>

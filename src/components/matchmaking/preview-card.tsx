@@ -25,7 +25,7 @@ export function PreviewCard({ person, rank, groupName }: { person: RecommendedPe
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="outline">#{rank}</Badge>
             {person.featured && (
-              <Badge variant="secondary">
+              <Badge variant="violet">
                 <Star aria-hidden="true" />
                 Featured
               </Badge>

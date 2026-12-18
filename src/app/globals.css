@@ -11,99 +11,194 @@
  * names these tokens map to (bg-primary, text-muted-foreground, border-destructive, ...), never raw values.
  */
 :root {
-  --brand: #0b6b55;
+  /*
+   * ThinkBIT Labs brand (UI.md "Brand"). Blue leads; green and violet are helpers with one job each:
+   * green = money, success, accepted; violet = people, groups, events. Text in an accent colour always
+   * uses its darker "-ink" step on its light "-tint" (4.5:1 or better); the plain accent is for
+   * graphics only (icons, bars, rings, the stripe).
+   */
+  --brand: #2457d6;
   --brand-foreground: #ffffff;
+  /* Darker blue for buttons and link hover: white text on it is 7:1. */
+  --brand-strong: #1f4fc4;
+  --brand-deep: #173c99;
+  --brand-tint: #e8eefc;
+  --brand-ink: #1a3f9e;
+  --accent-green: #11a37f;
+  --accent-green-tint: #e3f6ef;
+  --accent-green-ink: #0b6b52;
+  --accent-violet: #8b5cf6;
+  --accent-violet-tint: #efe9fe;
+  --accent-violet-ink: #5b34c4;
+  --neutral-tint: #eef0f2;
+  --neutral-ink: #3a4150;
+  --danger-tint: #fdecec;
+  --danger-ink: #a4161a;
+  /* The product mark: a blue tile with three dots (white, light green, light violet) in every theme. */
+  --mark: #2457d6;
+  --mark-foreground: #ffffff;
+  --mark-dot-2: #7ee0c0;
+  --mark-dot-3: #c9b8ff;
+
+  /* Illustrated avatars (src/components/brand/illustrated-avatar.tsx): the same people in both themes. */
+  --avatar-skin-1: #f2c9a8;
+  --avatar-skin-2: #d9a27c;
+  --avatar-skin-3: #b97a56;
+  --avatar-skin-4: #8d5a3b;
+  --avatar-skin-5: #f6dcc6;
+  --avatar-skin-6: #c68b64;
+  --avatar-hair-1: #2b2118;
+  --avatar-hair-2: #4a3123;
+  --avatar-hair-3: #1c2330;
+  --avatar-hair-4: #6b4a2e;
+  --avatar-hair-5: #151515;
+  --avatar-hair-6: #8a5a3a;
+  --avatar-line: #1c2330;
 
   --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: var(--brand);
+  --background: #f6f6f7;
+  --foreground: #1c2330;
+  --card: #ffffff;
+  --card-foreground: #1c2330;
+  --popover: #ffffff;
+  --popover-foreground: #1c2330;
+  --primary: var(--brand-strong);
   --primary-foreground: var(--brand-foreground);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.48 0 0);
-  --accent: color-mix(in oklab, var(--brand) 10%, white);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(1 0 0);
-  --success: oklch(0.5 0.14 150);
-  --success-foreground: oklch(1 0 0);
-  --warning: oklch(0.75 0.16 75);
-  --warning-foreground: oklch(0.3 0.06 75);
-  --overlay: oklch(0 0 0 / 50%);
+  --secondary: #eef0f2;
+  --secondary-foreground: #1c2330;
+  --muted: #eef0f2;
+  --muted-foreground: #4b5260;
+  --accent: #eef3fd;
+  --accent-foreground: #1c2330;
+  --destructive: #c0262d;
+  --destructive-foreground: #ffffff;
+  --success: #0b7a5e;
+  --success-foreground: #ffffff;
+  --warning: #e8b931;
+  --warning-foreground: #3d2e00;
+  --overlay: rgb(16 21 29 / 50%);
   /* Badge QR: dark on light in every theme, a scanner needs the contrast. Same value in .dark on purpose. */
   --qr-ink: oklch(0 0 0);
   --qr-paper: oklch(1 0 0);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
+  --border: #e4e6ea;
+  --input: #c9ccd3;
   --ring: var(--brand);
+  /* Charts: categorical order blue, violet, green; grey for "everything else". */
   --chart-1: var(--brand);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
+  --chart-2: var(--accent-violet);
+  --chart-3: var(--accent-green);
+  --chart-4: #8a94a3;
+  --chart-5: #c7d6fa;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #3a4150;
   --sidebar-primary: var(--brand);
   --sidebar-primary-foreground: var(--brand-foreground);
-  --sidebar-accent: color-mix(in oklab, var(--brand) 10%, white);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-accent: #eaf0fd;
+  --sidebar-accent-foreground: #1a3f9e;
+  --sidebar-border: #e4e6ea;
   --sidebar-ring: var(--brand);
 
-  --header-height: 3.5rem;
+  --header-height: 3.75rem;
   --sidebar-width: 16rem;
 }
 
 .dark {
   color-scheme: dark;
-  /* A lighter green so brand text and the primary button keep their contrast on dark surfaces. */
-  --brand: oklch(0.74 0.13 168);
-  --brand-foreground: oklch(0.16 0.02 168);
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --destructive-foreground: oklch(0.16 0.03 22);
-  --success: oklch(0.76 0.15 150);
-  --success-foreground: oklch(0.16 0.03 150);
-  --warning: oklch(0.82 0.15 80);
-  --warning-foreground: oklch(0.95 0.05 80);
-  --overlay: oklch(0 0 0 / 70%);
+  /* A lighter blue so brand text and the primary button keep their contrast on dark surfaces. */
+  --brand: #7ea2ff;
+  --brand-foreground: #0d1a3a;
+  --brand-strong: #7ea2ff;
+  --brand-deep: #a9c1ff;
+  --brand-tint: #1a2a4f;
+  --brand-ink: #a9c1ff;
+  --accent-green: #4fd1a5;
+  --accent-green-tint: #12352d;
+  --accent-green-ink: #7fe0bf;
+  --accent-violet: #a78bfa;
+  --accent-violet-tint: #2a2145;
+  --accent-violet-ink: #cbb8ff;
+  --neutral-tint: #232c38;
+  --neutral-ink: #d6dbe3;
+  --danger-tint: #3d1c1f;
+  --danger-ink: #ffb3b3;
+
+  --background: #10151d;
+  --foreground: #e9edf3;
+  --card: #171e29;
+  --card-foreground: #e9edf3;
+  --popover: #171e29;
+  --popover-foreground: #e9edf3;
+  --secondary: #232c38;
+  --secondary-foreground: #e9edf3;
+  --muted: #1f2834;
+  --muted-foreground: #a7b0bd;
+  --accent: #1f2a3d;
+  --accent-foreground: #e9edf3;
+  --destructive: #ff8a8a;
+  --destructive-foreground: #2a0b0d;
+  --success: #4fd1a5;
+  --success-foreground: #10151d;
+  --warning: #f0c24a;
+  --warning-foreground: #1a0f00;
+  --overlay: rgb(0 0 0 / 70%);
   --qr-ink: oklch(0 0 0);
   --qr-paper: oklch(1 0 0);
-  --border: oklch(1 0 0 / 14%);
-  --input: oklch(1 0 0 / 20%);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 14%);
+  --border: #2a3442;
+  --input: #3a4554;
+  --chart-4: #6b7685;
+  --chart-5: #2b3f6e;
+  --sidebar: #131a24;
+  --sidebar-foreground: #c9d0da;
+  --sidebar-accent: #1a2a4f;
+  --sidebar-accent-foreground: #a9c1ff;
+  --sidebar-border: #2a3442;
 }
 
 @theme inline {
-  /* System font stack: no web-font download at build time (CI has no network guarantees). */
+  /*
+   * Titillium Web, ThinkBIT's typeface, self-hosted from @fontsource/titillium-web (imported in
+   * src/app/layout.tsx): no web-font download at build time (CI has no network guarantees).
+   */
   --font-sans:
+    "Titillium Web",
     ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
     "Noto Sans", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
+  --color-brand-strong: var(--brand-strong);
+  --color-brand-deep: var(--brand-deep);
+  --color-brand-tint: var(--brand-tint);
+  --color-brand-ink: var(--brand-ink);
+  --color-accent-green: var(--accent-green);
+  --color-accent-green-tint: var(--accent-green-tint);
+  --color-accent-green-ink: var(--accent-green-ink);
+  --color-accent-violet: var(--accent-violet);
+  --color-accent-violet-tint: var(--accent-violet-tint);
+  --color-accent-violet-ink: var(--accent-violet-ink);
+  --color-neutral-tint: var(--neutral-tint);
+  --color-neutral-ink: var(--neutral-ink);
+  --color-danger-tint: var(--danger-tint);
+  --color-danger-ink: var(--danger-ink);
+  --color-mark: var(--mark);
+  --color-mark-foreground: var(--mark-foreground);
+  --color-mark-dot-2: var(--mark-dot-2);
+  --color-mark-dot-3: var(--mark-dot-3);
+  --color-avatar-skin-1: var(--avatar-skin-1);
+  --color-avatar-skin-2: var(--avatar-skin-2);
+  --color-avatar-skin-3: var(--avatar-skin-3);
+  --color-avatar-skin-4: var(--avatar-skin-4);
+  --color-avatar-skin-5: var(--avatar-skin-5);
+  --color-avatar-skin-6: var(--avatar-skin-6);
+  --color-avatar-hair-1: var(--avatar-hair-1);
+  --color-avatar-hair-2: var(--avatar-hair-2);
+  --color-avatar-hair-3: var(--avatar-hair-3);
+  --color-avatar-hair-4: var(--avatar-hair-4);
+  --color-avatar-hair-5: var(--avatar-hair-5);
+  --color-avatar-hair-6: var(--avatar-hair-6);
+  --color-avatar-line: var(--avatar-line);
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -150,12 +245,27 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
+/* The ThinkBIT Labs stripe: blue, then green, then violet, in hard stops (not a gradient wash). */
+@utility brand-stripe {
+  background-image: linear-gradient(
+    90deg,
+    var(--brand) 0 62%,
+    var(--accent-green) 62% 81%,
+    var(--accent-violet) 81% 100%
+  );
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
   body {
     @apply bg-background font-sans text-foreground antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-bold;
   }
 }
 

@@ -64,10 +64,10 @@ export function PageHeader({ title, description, breadcrumbs, badges, actions, t
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 id={titleId} tabIndex={titleId ? -1 : undefined} className="text-2xl font-semibold tracking-tight break-words outline-none">{title}</h1>
+            <h1 id={titleId} tabIndex={titleId ? -1 : undefined} className="text-3xl leading-tight font-bold tracking-tight break-words outline-none sm:text-4xl">{title}</h1>
             {badges}
           </div>
-          {description && <div className="text-sm text-muted-foreground">{description}</div>}
+          {description && <div className="max-w-prose text-base text-muted-foreground">{description}</div>}
         </div>
         {actions && <div className="flex flex-wrap items-end gap-2 sm:justify-end">{actions}</div>}
       </div>

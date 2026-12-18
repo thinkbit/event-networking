@@ -1,7 +1,8 @@
-import { Briefcase, Building2, ExternalLink } from "lucide-react";
+import { Briefcase, ExternalLink } from "lucide-react";
 
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { initials } from "@/lib/format";
+import { CompanyLogo } from "@/components/brand/company-badge";
+
+import { PersonAvatar } from "@/components/brand/person-avatar";
 import type { ProfileLink } from "@/lib/domain/profile-input";
 
 type ProfileCardProps = {
@@ -11,19 +12,24 @@ type ProfileCardProps = {
   bio: string | null;
   links: ProfileLink[];
   photoUrl: string | null;
+  /** Picks the illustrated avatar when there is no photo (the attendee id); defaults to the name. */
+  seed?: string;
   /** Heading level of the name: "h1" when the card is the page's main content, else "h3". */
   headingLevel?: "h1" | "h2" | "h3";
 };
 
 /** How the profile looks (the saved values). Links are rendered only for http(s) URLs. */
-export function ProfileCard({ name, jobTitle, company, bio, links, photoUrl, headingLevel: Heading = "h3" }: ProfileCardProps) {
+export function ProfileCard({ name, jobTitle, company, bio, links, photoUrl, seed, headingLevel: Heading = "h3" }: ProfileCardProps) {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-4">
-        <Avatar className="size-20 text-xl">
-          {photoUrl && <AvatarImage src={photoUrl} alt={`Photo of ${name}`} />}
-          <AvatarFallback role="img" aria-label={`No photo yet for ${name}`}>{initials(name)}</AvatarFallback>
-        </Avatar>
+        <PersonAvatar
+          seed={seed ?? name}
+          src={photoUrl}
+          alt={`Photo of ${name}`}
+          className="size-20"
+          fallbackProps={{ role: "img", "aria-label": `No photo yet for ${name}` }}
+        />
         <div className="min-w-0">
           <Heading className="text-xl font-semibold break-words">{name}</Heading>
           {jobTitle && (
@@ -34,7 +40,7 @@ export function ProfileCard({ name, jobTitle, company, bio, links, photoUrl, hea
           )}
           {company && (
             <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-              <Building2 aria-hidden="true" className="size-3.5 shrink-0" />
+              <CompanyLogo name={company} />
               <span className="break-words">{company}</span>
             </p>
           )}

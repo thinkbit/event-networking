@@ -67,7 +67,7 @@ describe("KpiGrid number format", () => {
     expect(html.startsWith("<dl ")).toBe(true);
     // every <dt> and <dd> sits directly in a card <div> that sits directly in the <dl>
     expect(html).not.toMatch(/<dl[^>]*><div[^>]*><div/);
-    expect(html).not.toContain("<p");
+    expect(html).not.toMatch(/<p[\s>]/); // no paragraphs (the icons' <path> elements are fine)
     expect(html.match(/<dt/g)).toHaveLength(6);
   });
 
@@ -103,8 +103,8 @@ describe("DayChart", () => {
     const html = renderToStaticMarkup(<DayChart days={withMeetings.days} />);
     expect(html).toContain("Outlined bar: meetings booked");
     expect(html).toContain("Solid bar: meetings held");
-    expect(html).toContain("border-2 border-primary"); // outlined
-    expect(html).toContain("bg-primary"); // solid
+    expect(html).toContain("border-2 border-chart-4"); // outlined, neutral grey
+    expect(html).toContain("bg-brand"); // solid, the brand blue
   });
 
   it("hides the bars from screen readers (the text says the same) and points to the table", () => {
