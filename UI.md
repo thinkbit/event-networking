@@ -171,7 +171,8 @@ with one job, so screens feel friendly without getting loud.
   blue text and a 3 px blue bar on its left. The sign-in, 403 and 404 screens use `BrandSplit`: a
   blue panel with the stripe, the wordmark, the tagline and an illustration.
 - **People.** `PersonAvatar` shows the person's photo, or else an `IllustratedAvatar`: a drawn
-  person picked from their id, so the same person always looks the same. Drawings are decorative;
+  person picked from their attendee id in the event (the header uses the same id), so a person
+  looks the same on every screen. Drawings are decorative;
   where the old initials carried a name ("No photo yet for …") the fallback keeps it. Attendee
   groups get an icon and tone from their name (`groupStyle`: buyer blue, seller green, sponsor and
   speaker violet, others neutral), shown as a `GroupBadge` and as a small badge on the avatar.

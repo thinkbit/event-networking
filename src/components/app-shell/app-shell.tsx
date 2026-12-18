@@ -9,7 +9,17 @@ import { SidebarNav } from "./sidebar-nav";
 import { UserMenu } from "./user-menu";
 
 /** Header + role-based sidebar (sheet on mobile) + main content area. */
-export function AppShell({ user, children }: { user: CurrentUser; children: React.ReactNode }) {
+export function AppShell({
+  user,
+  avatarSeed,
+  children,
+}: {
+  user: CurrentUser;
+  /** The id that picks the user's illustrated avatar: their attendee id in the current event, so it
+   *  matches the avatar other screens show for them; the user id when they have joined no event. */
+  avatarSeed: string;
+  children: React.ReactNode;
+}) {
   return (
     <div className="flex min-h-screen flex-col">
       <a
@@ -37,7 +47,7 @@ export function AppShell({ user, children }: { user: CurrentUser; children: Reac
           <ThemeToggle />
           <UserMenu
             name={user.name}
-            seed={user.id}
+            seed={avatarSeed}
             email={user.email}
             avatarUrl={user.avatarUrl}
             role={user.role}
@@ -47,8 +57,12 @@ export function AppShell({ user, children }: { user: CurrentUser; children: Reac
       </header>
 
       <div className="flex flex-1">
-        <aside className="sticky top-(--header-height) hidden print:hidden! h-[calc(100vh-var(--header-height))] w-(--sidebar-width) shrink-0 overflow-y-auto border-r bg-sidebar md:block">
-          <SidebarNav role={user.role} isOrganizer={user.isOrganizer} />
+        {/* The column stretches to the page's full height (white with its border all the way down);
+            the nav inside stays in view while the page scrolls. */}
+        <aside className="hidden print:hidden! w-(--sidebar-width) shrink-0 self-stretch border-r bg-sidebar md:block">
+          <div className="sticky top-(--header-height) max-h-[calc(100vh-var(--header-height))] overflow-y-auto">
+            <SidebarNav role={user.role} isOrganizer={user.isOrganizer} />
+          </div>
         </aside>
         <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 p-4 outline-none md:p-8 print:p-0">
           <div className="mx-auto w-full max-w-6xl print:max-w-none">{children}</div>
