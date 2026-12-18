@@ -1,3 +1,5 @@
+import { ProductMark } from "@/components/brand/brand";
+import { BrandSplit } from "@/components/brand/brand-split";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -37,16 +39,11 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const errorMessage = errorKey ? (ERRORS[errorKey] ?? ERRORS.auth) : null;
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
+    <BrandSplit>
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
-          <div
-            aria-hidden="true"
-            className="mx-auto mb-2 flex size-12 items-center justify-center rounded-xl bg-brand text-lg font-bold text-brand-foreground"
-          >
-            {APP_NAME.charAt(0)}
-          </div>
-          <CardTitle className="text-xl">
+          <ProductMark className="mx-auto mb-2 size-12" />
+          <CardTitle className="text-2xl font-bold tracking-tight">
             <h1>{APP_NAME}</h1>
           </CardTitle>
           <CardDescription>
@@ -117,7 +114,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           )}
         </CardContent>
       </Card>
-    </main>
+    </BrandSplit>
   );
 }
 

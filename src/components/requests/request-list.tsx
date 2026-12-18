@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { ArrowRightLeft, CalendarClock, MapPin } from "lucide-react";
+import { ArrowRightLeft, CalendarClock, CheckCircle2, Clock, MapPin, XCircle } from "lucide-react";
 
 import { AnswerButtons } from "@/components/requests/answer-buttons";
 import { CancelRequestButton } from "@/components/requests/cancel-request-button";
+import { PersonAvatar } from "@/components/brand/person-avatar";
 import { Badge } from "@/components/ui/badge";
 import {
   canAnswer,
@@ -12,12 +13,13 @@ import {
   type RequestView,
 } from "@/lib/domain/meeting-requests";
 
-const STATUS_VARIANT = {
-  pending: "default",
-  accepted: "secondary",
-  declined: "outline",
-  cancelled: "outline",
-  expired: "outline",
+/** Status tone and icon (UI.md "Brand"): green done, blue waiting, grey closed. The word is always shown. */
+const STATUS_STYLE = {
+  pending: { variant: "blue", icon: Clock },
+  accepted: { variant: "green", icon: CheckCircle2 },
+  declined: { variant: "neutral", icon: XCircle },
+  cancelled: { variant: "neutral", icon: XCircle },
+  expired: { variant: "neutral", icon: Clock },
 } as const;
 
 /**
@@ -31,8 +33,10 @@ export function RequestList({ label, requests, timeZone }: { label: string; requ
       {requests.map((request) => (
         <li key={request.id} className="space-y-3 rounded-xl border bg-card p-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="flex min-w-0 items-start gap-3">
+            <PersonAvatar seed={request.otherId} className="size-11" />
             <div className="min-w-0 space-y-1">
-              <p className="truncate font-medium">
+              <p className="truncate font-bold">
                 <Link
                   href={`/directory/${request.otherId}`}
                   className="rounded-sm underline underline-offset-4 outline-none hover:decoration-2 focus-visible:ring-[3px] focus-visible:ring-ring/50"
@@ -45,14 +49,23 @@ export function RequestList({ label, requests, timeZone }: { label: string; requ
                 <time dateTime={request.startsAt}>{requestTimeLabel(request, timeZone)}</time>
               </p>
             </div>
+            </div>
             <div className="flex flex-wrap items-center gap-2">
               {request.reschedulesMeetingId && (
-                <Badge variant="outline">
+                <Badge variant="violet">
                   <ArrowRightLeft aria-hidden="true" />
                   New time
                 </Badge>
               )}
-              <Badge variant={STATUS_VARIANT[request.status]}>{REQUEST_STATUS_LABELS[request.status]}</Badge>
+              {(() => {
+                const { variant, icon: StatusIcon } = STATUS_STYLE[request.status];
+                return (
+                  <Badge variant={variant}>
+                    <StatusIcon aria-hidden="true" />
+                    {REQUEST_STATUS_LABELS[request.status]}
+                  </Badge>
+                );
+              })()}
             </div>
           </div>
 

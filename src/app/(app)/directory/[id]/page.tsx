@@ -6,9 +6,9 @@ import { z } from "zod";
 
 import { Breadcrumbs, Page } from "@/components/page/page";
 import { Section } from "@/components/page/section";
+import { GroupBadge } from "@/components/brand/group-badge";
 import { ProfileCard } from "@/components/profile/profile-card";
 import { TagList } from "@/components/profile/tag-list";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { BlockDialog } from "@/components/safety/block-dialog";
 import { ReportDialog } from "@/components/safety/report-dialog";
@@ -61,6 +61,7 @@ export default async function PersonPage({ params }: PageProps<"/directory/[id]"
             bio={person.bio}
             links={person.links}
             photoUrl={photoUrl}
+            seed={person.id}
             headingLevel="h1"
           />
 
@@ -68,7 +69,7 @@ export default async function PersonPage({ params }: PageProps<"/directory/[id]"
             <p className="flex items-center gap-2 text-sm">
               <Users aria-hidden="true" className="size-4 text-muted-foreground" />
               <span className="text-muted-foreground">Group:</span>
-              <Badge variant="outline">{groupName}</Badge>
+              <GroupBadge name={groupName} />
             </p>
           )}
 

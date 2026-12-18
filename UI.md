@@ -128,7 +128,7 @@ a period in descriptions and messages. Dates and times use the event time zone (
 - **Only theme tokens.** Colours are defined once, in `src/app/globals.css`, as CSS variables with a light
   (`:root`) and a dark (`.dark`) value, and exposed by `@theme inline`. Components use the Tailwind
   token classes: `bg-background`, `text-foreground`, `bg-card`, `text-muted-foreground`, `border`,
-  `bg-primary` / `text-primary-foreground`, `bg-brand` / `text-brand-foreground` (ThinkBIT green),
+  `bg-primary` / `text-primary-foreground`, `bg-brand` / `text-brand-foreground` (ThinkBIT Labs blue),
   `bg-accent`, `text-destructive` / `bg-destructive`, `text-success`, `text-warning`, `bg-overlay`.
 - **Never** write a hex, `rgb()`, `hsl()`, `oklch()`, a palette class (`bg-red-500`), `text-white`,
   `bg-black` or an inline colour style outside `globals.css`. `ui-guard.test.ts` fails the build on all of them.
@@ -139,6 +139,51 @@ a period in descriptions and messages. Dates and times use the event time zone (
   where a token alone cannot do it (`dark:bg-input/30` on inputs). Check every new screen in both modes.
 - **Contrast.** Text on `bg-brand` uses `text-brand-foreground`; text on tinted surfaces uses `text-foreground`
   or `text-muted-foreground`. axe checks contrast on every page in both modes (`e2e/ui-consistency.spec.ts`).
+
+## Brand
+
+Event Networking is a ThinkBIT Labs product. One lead colour (blue) with two helper accents, each
+with one job, so screens feel friendly without getting loud.
+
+- **Typeface.** Titillium Web (ThinkBIT's own), self-hosted from `@fontsource/titillium-web`
+  (OFL-1.1; weights 400, 600, 700 imported in `src/app/layout.tsx`). Headings are bold (700) in ink
+  (`text-foreground`, a soft navy), never pure black.
+- **Colours** (tokens in `globals.css`, light and dark):
+
+  | Role | Token / class | Light | Use |
+  |---|---|---|---|
+  | Lead | `brand` | #2457D6 | Mark, stripe, active nav, focus ring, chart highlight |
+  | Action | `primary` (`brand-strong`) | #1F4FC4 | Buttons and links; white text 7:1 |
+  | Green accent | `accent-green` / `-tint` / `-ink` | #11A37F | Money, success, accepted, held |
+  | Violet accent | `accent-violet` / `-tint` / `-ink` | #8B5CF6 | People, groups, sponsors, events |
+  | Neutral | `neutral-tint` / `neutral-ink` | #EEF0F2 | Closed, cancelled, "other" |
+  | Danger | `danger-tint` / `danger-ink` | #FDECEC | No-show, errors |
+  | Ink | `foreground` | #1C2330 | Text |
+
+  Accents appear only as light tints, thin lines and small icons, never as large blocks. Text in an
+  accent always uses its `-ink` step on its `-tint` (4.5:1 or better in both themes). No orange.
+- **Signature stripe.** `brand-stripe` (a utility in `globals.css`): blue 0–62 %, green 62–81 %,
+  violet 81–100 %, hard stops, 5 px tall on top of the app header and the sign-in panel.
+- **Product mark.** `ProductMark` (`src/components/brand/brand.tsx`): a blue tile with the Labs
+  dots (white, light green, light violet) and two linked people. `Wordmark` = mark + "Event
+  Networking" + "by ThinkBIT Labs". The favicon (`src/app/icon.svg`) is the same mark.
+- **Shell.** White header and white sidebar with a border. The active nav item is a blue tint with
+  blue text and a 3 px blue bar on its left. The sign-in, 403 and 404 screens use `BrandSplit`: a
+  blue panel with the stripe, the wordmark, the tagline and an illustration.
+- **People.** `PersonAvatar` shows the person's photo, or else an `IllustratedAvatar`: a drawn
+  person picked from their id, so the same person always looks the same. Drawings are decorative;
+  where the old initials carried a name ("No photo yet for …") the fallback keeps it. Attendee
+  groups get an icon and tone from their name (`groupStyle`: buyer blue, seller green, sponsor and
+  speaker violet, others neutral), shown as a `GroupBadge` and as a small badge on the avatar.
+- **Companies.** `CompanyBadge` / `CompanyLogo`: a small tinted tile with an icon chosen from the
+  company name (bank → card, school → cap…). It is not the company's real logo, so it is
+  decorative; the name beside it is the information.
+- **Icons.** `IconChip` (tones `blue`, `green`, `violet`, `neutral`, `danger`) heads figure cards,
+  chart titles and agenda days. Badges have the same five tones as variants.
+- **Statuses.** Accepted, held, joined: green + check. Pending, scheduled, invited: blue + clock or
+  mail. Declined, cancelled, expired: neutral. No-show: danger. The word is always shown.
+- **Charts.** Neutral grey (`chart-4`) for the baseline, blue for the highlight; categorical order
+  blue, violet, green.
 
 ## 7. Checklist for a new page
 

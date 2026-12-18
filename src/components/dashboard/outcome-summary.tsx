@@ -1,17 +1,22 @@
+import { CalendarX, CheckCheck, CircleHelp, Clock, ThumbsUp, type LucideIcon } from "lucide-react";
+
+import { IconChip, type Tone } from "@/components/brand/icon-chip";
 import { Card } from "@/components/ui/card";
 import { formatPercentValue, formatCount } from "@/lib/domain/numbers";
 import { MIN_RATINGS_FOR_SPLIT, usefulPercent, type OutcomeSummary } from "@/lib/domain/meeting-feedback";
 
-type Kpi = { label: string; value: string; hint: string };
+type Kpi = { label: string; value: string; hint: string; icon: LucideIcon; tone: Tone };
 
 function buildKpis(s: OutcomeSummary): Kpi[] {
   const split = usefulPercent(s);
   return [
-    { label: "Meetings ended", value: formatCount(s.ended), hint: "Not cancelled, time slot over" },
-    { label: "Held", value: formatCount(s.held), hint: "Marked held by an organizer or an attendee" },
-    { label: "No-show", value: formatCount(s.noShow), hint: "Marked as not happened" },
-    { label: "Not marked yet", value: formatCount(s.unmarked), hint: "Ended and still scheduled" },
+    { icon: Clock, tone: "neutral", label: "Meetings ended", value: formatCount(s.ended), hint: "Not cancelled, time slot over" },
+    { icon: CheckCheck, tone: "green", label: "Held", value: formatCount(s.held), hint: "Marked held by an organizer or an attendee" },
+    { icon: CalendarX, tone: "danger", label: "No-show", value: formatCount(s.noShow), hint: "Marked as not happened" },
+    { icon: CircleHelp, tone: "blue", label: "Not marked yet", value: formatCount(s.unmarked), hint: "Ended and still scheduled" },
     {
+      icon: ThumbsUp,
+      tone: "violet",
       label: "Rated useful",
       value: formatPercentValue(split),
       hint:
@@ -35,8 +40,11 @@ export function OutcomeSummaryView({ summary }: { summary: OutcomeSummary }) {
       <dl className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 lg:grid-cols-3">
         {buildKpis(summary).map((kpi) => (
           <Card key={kpi.label} className="gap-1 px-5 py-5">
-            <dt className="text-sm text-muted-foreground">{kpi.label}</dt>
-            <dd className="mt-1 text-3xl font-semibold tracking-tight tabular-nums">{kpi.value}</dd>
+            <dt className="flex items-center gap-2.5 text-sm font-semibold text-muted-foreground">
+              <IconChip icon={kpi.icon} tone={kpi.tone} size="sm" />
+              {kpi.label}
+            </dt>
+            <dd className="mt-2 text-3xl font-bold tracking-tight tabular-nums">{kpi.value}</dd>
             <dd className="mt-1 text-xs text-muted-foreground">{kpi.hint}</dd>
           </Card>
         ))}

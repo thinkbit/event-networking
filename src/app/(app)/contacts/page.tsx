@@ -5,7 +5,7 @@ import { CalendarDays, Contact, Download, QrCode as QrIcon, UserPlus } from "luc
 import { EmptyState } from "@/components/empty-state";
 import { NoteEditor } from "@/components/contacts/note-editor";
 import { ResultNotice } from "@/components/requests/result-notice";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { PersonAvatar } from "@/components/brand/person-avatar";
 import { Page, PageHeader } from "@/components/page/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,6 @@ import { getActiveAttendance, getPhotoUrls } from "@/lib/attendee/attendance";
 import { loadContacts } from "@/lib/attendee/contacts";
 import { CONTACT_SOURCE_LABELS } from "@/lib/domain/contacts";
 import { isSafeLinkUrl } from "@/lib/domain/profile-input";
-import { initials } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Contacts & badge" };
 
@@ -92,10 +91,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
             return (
               <li key={c.contactId} className="space-y-4 rounded-xl border bg-card p-4">
                 <div className="flex items-start gap-3">
-                  <Avatar className="size-12 text-base">
-                    {photoUrl && <AvatarImage src={photoUrl} alt="" />}
-                    <AvatarFallback aria-hidden="true">{initials(c.name)}</AvatarFallback>
-                  </Avatar>
+                  <PersonAvatar seed={c.attendeeId} src={photoUrl} className="size-12" />
                   <div className="min-w-0 flex-1">
                     <h2 className="font-medium break-words">{c.name}</h2>
                     {subtitle && <p className="text-sm break-words text-muted-foreground">{subtitle}</p>}

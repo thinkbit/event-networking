@@ -32,7 +32,7 @@ export function Section({
   contentClassName,
   children,
 }: SectionProps) {
-  const sizeClass = Heading === "h2" ? "text-lg" : "text-base";
+  const sizeClass = Heading === "h2" ? "text-xl font-bold tracking-tight" : "text-base";
 
   if (variant === "plain") {
     return (

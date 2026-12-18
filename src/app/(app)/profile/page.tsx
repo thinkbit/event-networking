@@ -85,6 +85,7 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
               bio={profile.bio}
               links={profile.links}
               photoUrl={photoUrl}
+              seed={attendeeId}
             />
           </Section>
 

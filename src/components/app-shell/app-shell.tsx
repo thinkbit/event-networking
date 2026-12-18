@@ -1,6 +1,7 @@
 import Link from "next/link";
 
-import { APP_NAME, APP_SHORT_NAME } from "@/config/app";
+import { ProductMark, Wordmark } from "@/components/brand/brand";
+import { APP_SHORT_NAME } from "@/config/app";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import type { CurrentUser } from "@/lib/auth/session";
 import { MobileNav } from "./mobile-nav";
@@ -18,25 +19,25 @@ export function AppShell({ user, children }: { user: CurrentUser; children: Reac
         Skip to content
       </a>
 
-      <header className="sticky top-0 z-40 flex print:hidden h-(--header-height) items-center gap-2 border-b bg-background/95 px-3 backdrop-blur md:px-6">
+      {/* White header with the ThinkBIT Labs stripe (blue, green, violet) on top (UI.md "Brand"). */}
+      <header className="sticky top-0 z-40 flex print:hidden h-(--header-height) items-center gap-2 border-b bg-card px-3 text-card-foreground md:px-6">
+        <div aria-hidden="true" className="brand-stripe absolute inset-x-0 top-0 h-1.25" />
         <MobileNav role={user.role} isOrganizer={user.isOrganizer} />
         <Link
           href="/"
-          className="flex items-center gap-2 rounded-md font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="flex items-center rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
-          <span
-            aria-hidden="true"
-            className="flex size-8 items-center justify-center rounded-lg bg-brand text-sm font-bold text-brand-foreground"
-          >
-            {APP_NAME.charAt(0)}
+          <Wordmark className="hidden sm:flex" />
+          <span className="flex items-center gap-2 font-bold sm:hidden">
+            <ProductMark />
+            {APP_SHORT_NAME}
           </span>
-          <span className="hidden sm:inline">{APP_NAME}</span>
-          <span className="sm:hidden">{APP_SHORT_NAME}</span>
         </Link>
         <div className="ml-auto flex items-center gap-1">
           <ThemeToggle />
           <UserMenu
             name={user.name}
+            seed={user.id}
             email={user.email}
             avatarUrl={user.avatarUrl}
             role={user.role}

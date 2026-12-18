@@ -5,7 +5,7 @@ import { CalendarDays, MessagesSquare } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { AutoRefresh } from "@/components/messages/auto-refresh";
 import { Page, PageHeader } from "@/components/page/page";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { PersonAvatar } from "@/components/brand/person-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { getActiveAttendance, getPhotoUrls } from "@/lib/attendee/attendance";
@@ -18,7 +18,6 @@ import {
   totalUnread,
   unreadLabel,
 } from "@/lib/domain/messages";
-import { initials } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Messages" };
@@ -90,10 +89,7 @@ export default async function MessagesPage() {
                 key={t.otherId}
                 className="relative flex items-center gap-3 rounded-xl border bg-card p-3 transition-colors focus-within:ring-[3px] focus-within:ring-ring/50 hover:bg-accent/40 sm:p-4"
               >
-                <Avatar className="size-12 text-base">
-                  {photoUrl && <AvatarImage src={photoUrl} alt="" />}
-                  <AvatarFallback aria-hidden="true">{initials(t.name)}</AvatarFallback>
-                </Avatar>
+                <PersonAvatar seed={t.otherId} src={photoUrl} className="size-12" />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline justify-between gap-2">
                     <h2 className={cn("truncate", t.unreadCount > 0 ? "font-semibold" : "font-medium")}>

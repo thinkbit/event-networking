@@ -35,7 +35,7 @@ export function RecommendationCard({ person, eventId, mode, groupName, photoUrl,
       tags={
         <div className="space-y-3">
           {person.featured && (
-            <Badge variant="secondary">
+            <Badge variant="violet">
               <Star aria-hidden="true" />
               Featured
             </Badge>

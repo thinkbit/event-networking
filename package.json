@@ -19,6 +19,7 @@
     "audit:deps": "npm audit --audit-level=high"
   },
   "dependencies": {
+    "@fontsource/titillium-web": "^5.3.1",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
     "class-variance-authority": "^0.7.1",

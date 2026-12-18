@@ -1,9 +1,12 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { CompanyBadge } from "@/components/brand/company-badge";
+import { groupStyle } from "@/components/brand/group-style";
+import { PersonAvatar } from "@/components/brand/person-avatar";
+import { TONE_CLASSES } from "@/components/brand/icon-chip";
 import { Badge } from "@/components/ui/badge";
-import { initials } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 type PersonCardProps = {
   id: string;
@@ -28,15 +31,27 @@ export function PersonCard({
   isSelf,
   tags,
 }: PersonCardProps) {
-  const subtitle = [jobTitle, company].filter(Boolean).join(" · ");
+  const group = groupName ? groupStyle(groupName) : null;
+  const GroupIcon = group?.icon;
   return (
-    <li className="relative flex items-center gap-3 rounded-xl border bg-card p-4 transition-colors focus-within:ring-[3px] focus-within:ring-ring/50 hover:bg-accent/40">
-      <Avatar className="size-14 text-base">
-        {photoUrl && <AvatarImage src={photoUrl} alt="" />}
-        <AvatarFallback aria-hidden="true">{initials(name)}</AvatarFallback>
-      </Avatar>
+    <li className="relative flex items-start gap-3.5 rounded-xl border bg-card p-4 shadow-xs transition-colors focus-within:ring-[3px] focus-within:ring-ring/50 hover:border-brand/40 hover:bg-accent/40">
+      <div className="relative shrink-0">
+        <PersonAvatar seed={id} src={photoUrl} className="size-14" />
+        {group && GroupIcon && (
+          // The group's icon on the avatar; the group badge below carries its name.
+          <span
+            aria-hidden="true"
+            className={cn(
+              "absolute -right-1 -bottom-1 flex size-6 items-center justify-center rounded-full ring-2 ring-card [&_svg]:size-3",
+              TONE_CLASSES[group.tone],
+            )}
+          >
+            <GroupIcon />
+          </span>
+        )}
+      </div>
       <div className="min-w-0 flex-1">
-        <h2 className="font-medium break-words">
+        <h2 className="text-base font-bold break-words">
           {/* The whole card is clickable through this link's ::after overlay. */}
           <Link
             href={`/directory/${id}`}
@@ -46,15 +61,17 @@ export function PersonCard({
             <span className="sr-only">, view profile</span>
           </Link>
         </h2>
-        {subtitle && (
-          <p className="text-sm break-words text-muted-foreground">
-            {subtitle}
-          </p>
-        )}
+        {jobTitle && <p className="text-sm break-words text-muted-foreground">{jobTitle}</p>}
+        {company && <CompanyBadge name={company} className="mt-1 text-sm font-semibold text-foreground" />}
         {(groupName || isSelf) && (
           <div className="mt-1.5 flex flex-wrap gap-1.5">
-            {isSelf && <Badge>You</Badge>}
-            {groupName && <Badge variant="outline">{groupName}</Badge>}
+            {isSelf && <Badge variant="blue">You</Badge>}
+            {groupName && GroupIcon && group && (
+              <Badge variant={group.tone}>
+                <GroupIcon aria-hidden="true" />
+                {groupName}
+              </Badge>
+            )}
           </div>
         )}
         {tags && <div className="mt-2">{tags}</div>}

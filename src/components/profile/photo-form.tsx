@@ -4,18 +4,17 @@ import { useActionState, useEffect, useRef, useState } from "react";
 
 import { removePhoto, uploadPhoto, type PhotoFormState } from "@/app/(app)/profile/actions";
 import { Field, FormMessage, SubmitButton } from "@/components/forms/form";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { PersonAvatar } from "@/components/brand/person-avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ACTIONS } from "@/config/copy";
-import { initials } from "@/lib/format";
 import { checkPhotoSelection } from "@/lib/domain/profile-input";
 
 const initialState: PhotoFormState = {};
 
 type PhotoFormProps = {
   attendeeId: string;
-  /** Display name, for the initials shown when there is no photo. */
+  /** Display name, for the accessible name of the avatar when there is no photo. */
   name: string;
   /** Signed URL of the saved photo, or null. */
   currentPhotoUrl: string | null;
@@ -76,23 +75,19 @@ export function PhotoForm({ attendeeId, name, currentPhotoUrl }: PhotoFormProps)
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-4">
-        <Avatar className="size-24 text-2xl">
-          {shownUrl && (
-            <AvatarImage
-              src={shownUrl}
-              alt={selected ? `Preview of ${selected.fileName}` : `Photo of ${name}`}
-            />
-          )}
-          <AvatarFallback role="img" aria-label={`No photo yet for ${name}`}>
-            {initials(name)}
-          </AvatarFallback>
-        </Avatar>
+        <PersonAvatar
+          seed={attendeeId}
+          src={shownUrl}
+          alt={selected ? `Preview of ${selected.fileName}` : `Photo of ${name}`}
+          className="size-24"
+          fallbackProps={{ role: "img", "aria-label": `No photo yet for ${name}` }}
+        />
         <p className="text-sm text-muted-foreground">
           {selected
             ? "This is a preview. Press Upload photo to save it."
             : hasPhoto
               ? "Your current photo."
-              : "No photo yet. People see your initials until you add one."}
+              : "No photo yet. People see an illustrated avatar until you add one."}
         </p>
       </div>
 

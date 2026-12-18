@@ -4,6 +4,9 @@ import { headers } from "next/headers";
 import { Toaster } from "@/components/ui/sonner";
 import { APP_DESCRIPTION, APP_NAME } from "@/config/app";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
+import "@fontsource/titillium-web/400.css";
+import "@fontsource/titillium-web/600.css";
+import "@fontsource/titillium-web/700.css";
 import "./globals.css";
 
 export const metadata: Metadata = {

@@ -75,9 +75,9 @@ describe("ProfileCard headings and fallbacks", () => {
     expect(main).not.toContain("<h3");
   });
 
-  it("shows initials, labelled as a missing photo, when there is no photo", () => {
+  it("shows an illustrated avatar, labelled as a missing photo, when there is no photo", () => {
     const html = renderToStaticMarkup(<ProfileCard name="Sample Attendee 01" {...base} />);
-    expect(html).toContain(">SA<");
+    expect(html).toContain("fill-avatar-skin-"); // the drawn person (UI.md "Brand")
     expect(html).toContain('aria-label="No photo yet for Sample Attendee 01"');
     expect(html).not.toContain("<img");
   });

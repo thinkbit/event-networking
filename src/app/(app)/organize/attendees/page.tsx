@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
-import { CalendarDays, Search, UsersRound } from "lucide-react";
+import { CalendarDays, CheckCircle2, Mail, Search, UsersRound } from "lucide-react";
 
+import { CompanyBadge } from "@/components/brand/company-badge";
+import { GroupBadge } from "@/components/brand/group-badge";
+import { PersonAvatar } from "@/components/brand/person-avatar";
 import { EmptyState } from "@/components/empty-state";
 import { ErrorBlock } from "@/components/error-block";
 import { EventPicker } from "@/components/event-picker";
@@ -195,15 +198,23 @@ export default async function AttendeesPage({ searchParams }: PageProps<"/organi
               <TableBody>
                 {shown.map((item) => (
                   <TableRow key={item.id} className="grid grid-cols-[1fr_auto] gap-x-3 px-4 py-3 md:table-row md:p-0">
-                    <TableCell className="p-0 font-medium md:px-4 md:py-3">{item.name}</TableCell>
+                    <TableCell className="p-0 font-semibold md:px-4 md:py-3">
+                      <span className="flex items-center gap-2.5">
+                        <PersonAvatar seed={item.id} className="size-8" />
+                        {item.name}
+                      </span>
+                    </TableCell>
                     <TableCell className="row-start-2 break-all p-0 text-muted-foreground md:px-4 md:py-3">{item.email}</TableCell>
                     <TableCell className="row-start-3 p-0 text-muted-foreground md:px-4 md:py-3">
                       <span className="md:hidden">{[item.company, item.groupName].filter(Boolean).join(" · ")}</span>
-                      <span className="hidden md:inline">{item.company ?? "—"}</span>
+                      <span className="hidden md:inline">{item.company ? <CompanyBadge name={item.company} /> : "—"}</span>
                     </TableCell>
-                    <TableCell className="hidden p-0 text-muted-foreground md:table-cell md:px-4 md:py-3">{item.groupName ?? "—"}</TableCell>
+                    <TableCell className="hidden p-0 text-muted-foreground md:table-cell md:px-4 md:py-3">
+                      {item.groupName ? <GroupBadge name={item.groupName} /> : "—"}
+                    </TableCell>
                     <TableCell className="col-start-2 row-span-3 row-start-1 p-0 md:px-4 md:py-3">
-                      <Badge variant={item.status === "joined" ? "default" : "outline"}>
+                      <Badge variant={item.status === "joined" ? "green" : "blue"}>
+                        {item.status === "joined" ? <CheckCircle2 aria-hidden="true" /> : <Mail aria-hidden="true" />}
                         {item.status === "joined" ? "Joined" : "Invited"}
                       </Badge>
                       {item.status === "joined" && item.joinedAt && (
